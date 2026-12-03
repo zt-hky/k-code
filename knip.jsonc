@@ -58,7 +58,6 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
-        "src/process-launcher.ts!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
@@ -77,7 +76,6 @@
       "ignoreDependencies": [
         "@effect/platform-node-shared",
         "@t3tools/web",
-        "@napi-rs/keyring",
         "ffi-rs",
         "transcribe-cpp",
       ],
@@ -108,11 +106,20 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, evidence
       // fixtures run under node, and the browser registers the service worker by URL.
-      "entry": ["scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs", "public/sw.js"],
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "scripts/warm-dep-cache.ts",
+        "test/fixtures/**/*.mjs",
+        "public/sw.js",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
+    },
+    "apps/docs": {
+      // The blume CLI loads its config by file name.
+      "entry": ["blume.config.ts!"],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.

@@ -71,7 +71,6 @@ function Harness({ run }: { run: Run }) {
       <ThreadNow
         attention={null}
         work={null}
-        syncPhase={null}
         goal={null}
         loop={loop ? loopNowItem({ threadKey, loop, onStop: stopLoop }) : null}
       />

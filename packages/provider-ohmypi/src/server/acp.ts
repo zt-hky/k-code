@@ -1,7 +1,7 @@
 import type { OrchestrationV2SubagentUsage } from "@t3tools/contracts";
 import type {
   AcpAdapterV2Flavor,
-  AcpSubagentTranscriptEntry,
+  AcpChildTranscriptEntry,
 } from "@t3tools/provider-acp/server/adapter";
 import * as Effect from "effect/Effect";
 import * as EffectAcpErrors from "effect-acp/errors";
@@ -411,7 +411,7 @@ const textDecoder = new TextDecoder();
 function ompTranscriptEntries(
   agentId: string,
   line: string,
-): ReadonlyArray<AcpSubagentTranscriptEntry> {
+): ReadonlyArray<AcpChildTranscriptEntry> {
   const entry = asRecord(Option.getOrUndefined(decodeJsonLine(line)));
   const message = asRecord(entry?.message);
   if (entry?.type !== "message" || message === undefined) return [];
@@ -431,7 +431,7 @@ function ompTranscriptEntries(
     ];
   }
   if (message.role !== "assistant" || !Array.isArray(message.content)) return [];
-  return message.content.flatMap((part, index): ReadonlyArray<AcpSubagentTranscriptEntry> => {
+  return message.content.flatMap((part, index): ReadonlyArray<AcpChildTranscriptEntry> => {
     const record = asRecord(part);
     const nativeId = `${agentId}:${lineId}:${index}`;
     switch (record?.type) {
@@ -563,7 +563,7 @@ export function makeOmpSessionMetadataReader(
  */
 export function makeOmpSubagentTranscriptReader(
   input: OmpSessionDirectoryInput,
-): NonNullable<AcpAdapterV2Flavor["readSubagentTranscript"]> {
+): NonNullable<AcpAdapterV2Flavor["readChildAgentTranscript"]> {
   const { fileSystem, path } = input;
   const findSessionDir = makeOmpSessionDirectoryFinder(input);
 
