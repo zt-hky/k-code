@@ -185,7 +185,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     (options.environment.HOME === undefined || path === undefined
       ? undefined
       : path.join(options.environment.HOME, ".omp", "agent"));
-  const readSubagentTranscript =
+  const readChildAgentTranscript =
     fileSystem === undefined || path === undefined || agentDir === undefined
       ? undefined
       : makeOmpSubagentTranscriptReader({ fileSystem, path, agentDir });
@@ -227,7 +227,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     supportsCompaction: true,
     registerExtensions: registerOmpAcpExtensions,
     extractSubagentUpdate: extractOmpSubagentUpdate,
-    ...(readSubagentTranscript === undefined ? {} : { readSubagentTranscript }),
+    ...(readChildAgentTranscript === undefined ? {} : { readChildAgentTranscript }),
     ...(readSessionMetadata === undefined ? {} : { readSessionMetadata }),
     ...(stopSubagent === undefined ? {} : { stopSubagent }),
     rewriteUserText: (text: string) => Effect.succeed(rewriteOmpSkillMentions(text, skillNames)),

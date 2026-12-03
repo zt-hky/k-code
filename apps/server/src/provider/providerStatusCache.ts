@@ -32,7 +32,6 @@ const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = [
   "claudeAgent",
   "ohmypi",
   "cursor",
-  "grok",
   "opencode",
   "antigravity",
   "fx",

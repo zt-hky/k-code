@@ -7,7 +7,8 @@
     "stage": "node scripts/stage-site.mjs",
     "dev": "node scripts/stage-site.mjs && astro dev",
     "build": "node scripts/stage-site.mjs && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test": "vp test run"
   },
   "dependencies": {
     "astro": "^7.3.5"

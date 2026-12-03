@@ -50,7 +50,7 @@ describe("deriveProviderInstanceConfigMap", () => {
     expect(resolveProviderInstanceEnabled(instance!)).toBe(true);
     expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("ohmypi"))).toBe(true);
     // Providers that need a binary the user chose stay off until added.
-    expect(resolveProviderInstanceEnabled(merged[ProviderInstanceId.make("grok")]!)).toBe(false);
+    expect(resolveProviderInstanceEnabled(merged[ProviderInstanceId.make("cursor")]!)).toBe(false);
   });
 
   it("turns a machine-disabled instance on when a project enables it", () => {
