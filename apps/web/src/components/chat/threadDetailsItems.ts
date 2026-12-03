@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
@@ -73,8 +73,11 @@ export function setThreadDetailsItem(
   return visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
 }
 
+// K-code's settings default shows Usage, so compare with the resolved defaults, not the item table.
+const DEFAULT_VISIBILITY = resolveThreadDetailsVisibility(DEFAULT_CLIENT_SETTINGS);
+
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === DEFAULT_VISIBILITY[item.id]);
 }
 
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
@@ -140,9 +143,9 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Also clears the retired Labs flag, so Usage and Context return to off. */
+/** Also clears the retired Labs flag, so Context returns to off and Usage to K-code's default. */
 export const RESET_THREAD_DETAILS_ITEMS = {
-  threadDetailsItems: {},
+  threadDetailsItems: DEFAULT_CLIENT_SETTINGS.threadDetailsItems,
   threadDetailsOrder: [],
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;
