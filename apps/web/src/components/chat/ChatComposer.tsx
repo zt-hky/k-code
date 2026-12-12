@@ -155,7 +155,7 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
-import { composerMainSurfaceClassName } from "./ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
@@ -5109,6 +5109,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ) : null}
           </div>
         </div>
+        <ComposerSurface.AgentGlow
+          active={
+            (phase === "running" || phase === "connecting") &&
+            pendingApprovals.length === 0 &&
+            incomingPendingUserInputs.length === 0
+          }
+        />
       </div>
     </form>
   );

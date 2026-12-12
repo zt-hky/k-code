@@ -515,6 +515,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       }
       active={live}
       shimmer={live}
+      tone="liquid"
     />
   );
   const { groupId } = row;
@@ -539,6 +540,7 @@ function LiveActivityRow({
   failed = false,
   active = false,
   shimmer = false,
+  tone = "glass",
 }: {
   label: ReactNode;
   iconName?: WorkEntryIconName;
@@ -548,6 +550,7 @@ function LiveActivityRow({
   failed?: boolean;
   active?: boolean;
   shimmer?: boolean;
+  tone?: "glass" | "liquid";
 }) {
   const animated = active && !failed;
   const showShimmer = animated && shimmer;
@@ -564,9 +567,10 @@ function LiveActivityRow({
         failed={failed}
         announceFailure={failed}
         active={animated && !shimmer}
+        tone={tone}
       />
       {showShimmer ? (
-        <ActivityShimmerOverlay>
+        <ActivityShimmerOverlay tone={tone}>
           <LiveActivityContent
             label={label}
             iconName={iconName}
@@ -589,6 +593,7 @@ function LiveActivityContent({
   announceFailure = false,
   active = false,
   highlighted = false,
+  tone = "glass",
 }: {
   label: ReactNode;
   iconName: WorkEntryIconName | undefined;
@@ -598,6 +603,7 @@ function LiveActivityContent({
   announceFailure?: boolean;
   active?: boolean;
   highlighted?: boolean;
+  tone?: "glass" | "liquid";
 }) {
   const gt = useGT();
   const showTrailingFailureMark =
@@ -637,7 +643,7 @@ function LiveActivityContent({
           className={cn(
             "block truncate",
             highlighted && "text-foreground",
-            active && "live-tool-shine",
+            active && (tone === "liquid" ? "agent-live-ink-shine" : "live-tool-shine"),
           )}
         >
           {label}
@@ -752,6 +758,7 @@ export function LiveWorkEntryTimelineRow({
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
+        tone={row.entry.itemType === "reasoning" ? "liquid" : "glass"}
       />
     </button>
   );

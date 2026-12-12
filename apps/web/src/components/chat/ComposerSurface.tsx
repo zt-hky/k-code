@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 
 function Shell({
   contextRow = false,
@@ -76,4 +77,19 @@ function ContextStrip({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export const ComposerSurface = { Shell, Host, ContextStrip };
+/** Liquid glass rim and glow while the agent works; fades out and freezes when it stops. */
+function AgentGlow({ active }: { active: boolean }) {
+  return (
+    <div
+      aria-hidden
+      data-active={active || undefined}
+      ref={active ? observeVisibleAnimation : undefined}
+      className="agent-live-composer"
+    >
+      <div className="agent-live-composer-glow" />
+      <div className="agent-live-composer-rim" />
+    </div>
+  );
+}
+
+export const ComposerSurface = { Shell, Host, ContextStrip, AgentGlow };

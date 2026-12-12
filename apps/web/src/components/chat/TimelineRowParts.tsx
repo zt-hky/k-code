@@ -45,9 +45,12 @@ export function TimelineRowTimestamp({
 export function ActivityShimmerOverlay({
   children,
   className,
+  tone = "glass",
 }: {
   children: ReactNode;
   className?: string;
+  /** `liquid` for the agent's own thinking and writing, `glass` for tools and system work. */
+  tone?: "glass" | "liquid";
 }) {
   return (
     <span
@@ -55,7 +58,13 @@ export function ActivityShimmerOverlay({
       className="live-activity-focus pointer-events-none absolute inset-y-0 select-none"
     >
       <span className="live-activity-focus-counter block">
-        <span className={cn("live-activity-focus-aligned block text-foreground", className)}>
+        <span
+          className={cn(
+            "live-activity-focus-aligned block text-foreground",
+            tone === "liquid" && "agent-live-ink",
+            className,
+          )}
+        >
           {children}
         </span>
       </span>

@@ -658,7 +658,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     color: transparent;
     background-image:
-      linear-gradient(to right, transparent, var(--contrast-foreground), transparent),
+      linear-gradient(
+        to right,
+        transparent,
+        color-mix(in srgb, var(--agent-live-cyan) 55%, var(--contrast-foreground)),
+        var(--contrast-foreground),
+        color-mix(in srgb, var(--agent-live-violet) 55%, var(--contrast-foreground)),
+        transparent
+      ),
       linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
     background-size:
       4.5rem 100%,
@@ -750,6 +757,190 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 @utility live-activity-focus-aligned {
   width: calc(100% - var(--live-activity-focus-width) - var(--live-activity-focus-width));
   margin-inline-start: var(--live-activity-focus-width);
+}
+
+/* Agent-live language: liquid (the agent's own thinking and writing) flows through
+   one spectrum; glass (tools, system work) keeps a white specular band with
+   spectrum edges. Loops move transform or opacity, are stepped, and pause
+   off-screen through observeVisibleAnimation. */
+:root {
+  --agent-live-indigo: #5b6cf0;
+  --agent-live-violet: #9a5cf0;
+  --agent-live-pink: #e05aa8;
+  --agent-live-amber: #eb8f45;
+  --agent-live-cyan: #2aa6d6;
+
+  @variant dark {
+    --agent-live-indigo: #8d9fff;
+    --agent-live-violet: #bc82f3;
+    --agent-live-pink: #f5a3d6;
+    --agent-live-amber: #ffba71;
+    --agent-live-cyan: #7ad7f0;
+  }
+}
+
+@keyframes agent-live-flow {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+
+@keyframes agent-live-breathe {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes agent-live-droplet {
+  0% {
+    transform: rotate(0turn) scale(0.75);
+  }
+  50% {
+    transform: rotate(0.5turn) scale(1);
+  }
+  100% {
+    transform: rotate(1turn) scale(0.75);
+  }
+}
+
+.agent-live-composer {
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  pointer-events: none;
+
+  & > * {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 500ms ease-out;
+  }
+
+  &[data-active] > * {
+    opacity: 1;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+.agent-live-composer-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    -14px -2px 30px -14px var(--agent-live-indigo),
+    14px 2px 30px -14px var(--agent-live-pink),
+    0 14px 32px -16px var(--agent-live-amber),
+    0 -12px 30px -16px var(--agent-live-cyan);
+  animation: agent-live-breathe 2.4s steps(24) infinite alternate;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+/* A spinning spectrum seen through a 1.5px rim reads as liquid moving inside glass. */
+.agent-live-composer-rim {
+  z-index: 30;
+  overflow: hidden;
+  padding: 1.5px;
+  container-type: size;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(max(100cqw, 100cqh) * 1.42);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    background: conic-gradient(
+      var(--agent-live-indigo),
+      var(--agent-live-violet),
+      var(--agent-live-pink),
+      var(--agent-live-amber),
+      var(--agent-live-cyan),
+      var(--agent-live-indigo)
+    );
+    animation: agent-live-flow 6s steps(180) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+    will-change: var(--visible-animation-will-change, auto);
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 70%), transparent 45%);
+  }
+}
+
+/* Liquid text: the spectrum fills the glyphs (and nested markdown) of a shimmer overlay. */
+.agent-live-ink {
+  -webkit-text-fill-color: transparent;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--agent-live-indigo) 0,
+    var(--agent-live-violet) 2rem,
+    var(--agent-live-pink) 4rem,
+    var(--agent-live-amber) 6rem,
+    var(--agent-live-cyan) 8rem,
+    var(--agent-live-indigo) 10rem
+  );
+  background-clip: text;
+
+  & svg {
+    color: var(--agent-live-violet);
+  }
+}
+
+@utility agent-live-ink-shine {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right,
+        transparent,
+        var(--agent-live-indigo),
+        var(--agent-live-violet),
+        var(--agent-live-pink),
+        var(--agent-live-amber),
+        transparent
+      ),
+      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
+    background-size:
+      9rem 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-ink-shine 2.6s steps(36) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+@keyframes agent-live-ink-shine {
+  from {
+    background-position:
+      -9rem 0,
+      0 0;
+  }
+  to {
+    background-position:
+      calc(100% + 9rem) 0,
+      0 0;
+  }
 }
 
 @property --assistant-citation-highlight-opacity {
@@ -2444,11 +2635,42 @@ code {
   .chat-markdown[data-streaming] > *,
   .chat-markdown[data-streaming] .chat-markdown-shiki,
   .chat-markdown[data-streaming] .chat-markdown-mermaid {
-    transition: opacity 600ms ease-out;
+    transition:
+      opacity 600ms ease-out,
+      color 1100ms ease-out;
 
     @starting-style {
       opacity: 0;
+      color: var(--agent-live-violet);
     }
+  }
+}
+
+/* A liquid droplet trails the text while it is still being written. */
+.chat-markdown[data-streaming] > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
+.chat-markdown[data-streaming] > :last-child:is(ul, ol) > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-inline-start: 0.35em;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--agent-live-indigo),
+    var(--agent-live-violet),
+    var(--agent-live-pink),
+    var(--agent-live-amber),
+    var(--agent-live-cyan),
+    var(--agent-live-indigo)
+  );
+  animation: agent-live-droplet 1.6s steps(24) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
   }
 }
 
