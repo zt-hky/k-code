@@ -758,73 +758,80 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    data-agent-effects, data-agent-thinking and the --agent-live-* variables (appInit). Loops
    move transform, opacity or a small text background, are stepped, and pause off-screen
    through observeVisibleAnimation. */
+/* Every palette colour shares one lightness and a high chroma per mode, so no stop is a
+   pastel that reads as white and the stops carry equal weight. */
 :root,
 :root[data-agent-effects="aurora"],
 [data-agent-palette="aurora"] {
-  --agent-live-c1: #5b6cf0;
-  --agent-live-c2: #9a5cf0;
-  --agent-live-c3: #e05aa8;
-  --agent-live-c4: #eb8f45;
-  --agent-live-c5: #2aa6d6;
+  --agent-live-c1: oklch(0.6 0.21 275);
+  --agent-live-c2: oklch(0.6 0.23 305);
+  --agent-live-c3: oklch(0.6 0.22 350);
+  --agent-live-c4: oklch(0.6 0.18 45);
+  --agent-live-c5: oklch(0.6 0.15 225);
 
   @variant dark {
-    --agent-live-c1: #8d9fff;
-    --agent-live-c2: #bc82f3;
-    --agent-live-c3: #f5a3d6;
-    --agent-live-c4: #ffba71;
-    --agent-live-c5: #7ad7f0;
+    --agent-live-c1: oklch(0.68 0.2 275);
+    --agent-live-c2: oklch(0.68 0.22 305);
+    --agent-live-c3: oklch(0.68 0.21 350);
+    --agent-live-c4: oklch(0.68 0.17 45);
+    --agent-live-c5: oklch(0.68 0.14 225);
   }
 }
 
 :root[data-agent-effects="ocean"],
 [data-agent-palette="ocean"] {
-  --agent-live-c1: #2563eb;
-  --agent-live-c2: #0891b2;
-  --agent-live-c3: #0d9488;
-  --agent-live-c4: #4f46e5;
-  --agent-live-c5: #0284c7;
+  --agent-live-c1: oklch(0.6 0.2 260);
+  --agent-live-c2: oklch(0.6 0.14 220);
+  --agent-live-c3: oklch(0.6 0.13 185);
+  --agent-live-c4: oklch(0.6 0.2 285);
+  --agent-live-c5: oklch(0.6 0.16 240);
 
   @variant dark {
-    --agent-live-c1: #60a5fa;
-    --agent-live-c2: #22d3ee;
-    --agent-live-c3: #2dd4bf;
-    --agent-live-c4: #818cf8;
-    --agent-live-c5: #38bdf8;
+    --agent-live-c1: oklch(0.68 0.19 260);
+    --agent-live-c2: oklch(0.68 0.13 220);
+    --agent-live-c3: oklch(0.68 0.12 185);
+    --agent-live-c4: oklch(0.68 0.19 285);
+    --agent-live-c5: oklch(0.68 0.15 240);
   }
 }
 
 :root[data-agent-effects="sunset"],
 [data-agent-palette="sunset"] {
-  --agent-live-c1: #e11d48;
-  --agent-live-c2: #ea580c;
-  --agent-live-c3: #d97706;
-  --agent-live-c4: #db2777;
-  --agent-live-c5: #9333ea;
+  --agent-live-c1: oklch(0.6 0.22 15);
+  --agent-live-c2: oklch(0.62 0.19 45);
+  --agent-live-c3: oklch(0.64 0.16 70);
+  --agent-live-c4: oklch(0.6 0.22 355);
+  --agent-live-c5: oklch(0.58 0.23 310);
 
   @variant dark {
-    --agent-live-c1: #fb7185;
-    --agent-live-c2: #fb923c;
-    --agent-live-c3: #fbbf24;
-    --agent-live-c4: #f472b6;
-    --agent-live-c5: #c084fc;
+    --agent-live-c1: oklch(0.68 0.21 15);
+    --agent-live-c2: oklch(0.7 0.18 45);
+    --agent-live-c3: oklch(0.72 0.15 70);
+    --agent-live-c4: oklch(0.68 0.21 355);
+    --agent-live-c5: oklch(0.66 0.22 310);
   }
 }
 
 :root[data-agent-effects="forest"],
 [data-agent-palette="forest"] {
-  --agent-live-c1: #16a34a;
-  --agent-live-c2: #0d9488;
-  --agent-live-c3: #65a30d;
-  --agent-live-c4: #0891b2;
-  --agent-live-c5: #059669;
+  --agent-live-c1: oklch(0.6 0.17 150);
+  --agent-live-c2: oklch(0.6 0.12 180);
+  --agent-live-c3: oklch(0.62 0.17 130);
+  --agent-live-c4: oklch(0.6 0.12 205);
+  --agent-live-c5: oklch(0.6 0.14 165);
 
   @variant dark {
-    --agent-live-c1: #4ade80;
-    --agent-live-c2: #2dd4bf;
-    --agent-live-c3: #a3e635;
-    --agent-live-c4: #22d3ee;
-    --agent-live-c5: #34d399;
+    --agent-live-c1: oklch(0.7 0.17 150);
+    --agent-live-c2: oklch(0.7 0.12 180);
+    --agent-live-c3: oklch(0.72 0.17 130);
+    --agent-live-c4: oklch(0.7 0.12 205);
+    --agent-live-c5: oklch(0.7 0.14 165);
   }
+}
+
+/* Keeps the last timeline row clear of the composer's glow. */
+:root:not([data-agent-effects="off"]) .agent-live-clearance {
+  height: 1.25rem;
 }
 
 .agent-live-swatch {
@@ -834,7 +841,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   flex-shrink: 0;
   border-radius: 9999px;
   background: linear-gradient(
-    to right,
+    to right in oklch,
     var(--agent-live-c1),
     var(--agent-live-c2),
     var(--agent-live-c3),
@@ -1068,7 +1075,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   z-index: 0;
   background: color-mix(
     in srgb,
-    var(--chat-composer-glass-surface, var(--card)) calc(100% - var(--agent-live-inside, 10%)),
+    color-mix(in oklch, var(--chat-composer-glass-surface, var(--card)) 94%, var(--agent-live-c2))
+      calc(100% - var(--agent-live-inside, 10%)),
     transparent
   );
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--agent-live-c2) 35%, transparent);
@@ -1098,6 +1106,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
     background: conic-gradient(
+      in oklch,
       var(--agent-live-c1),
       var(--agent-live-c2),
       var(--agent-live-c3),
@@ -1117,7 +1126,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   .agent-live-label {
   -webkit-text-fill-color: transparent;
   background-image: linear-gradient(
-    to right,
+    to right in oklch,
     var(--agent-live-c1),
     var(--agent-live-c2),
     var(--agent-live-c3),
@@ -1147,7 +1156,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     -webkit-text-fill-color: transparent;
     background-image:
       linear-gradient(
-        to right,
+        to right in oklch,
         transparent,
         var(--agent-live-c1),
         var(--agent-live-c2),
@@ -2912,6 +2921,7 @@ code {
   margin-inline-start: 0.35em;
   border-radius: 50%;
   background: conic-gradient(
+    in oklch,
     var(--agent-live-c1),
     var(--agent-live-c2),
     var(--agent-live-c3),
