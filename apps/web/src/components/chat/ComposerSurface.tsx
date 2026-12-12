@@ -77,7 +77,7 @@ function ContextStrip({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/** Liquid glass rim and glow while the agent works; fades out and freezes when it stops. */
+/** Liquid glass (drifting spectrum, frosted veil, flowing rim) while the agent works; fades out and freezes when it stops. */
 function AgentGlow({ active }: { active: boolean }) {
   return (
     <div
@@ -86,7 +86,13 @@ function AgentGlow({ active }: { active: boolean }) {
       ref={active ? observeVisibleAnimation : undefined}
       className="agent-live-composer"
     >
-      <div className="agent-live-composer-glow" />
+      <div className="agent-live-composer-aura">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="agent-live-composer-frost" />
       <div className="agent-live-composer-rim" />
     </div>
   );
