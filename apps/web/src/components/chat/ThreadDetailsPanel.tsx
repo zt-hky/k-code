@@ -46,6 +46,7 @@ import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { openContextWindowDialog } from "../contextWindowDialogState";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -320,7 +321,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              <ThreadDetailsContext
+                usage={props.usage.contextWindow}
+                onOpenDetails={() => openContextWindowDialog(activeThreadRef)}
+              />
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />

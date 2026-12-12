@@ -316,6 +316,8 @@ export interface AcpAdapterV2ExtensionContext {
   readonly reportProviderRetry: (input: {
     readonly sessionId: string;
     readonly failure: OrchestrationV2ProviderFailure;
+    /** What the agent reports about the retry; without it the adapter counts attempts itself. */
+    readonly retry?: OrchestrationV2ProviderRetry;
   }) => Effect.Effect<void>;
   readonly finishSubagent: (notice: {
     readonly sessionId: string;
@@ -802,18 +804,20 @@ export interface AcpAdapterV2Flavor {
     readonly nextByte: number;
   }>;
   /**
-   * Reads thread metadata an agent keeps in its own session file, read after each turn settles.
-   * The keys it returns replace the same keys of the provider thread's `nativeMetadata`.
+   * Reads context usage and thread metadata an agent keeps outside ACP. Called on every active-turn
+   * update, so it throttles itself unless `force`, which the adapter sets on open, resume and settle.
+   * `contextUsage` overlays the session's snapshot; `nativeMetadata` keys replace the thread's.
    */
-  readonly readSessionMetadata?: (
+  readonly readLiveSessionState?: (
     sessionId: string,
-  ) => Effect.Effect<Partial<OrchestrationV2ProviderThreadNativeMetadata> | undefined>;
-  /**
-   * Reads the context size an agent has recorded in its own session file while a turn runs, for
-   * agents that report it over ACP only when the prompt ends. Called on every update of the
-   * active turn, so it must throttle itself. Undefined means nothing new.
-   */
-  readonly readLiveContextTokens?: (sessionId: string) => Effect.Effect<number | undefined>;
+    options?: { readonly force?: boolean },
+  ) => Effect.Effect<
+    | {
+        readonly contextUsage?: ThreadTokenUsageSnapshot;
+        readonly nativeMetadata?: Partial<OrchestrationV2ProviderThreadNativeMetadata>;
+      }
+    | undefined
+  >;
   /**
    * Stops one running child agent without ending the parent turn. `sessionId` is the parent's
    * native session; `agentIds` are the child's `transcriptAgentIds`.
@@ -1240,11 +1244,20 @@ const decodeAcpSteeringOutcome = Schema.decodeUnknownOption(
   }),
 );
 
+function acpContextWindowDetails(contextUsage: ThreadTokenUsageSnapshot | undefined) {
+  return {
+    ...(contextUsage?.autoCompactThreshold === undefined
+      ? {}
+      : { autoCompactThreshold: contextUsage.autoCompactThreshold }),
+    ...(contextUsage?.contextBreakdown === undefined
+      ? {}
+      : { contextBreakdown: contextUsage.contextBreakdown }),
+  };
+}
+
 function acpProviderTurnTokenUsage(
   usage: EffectAcpSchema.Usage,
-  contextUsage:
-    | { readonly usedTokens: number; readonly maxTokens?: number | undefined }
-    | undefined,
+  contextUsage: ThreadTokenUsageSnapshot | undefined,
   updatedAt: string,
 ): OrchestrationV2ProviderTurnTokenUsage {
   return {
@@ -1254,6 +1267,7 @@ function acpProviderTurnTokenUsage(
     ...(usage.thoughtTokens == null ? {} : { reasoningOutputTokens: usage.thoughtTokens }),
     usedTokens: contextUsage?.usedTokens ?? usage.totalTokens,
     ...(contextUsage?.maxTokens === undefined ? {} : { maxTokens: contextUsage.maxTokens }),
+    ...acpContextWindowDetails(contextUsage),
     updatedAt,
   };
 }
@@ -4230,6 +4244,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         const reportProviderRetry = Effect.fnUntraced(function* (notice: {
           readonly sessionId: string;
           readonly failure: OrchestrationV2ProviderFailure;
+          readonly retry?: OrchestrationV2ProviderRetry;
         }) {
           const context = yield* Ref.get(activeTurn);
           if (
@@ -4243,7 +4258,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const previous = context.providerRetry;
           context.providerRetry = {
             failure: notice.failure,
-            retry: {
+            retry: notice.retry ?? {
               attempt: (previous?.retry.attempt ?? 0) + 1,
               maxAttempts: null,
               retryDelayMs: null,
@@ -7411,7 +7426,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             // The row shows one truncated line, so the names come first.
             title: `MCP servers skipped: ${names.join(", ")}`,
             description:
-              "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
+              "This agent does not accept MCP servers that connect over HTTP, so K-code left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
           });
         });
 
@@ -8253,13 +8268,90 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           sessionId: string,
           usage: ThreadTokenUsageSnapshot,
         ) {
+          const previous = (yield* Ref.get(contextUsageBySessionId)).get(sessionId);
+          // A usage report without the agent's own breakdown or threshold describes the same context.
+          const merged: ThreadTokenUsageSnapshot = {
+            ...usage,
+            ...(usage.contextBreakdown === undefined && previous?.contextBreakdown !== undefined
+              ? { contextBreakdown: previous.contextBreakdown }
+              : {}),
+            ...(usage.autoCompactThreshold === undefined &&
+            previous?.autoCompactThreshold !== undefined
+              ? { autoCompactThreshold: previous.autoCompactThreshold }
+              : {}),
+          };
           yield* Ref.update(contextUsageBySessionId, (current) =>
-            new Map(current).set(sessionId, usage),
+            new Map(current).set(sessionId, merged),
           );
           if (context?.nativeThreadId === sessionId) {
-            context.contextUsage = usage;
+            context.contextUsage = merged;
             yield* publishLiveTurnUsage(context);
           }
+        });
+
+        /** Folds the flavor's live session state into the session; true when something changed. */
+        const applyLiveSessionState = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn | null,
+          sessionId: string,
+          force: boolean,
+        ) {
+          if (flavor.readLiveSessionState === undefined) return false;
+          const state = yield* flavor.readLiveSessionState(sessionId, { force });
+          if (state === undefined) return false;
+          const known = (yield* Ref.get(providerThreadByNativeSessionId)).get(sessionId);
+          let changed = false;
+          if (state.contextUsage !== undefined) {
+            const previous =
+              (yield* Ref.get(contextUsageBySessionId)).get(sessionId) ??
+              known?.contextUsage ??
+              undefined;
+            const usage = yield* withModelContextWindow(sessionId, {
+              ...previous,
+              ...state.contextUsage,
+            });
+            if (previous === undefined || !Equal.equals(previous, usage)) {
+              yield* applyContextUsage(context, sessionId, usage);
+              changed = true;
+            }
+          }
+          if (state.nativeMetadata !== undefined) {
+            const previous =
+              (yield* Ref.get(nativeMetadataBySessionId)).get(sessionId) ??
+              known?.nativeMetadata ??
+              undefined;
+            const merged = { ...previous, ...state.nativeMetadata };
+            if (previous === undefined || !Equal.equals(previous, merged)) {
+              yield* Ref.update(nativeMetadataBySessionId, (current) =>
+                new Map(current).set(sessionId, merged),
+              );
+              if (context?.nativeThreadId === sessionId) context.nativeMetadata = merged;
+              changed = true;
+            }
+          }
+          return changed;
+        });
+
+        /** Lets a thread that is not running show the context and account its session file records. */
+        const withLiveSessionState = Effect.fnUntraced(function* (
+          sessionId: string,
+          providerThread: OrchestrationV2ProviderThread,
+        ) {
+          if (flavor.readLiveSessionState === undefined) return providerThread;
+          yield* Ref.update(providerThreadByNativeSessionId, (current) =>
+            new Map(current).set(sessionId, providerThread),
+          );
+          yield* applyLiveSessionState(null, sessionId, true);
+          return {
+            ...providerThread,
+            contextUsage:
+              (yield* Ref.get(contextUsageBySessionId)).get(sessionId) ??
+              providerThread.contextUsage ??
+              null,
+            nativeMetadata:
+              (yield* Ref.get(nativeMetadataBySessionId)).get(sessionId) ??
+              providerThread.nativeMetadata ??
+              null,
+          };
         });
 
         const handleSessionUpdate = Effect.fnUntraced(function* (
@@ -8324,21 +8416,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }
           }
           if (
-            flavor.readLiveContextTokens !== undefined &&
             context !== null &&
             !context.finalized &&
             !context.promptSettled &&
             notification.sessionId === context.nativeThreadId &&
-            update.sessionUpdate !== "usage_update"
+            update.sessionUpdate !== "usage_update" &&
+            (yield* applyLiveSessionState(context, notification.sessionId, false))
           ) {
-            const usedTokens = yield* flavor.readLiveContextTokens(notification.sessionId);
-            if (usedTokens !== undefined && usedTokens !== context.contextUsage?.usedTokens) {
-              yield* applyContextUsage(context, notification.sessionId, {
-                ...context.contextUsage,
-                usedTokens,
-              });
-              yield* publishProviderThreadState(notification.sessionId, context);
-            }
+            yield* publishProviderThreadState(notification.sessionId, context);
           }
           if (
             update.sessionUpdate === "usage_update" ||
@@ -11196,6 +11281,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     ...(context.contextUsage.maxTokens == null
                       ? {}
                       : { maxTokens: Math.round(context.contextUsage.maxTokens) }),
+                    ...acpContextWindowDetails(context.contextUsage),
                     updatedAt: DateTime.formatIso(context.liveUsageAt),
                   },
                 }
@@ -11472,6 +11558,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             flavor.executedModel === undefined
               ? undefined
               : yield* flavor.executedModel(context.nativeThreadId);
+          yield* applyLiveSessionState(context, context.nativeThreadId, true);
           const settledTurn = providerTurnPayload(context, settledStatus, now);
           const turn: OrchestrationV2ProviderTurn =
             executedModel === undefined
@@ -11491,17 +11578,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             threadId: context.input.threadId,
             providerTurn: turn,
           });
-          const sessionMetadata =
-            flavor.readSessionMetadata === undefined
-              ? undefined
-              : yield* flavor.readSessionMetadata(context.nativeThreadId);
-          if (sessionMetadata !== undefined) {
-            const nativeMetadata = { ...context.nativeMetadata, ...sessionMetadata };
-            context.nativeMetadata = nativeMetadata;
-            yield* Ref.update(nativeMetadataBySessionId, (current) =>
-              new Map(current).set(context.nativeThreadId, nativeMetadata),
-            );
-          }
           // A native /goal ends with the prompt that set it.
           const previousProviderThread = (yield* Ref.get(providerThreadByNativeSessionId)).get(
             context.nativeThreadId,
@@ -13610,7 +13686,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   yield* Ref.update(providerThreadByNativeSessionId, (current) =>
                     new Map(current).set(sessionId, providerThread),
                   );
-                  return providerThread;
+                  return yield* withLiveSessionState(sessionId, providerThread);
                 }),
               );
             },
@@ -13669,12 +13745,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     yield* Ref.set(activeInteractionMode, nextRuntimePolicy.interactionMode);
                   }
                   const now = yield* DateTime.now;
-                  return {
+                  return yield* withLiveSessionState(sessionId, {
                     ...threadInput.providerThread,
                     providerSessionId: input.providerSessionId,
                     status: "idle" as const,
                     updatedAt: now,
-                  };
+                  });
                 }),
               );
             },
@@ -14444,12 +14520,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   });
                   const now = yield* DateTime.now;
                   return {
-                    providerThread: {
+                    providerThread: yield* withLiveSessionState(sessionId, {
                       ...snapshotInput.providerThread,
                       providerSessionId: input.providerSessionId,
                       status: "idle" as const,
                       updatedAt: now,
-                    },
+                    }),
                     // Imports read only the transcript; turns reach orchestration as events.
                     messages,
                     reasoningMessageIds: [...state.reasoningIds],

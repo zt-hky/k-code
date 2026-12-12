@@ -113,9 +113,16 @@ mobile apps.
   `/session pin <account>` for another one; while the agent is working, the switch waits for the
   next turn. Emails stay hidden unless **Settings → General → Show account emails** is on. The
   mobile usage panel marks the pinned account.
+- **Context usage**: the context ring updates while the agent works and shows right after you
+  reopen a thread, and the context details split it into system prompt, tools, instruction files,
+  skills, and the conversation. The split of the fixed parts needs Oh My Pi 19.4.7 or later. The
+  pinned account also updates during a turn.
+- **Retries**: when Oh My Pi retries a failed model request on its own, the turn shows the retry
+  with its attempt number and delay.
 - **Auto-compaction**: turn it off in the provider settings to stop Oh My Pi compacting a
-  conversation on its own. This overrides Oh My Pi's own `compaction.enabled` for sessions K-code
-  starts. When it is on, Oh My Pi's config decides.
+  conversation on its own, including idle compaction. This overrides Oh My Pi's own
+  `compaction.enabled` and `compaction.idleEnabled` for sessions K-code starts. When it is on, Oh
+  My Pi's config decides.
 
 Approvals follow the thread's [permission mode](./permission-modes.md), as for other
 [ACP agents](./providers-acp.md#permissions-and-terminals). Oh My Pi can write commit messages,

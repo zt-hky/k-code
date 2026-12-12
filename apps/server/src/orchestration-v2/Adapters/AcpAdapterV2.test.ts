@@ -5085,6 +5085,191 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest), Effect.scoped),
   );
 
+  describe("live session state", () => {
+    const breakdown = {
+      fixed: [{ id: "systemPrompt", label: "System prompt", tokens: 400 }],
+      conversation: [{ id: "user", label: "User messages", tokens: 600 }],
+    };
+    const pins = { anthropic: { hash: "hash-1", recordedAt: "2026-11-01T03:00:00.000Z" } };
+
+    const openUsageSession = (
+      name: string,
+      readLiveSessionState: NonNullable<AcpAdapterV2Flavor["readLiveSessionState"]>,
+    ) =>
+      Effect.gen(function* () {
+        const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const path = yield* Path.Path;
+        const selfInvocation = yield* resolveSelfInvocation();
+        const mockAgentPath = yield* path.fromFileUrl(
+          new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+        );
+        const instanceId = ProviderInstanceId.make(`acp-test-${name}`);
+        const adapter = yield* makeAcpAdapterV2({
+          instanceId,
+          flavor: {
+            driver: ACP_TEST_DRIVER,
+            capabilities: AcpProviderCapabilitiesV2,
+            readLiveSessionState,
+            makeRuntime: makeMockRuntime({
+              childProcessSpawner,
+              mockAgentPath,
+              environment: { T3_ACP_EMIT_USAGE: "1" },
+            }),
+          },
+          selfInvocation,
+        });
+        const threadId = ThreadId.make(`thread-acp-${name}`);
+        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: process.cwd(),
+        });
+        const modelSelection = { instanceId, model: "default" } as const;
+        const runtime = yield* adapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make(`provider-session-acp-${name}`),
+          modelSelection,
+          runtimePolicy,
+        });
+        const providerThread = yield* runtime.ensureThread({
+          threadId,
+          modelSelection,
+          runtimePolicy,
+        });
+        const runTurn = Effect.gen(function* () {
+          yield* runtime.startTurn(
+            makeTurnInput({
+              threadId,
+              providerThread,
+              instanceId,
+              runtimePolicy,
+              now: yield* DateTime.now,
+              ordinal: 1,
+            }),
+          );
+          return Array.from(
+            yield* runtime.events.pipe(
+              Stream.takeUntil((event) => event.type === "turn.terminal"),
+              Stream.runCollect,
+            ),
+          );
+        });
+        return { providerThread, runTurn };
+      });
+
+    it.effect("shows the context and serving account of an idle session before any turn", () =>
+      Effect.gen(function* () {
+        const { providerThread } = yield* openUsageSession("live-idle", () =>
+          Effect.succeed({
+            contextUsage: {
+              usedTokens: 1_000,
+              maxTokens: 10_000,
+              autoCompactThreshold: 8_000,
+              contextBreakdown: breakdown,
+            },
+            nativeMetadata: { accountPins: pins },
+          }),
+        );
+        assert.deepEqual(providerThread.contextUsage, {
+          usedTokens: 1_000,
+          maxTokens: 10_000,
+          autoCompactThreshold: 8_000,
+          contextBreakdown: breakdown,
+        });
+        assert.deepEqual(providerThread.nativeMetadata?.accountPins, pins);
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
+    );
+
+    it.effect("keeps the breakdown and threshold when a later usage_update carries none", () =>
+      Effect.gen(function* () {
+        let reads = 0;
+        const { runTurn } = yield* openUsageSession("live-breakdown", () =>
+          Effect.succeed(
+            reads++ > 0
+              ? undefined
+              : {
+                  contextUsage: {
+                    usedTokens: 1_000,
+                    maxTokens: 10_000,
+                    autoCompactThreshold: 8_000,
+                    contextBreakdown: breakdown,
+                  },
+                },
+          ),
+        );
+        const events = yield* runTurn;
+        const turnUsage = events.flatMap((event) =>
+          event.type === "provider_turn.updated" && event.providerTurn.tokenUsage !== undefined
+            ? [event.providerTurn.tokenUsage]
+            : [],
+        );
+        assert.isAbove(turnUsage.length, 0);
+        for (const usage of turnUsage) {
+          assert.deepEqual(
+            {
+              usedTokens: usage.usedTokens,
+              autoCompactThreshold: usage.autoCompactThreshold,
+              contextBreakdown: usage.contextBreakdown,
+            },
+            { usedTokens: 2_500, autoCompactThreshold: 8_000, contextBreakdown: breakdown },
+          );
+        }
+        const settled = events.findLast((event) => event.type === "provider_thread.updated");
+        assert.deepEqual(
+          settled?.type === "provider_thread.updated"
+            ? settled.providerThread.contextUsage?.contextBreakdown
+            : undefined,
+          breakdown,
+        );
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
+    );
+
+    it.effect("publishes the live context and account while the turn is still running", () =>
+      Effect.gen(function* () {
+        const { runTurn } = yield* openUsageSession("live-running", (_sessionId, options) =>
+          Effect.succeed(
+            options?.force === true
+              ? undefined
+              : {
+                  contextUsage: { usedTokens: 2_600, contextBreakdown: breakdown },
+                  nativeMetadata: { accountPins: pins },
+                },
+          ),
+        );
+        const events = yield* runTurn;
+        const settledAt = events.findIndex(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status !== "running",
+        );
+        const pinnedAt = events.findIndex(
+          (event) =>
+            event.type === "provider_thread.updated" &&
+            event.providerThread.nativeMetadata?.accountPins?.anthropic !== undefined,
+        );
+        assert.isAtLeast(pinnedAt, 0);
+        assert.isBelow(pinnedAt, settledAt);
+        const running = events.flatMap((event) =>
+          event.type === "provider_turn.updated" &&
+          event.providerTurn.status === "running" &&
+          event.providerTurn.tokenUsage !== undefined
+            ? [event.providerTurn.tokenUsage]
+            : [],
+        );
+        assert.deepEqual(
+          running.map(({ usedTokens, maxTokens, contextBreakdown }) => ({
+            usedTokens,
+            maxTokens,
+            contextBreakdown,
+          })),
+          [
+            { usedTokens: 2_500, maxTokens: 10_000, contextBreakdown: undefined },
+            { usedTokens: 2_600, maxTokens: 10_000, contextBreakdown: breakdown },
+          ],
+        );
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
+    );
+  });
+
   it.effect("projects ACP v2 fidelity updates into first-class orchestration items", () =>
     Effect.gen(function* () {
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -5362,7 +5547,7 @@ describe("AcpAdapterV2", () => {
   );
 
   it.effect(
-    "merges the flavor's session metadata into the provider thread when a turn settles",
+    "merges the flavor's live session metadata into the provider thread when a turn settles",
     () =>
       Effect.gen(function* () {
         const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -5377,10 +5562,12 @@ describe("AcpAdapterV2", () => {
           flavor: {
             driver: ACP_TEST_DRIVER,
             capabilities: AcpProviderCapabilitiesV2,
-            readSessionMetadata: () =>
+            readLiveSessionState: () =>
               Effect.succeed({
-                accountPins: {
-                  anthropic: { hash: "hash-1", recordedAt: "2026-11-01T03:00:00.000Z" },
+                nativeMetadata: {
+                  accountPins: {
+                    anthropic: { hash: "hash-1", recordedAt: "2026-11-01T03:00:00.000Z" },
+                  },
                 },
               }),
             makeRuntime: makeMockRuntime({ childProcessSpawner, mockAgentPath }),

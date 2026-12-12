@@ -12,8 +12,7 @@ import {
   extractOmpProposedPlanMarkdown,
   extractOmpSubagentUpdate,
   makeOmpSubagentStopper,
-  makeOmpLiveContextTokensReader,
-  makeOmpSessionMetadataReader,
+  makeOmpLiveSessionStateReader,
   makeOmpSubagentTranscriptReader,
   registerOmpAcpExtensions,
 } from "./acp.ts";
@@ -450,22 +449,48 @@ describe("omp subagent transcripts", () => {
   );
 });
 
-describe("omp session metadata", () => {
+describe("omp live session state", () => {
+  const setup = Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-omp-live-" });
+    const agentDir = path.join(root, "agent");
+    const liveDir = path.join(root, "live");
+    const projectDir = path.join(agentDir, "sessions", "-repo");
+    yield* fileSystem.makeDirectory(projectDir, { recursive: true });
+    yield* fileSystem.makeDirectory(liveDir, { recursive: true });
+    const file = path.join(projectDir, "2026-01-01T00-00-00-000Z_s1.jsonl");
+    const liveFile = path.join(liveDir, "s1.json");
+    return { fileSystem, path, agentDir, liveDir, file, liveFile };
+  });
+  const pin = (provider: string, hash: string, second: number) =>
+    `${JSON.stringify({
+      type: "credential_pin",
+      timestamp: `2026-11-01T03:00:0${second}.000Z`,
+      provider,
+      hash,
+    })}\n`;
+  const assistant = (
+    usage: Record<string, number>,
+    extra: Record<string, unknown> = {},
+    stopReason = "toolUse",
+  ) =>
+    `${JSON.stringify({ type: "message", message: { role: "assistant", stopReason, usage, ...extra } })}\n`;
+  const liveState = (usedTokens: number) =>
+    JSON.stringify({
+      v: 1,
+      sessionId: "s1",
+      usedTokens,
+      contextWindow: 200_000,
+      thresholdTokens: 150_000,
+      fixed: [{ id: "systemPrompt", label: "System prompt", tokens: 100 }],
+      conversation: [{ id: "user", label: "User messages", tokens: 20 }],
+      updatedAt: 1,
+    });
+
   it.effect("tracks the newest account per upstream across incremental reads", () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const agentDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-omp-metadata-" });
-      const projectDir = path.join(agentDir, "sessions", "-repo");
-      yield* fileSystem.makeDirectory(projectDir, { recursive: true });
-      const file = path.join(projectDir, "2026-01-01T00-00-00-000Z_s1.jsonl");
-      const pin = (provider: string, hash: string, second: number) =>
-        `${JSON.stringify({
-          type: "credential_pin",
-          timestamp: `2026-11-01T03:00:0${second}.000Z`,
-          provider,
-          hash,
-        })}\n`;
+      const { fileSystem, path, agentDir, file } = yield* setup;
       const foreign = `${JSON.stringify({
         type: "custom",
         data: { kind: "credential_pin", provider: "anthropic", hash: "bogus" },
@@ -475,9 +500,11 @@ describe("omp session metadata", () => {
         `{"type":"session"}\n${pin("anthropic", "a1", 1)}${pin("anthropic", "a2", 2)}${foreign}{"type":"credential_pin","timestamp":"2026-11-01T03:00:03.000Z","provider":"openai-codex","ha`,
       );
 
-      const read = makeOmpSessionMetadataReader({ fileSystem, path, agentDir });
+      const read = makeOmpLiveSessionStateReader({ fileSystem, path, agentDir });
       expect(yield* read("s1")).toEqual({
-        accountPins: { anthropic: { hash: "a2", recordedAt: "2026-11-01T03:00:02.000Z" } },
+        nativeMetadata: {
+          accountPins: { anthropic: { hash: "a2", recordedAt: "2026-11-01T03:00:02.000Z" } },
+        },
       });
 
       yield* fileSystem.writeFileString(
@@ -485,61 +512,97 @@ describe("omp session metadata", () => {
         `sh":"c1"}\n${pin("anthropic", "a3", 4)}${pin("openai-codex", "c2", 5)}`,
         { flag: "a" },
       );
-      expect(yield* read("s1")).toEqual({
-        accountPins: {
-          anthropic: { hash: "a3", recordedAt: "2026-11-01T03:00:04.000Z" },
-          "openai-codex": { hash: "c2", recordedAt: "2026-11-01T03:00:05.000Z" },
+      // Within a second of the last read nothing is read again, unless the caller forces it.
+      expect(yield* read("s1")).toBeUndefined();
+      expect(yield* read("s1", { force: true })).toEqual({
+        nativeMetadata: {
+          accountPins: {
+            anthropic: { hash: "a3", recordedAt: "2026-11-01T03:00:04.000Z" },
+            "openai-codex": { hash: "c2", recordedAt: "2026-11-01T03:00:05.000Z" },
+          },
         },
       });
-      expect(yield* read("s1")).toEqual({
-        accountPins: {
-          anthropic: { hash: "a3", recordedAt: "2026-11-01T03:00:04.000Z" },
-          "openai-codex": { hash: "c2", recordedAt: "2026-11-01T03:00:05.000Z" },
-        },
-      });
-      expect(yield* read("missing")).toBeUndefined();
+      expect(yield* read("missing", { force: true })).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
-});
 
-describe("omp live context tokens", () => {
-  it.effect("reads the newest assistant request total once a second", () =>
+  it.effect("falls back to the newest assistant anchor in the session file", () =>
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-omp-live-" });
-      const agentDir = path.join(root, "agent");
-      const projectDir = path.join(agentDir, "sessions", "-repo");
-      yield* fileSystem.makeDirectory(projectDir, { recursive: true });
-      const file = path.join(projectDir, "2026-01-01T00-00-00-000Z_s1.jsonl");
-      const assistant = (totalTokens: number, stopReason = "toolUse") =>
-        `${JSON.stringify({
-          type: "message",
-          message: { role: "assistant", stopReason, usage: { totalTokens } },
-        })}\n`;
-      yield* fileSystem.writeFileString(file, `{"type":"session"}\n${assistant(900)}`);
-
-      const read = makeOmpLiveContextTokensReader({ fileSystem, path, agentDir });
-      // The first read only marks the end of the file: earlier requests are not this turn's.
-      expect(yield* read("s1")).toBeUndefined();
+      const { fileSystem, path, agentDir, file } = yield* setup;
+      yield* fileSystem.writeFileString(
+        file,
+        `{"type":"session"}\n${assistant({ input: 100, output: 10, cacheRead: 0, cacheWrite: 0 })}`,
+      );
+      const read = makeOmpLiveSessionStateReader({ fileSystem, path, agentDir });
+      // A resumed session has context before any turn runs: input + output of the newest reply.
+      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 110 } });
 
       yield* fileSystem.writeFileString(
         file,
-        `${assistant(1_000)}${assistant(1_200)}${assistant(50, "error")}{"type":"message","message":{"role":"assistant","usage":{"tot`,
+        `${assistant({ input: 10, output: 5, cacheRead: 900, cacheWrite: 90 })}${assistant({ input: 1, output: 1 }, {}, "error")}${assistant({ input: 1, output: 1 }, {}, "aborted")}{"type":"message","message":{"role":"assistant","usage":{"inp`,
         { flag: "a" },
       );
-      expect(yield* read("s1")).toBeUndefined();
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toBe(1_200);
+      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 1_005 } });
 
+      // omp's own anchor wins over the request's token counts.
+      yield* fileSystem.writeFileString(
+        file,
+        `ut":1}}}\n${assistant({ input: 1, output: 20 }, { contextSnapshot: { promptTokens: 5_000, historyRewriteTokensRemoved: 500 } })}`,
+        { flag: "a" },
+      );
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toBeUndefined();
-      yield* fileSystem.writeFileString(file, `alTokens":3000}}}\n${assistant(1_500)}`, {
+      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 4_520 } });
+
+      // A compaction leaves the earlier size stale until the next reply.
+      yield* fileSystem.writeFileString(file, `{"type":"compaction","summary":"s"}\n`, {
         flag: "a",
       });
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toBe(1_500);
-      expect(yield* read("missing")).toBeUndefined();
+      expect(yield* read("s1")).toBeUndefined();
+      yield* fileSystem.writeFileString(
+        file,
+        assistant({ input: 300, output: 10, cacheRead: 0, cacheWrite: 0 }),
+        { flag: "a" },
+      );
+      yield* TestClock.adjust("1 second");
+      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 310 } });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("prefers the extension's file, with its breakdown, over the session file", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, agentDir, liveDir, file, liveFile } = yield* setup;
+      yield* fileSystem.writeFileString(
+        file,
+        `{"type":"session"}\n${assistant({ input: 100, output: 10 })}${pin("anthropic", "a1", 1)}`,
+      );
+      yield* fileSystem.writeFileString(liveFile, liveState(1_234));
+      const read = makeOmpLiveSessionStateReader({ fileSystem, path, agentDir, liveDir });
+      const expectedUsage = (usedTokens: number) => ({
+        usedTokens,
+        maxTokens: 200_000,
+        autoCompactThreshold: 150_000,
+        contextBreakdown: {
+          fixed: [{ id: "systemPrompt", label: "System prompt", tokens: 100 }],
+          conversation: [{ id: "user", label: "User messages", tokens: 20 }],
+        },
+      });
+      expect(yield* read("s1")).toEqual({
+        contextUsage: expectedUsage(1_234),
+        nativeMetadata: {
+          accountPins: { anthropic: { hash: "a1", recordedAt: "2026-11-01T03:00:01.000Z" } },
+        },
+      });
+
+      yield* fileSystem.writeFileString(liveFile, liveState(5_678));
+      yield* TestClock.adjust("1 second");
+      expect((yield* read("s1"))?.contextUsage).toEqual(expectedUsage(5_678));
+
+      // A file that does not decode counts as absent.
+      yield* fileSystem.writeFileString(liveFile, "{not json");
+      yield* TestClock.adjust("1 second");
+      expect((yield* read("s1"))?.contextUsage).toEqual({ usedTokens: 110 });
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });
@@ -647,6 +710,44 @@ describe("omp automatic compaction", () => {
       ]);
       // The adapter dedupes finished compactions by id, so each needs its own.
       expect(new Set(ids).size).toBe(4);
+    }),
+  );
+
+  it.effect("reports omp's automatic request retries as provider retries", () =>
+    Effect.gen(function* () {
+      type Handler = (notice: unknown) => Effect.Effect<void, EffectAcpErrors.AcpError>;
+      const handlers = new Map<string, Handler>();
+      const retries: Array<Record<string, unknown>> = [];
+      yield* registerOmpAcpExtensions({
+        runtime: {
+          handleExtNotification: (method: string, _schema: unknown, handler: Handler) =>
+            Effect.sync(() => void handlers.set(method, handler)),
+        },
+        reportProviderRetry: (notice: Record<string, unknown>) =>
+          Effect.sync(() => void retries.push(notice)),
+      } as unknown as Parameters<typeof registerOmpAcpExtensions>[0]);
+
+      yield* handlers.get("_omp/retry/start")!({
+        sessionId: "s1",
+        attempt: 2,
+        maxAttempts: 4,
+        delayMs: 4_000,
+        errorMessage: "429 rate limit exceeded",
+      });
+      yield* handlers.get("_omp/retry/start")!({ sessionId: "s1", attempt: 1 });
+
+      expect(retries).toMatchObject([
+        {
+          sessionId: "s1",
+          failure: { class: "usage_limit", message: "429 rate limit exceeded", retryable: true },
+          retry: { attempt: 2, maxAttempts: 4, retryDelayMs: 4_000 },
+        },
+        {
+          sessionId: "s1",
+          failure: { class: "provider_error", retryable: true },
+          retry: { attempt: 1, maxAttempts: null, retryDelayMs: null },
+        },
+      ]);
     }),
   );
 });

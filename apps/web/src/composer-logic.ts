@@ -40,7 +40,8 @@ export type ComposerSlashCommand =
   | "btw"
   | "clear"
   | "new"
-  | "resume";
+  | "resume"
+  | "context";
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export interface ComposerTrigger {

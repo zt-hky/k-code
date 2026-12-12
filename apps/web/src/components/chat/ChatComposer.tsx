@@ -296,6 +296,7 @@ const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidErro
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
 import { readEnvironmentSupportsSessionResume } from "../../hooks/useAcpNativeSessions";
+import { openContextWindowDialog } from "../contextWindowDialogState";
 import { openResumeSessionDialog } from "../resumeSessionDialogState";
 import { ArrowRightIcon, BuildingIcon, ClipboardListIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -1471,6 +1472,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     freshSessionAvailable: props.onFreshSession !== undefined,
     newThreadAvailable: props.onNewThread !== undefined,
     resumeSessionAvailable,
+    contextWindowAvailable: activeThreadId !== null,
     compactSlashCommandAvailable,
     planModeAvailable,
     planModeActive,
@@ -2528,6 +2530,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) {
           setComposerHighlightedItemId(null);
           setComposerDraftInteractionMode(composerDraftTarget, planModeActive ? "default" : "plan");
+        }
+        return;
+      }
+      if (item.command === "context") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          if (activeThreadId !== null) {
+            openContextWindowDialog(scopeThreadRef(environmentId, activeThreadId));
+          }
         }
         return;
       }

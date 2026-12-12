@@ -51,6 +51,8 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { ContextBreakdownBar, ContextBreakdownList } from "./ContextBreakdownView";
+import { deriveContextBreakdown } from "./contextBreakdown.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -250,7 +252,13 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  onOpenDetails,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly onOpenDetails: () => void;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -266,6 +274,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  const breakdown = usage.contextBreakdown != null ? deriveContextBreakdown(usage) : null;
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -280,6 +289,12 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
           tick={tick}
           muted
+          bar={
+            breakdown !== null ? (
+              <ContextBreakdownBar rows={breakdown.rows} className="h-1" />
+            ) : undefined
+          }
+          onActivate={onOpenDetails}
           value={
             maxTokens !== null
               ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, formattingLocale)}`
@@ -307,6 +322,9 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
         />
       </div>
+      {breakdown !== null ? (
+        <ContextBreakdownList rows={breakdown.rows} className="px-2.5 pt-1.5 pb-1" />
+      ) : null}
     </ThreadDetailsSection>
   );
 }
@@ -535,6 +553,8 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  bar,
+  onActivate,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -549,6 +569,10 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  /** Replaces the bar, for rows that draw more than one segment. */
+  readonly bar?: ReactNode;
+  /** Makes the row a button that runs this, such as opening a detail dialog. */
+  readonly onActivate?: () => void;
 }) {
   const gt = useGT();
   const descriptionId = useId();
@@ -557,7 +581,7 @@ export function UsageRow({
     "aria-describedby": description.length > 0 ? descriptionId : undefined,
     className: cn(
       "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-      opensUsage
+      opensUsage || onActivate
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
@@ -566,13 +590,21 @@ export function UsageRow({
     <Tooltip>
       <TooltipTrigger
         render={
-          opensUsage ? <Link to="/usage" {...rowProps} /> : <div tabIndex={0} {...rowProps} />
+          opensUsage ? (
+            <Link to="/usage" {...rowProps} />
+          ) : onActivate ? (
+            <button type="button" onClick={onActivate} {...rowProps} />
+          ) : (
+            <div tabIndex={0} {...rowProps} />
+          )
         }
       >
         <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
           {label}
         </span>
-        {fill !== null ? (
+        {bar !== undefined ? (
+          bar
+        ) : fill !== null ? (
           <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
             {fill > 0 ? (
               <span

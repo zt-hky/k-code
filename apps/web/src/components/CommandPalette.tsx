@@ -77,6 +77,7 @@ import {
   HistoryIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  GaugeIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -290,6 +291,7 @@ import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
+import { openContextWindowDialog } from "./contextWindowDialogState";
 import { openResumeSessionDialog } from "./resumeSessionDialogState";
 import {
   readEnvironmentSupportsSessionResume,
@@ -1831,6 +1833,19 @@ function OpenCommandPaletteDialog(props: {
       icon: <HistoryIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openResumeSessionDialog(projectRef);
+      },
+    });
+  }
+
+  if (activeThread != null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:context-window",
+      searchTerms: ["context", "window", "tokens", "usage", "memory", "compact"],
+      title: gt`Context window`,
+      icon: <GaugeIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openContextWindowDialog(scopeThreadRef(activeThread.environmentId, activeThread.id));
       },
     });
   }

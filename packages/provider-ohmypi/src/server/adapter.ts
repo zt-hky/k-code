@@ -45,8 +45,7 @@ import {
   extractOmpProposedPlanMarkdown,
   extractOmpSubagentUpdate,
   makeOmpSubagentStopper,
-  makeOmpLiveContextTokensReader,
-  makeOmpSessionMetadataReader,
+  makeOmpLiveSessionStateReader,
   makeOmpSubagentTranscriptReader,
   OMP_MODE_OPTION_ID,
   registerOmpAcpExtensions,
@@ -59,6 +58,7 @@ import { readOmpConfiguredMcpServers } from "./configuredMcpServers.ts";
 import { OMP_SKILL_PREFIXES, rewriteOmpSkillMentions } from "./skills.ts";
 import {
   materializeOmpStopExtension,
+  T3_OMP_LIVE_DIR_ENV,
   T3_OMP_STOP_DIR_ENV,
   type OmpStopExtension,
 } from "./stopExtension.ts";
@@ -87,7 +87,7 @@ export interface OhMyPiAdapterV2Options {
   readonly settings: OhMyPiSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly selfInvocation: SelfInvocation;
-  /** When set, omp loads the extension that lets one subagent be cancelled on request. */
+  /** When set, omp loads the extension that cancels one subagent on request and publishes live context state. */
   readonly stopExtension?: OmpStopExtension;
   /** When set, omp loads this overlay, which turns its automatic compaction off. */
   readonly autoCompactionOff?: {
@@ -131,7 +131,10 @@ function makeOmpRuntime(
         ...resolved.spawn.env,
         ...(options.stopExtension === undefined
           ? {}
-          : { [T3_OMP_STOP_DIR_ENV]: options.stopExtension.stopDir }),
+          : {
+              [T3_OMP_STOP_DIR_ENV]: options.stopExtension.stopDir,
+              [T3_OMP_LIVE_DIR_ENV]: options.stopExtension.liveDir,
+            }),
         ...processEnvironment,
       };
       if (options.autoCompactionOff !== undefined) {
@@ -190,14 +193,15 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     fileSystem === undefined || path === undefined || agentDir === undefined
       ? undefined
       : makeOmpSubagentTranscriptReader({ fileSystem, path, agentDir });
-  const readSessionMetadata =
+  const readLiveSessionState =
     fileSystem === undefined || path === undefined || agentDir === undefined
       ? undefined
-      : makeOmpSessionMetadataReader({ fileSystem, path, agentDir });
-  const readLiveContextTokens =
-    fileSystem === undefined || path === undefined || agentDir === undefined
-      ? undefined
-      : makeOmpLiveContextTokensReader({ fileSystem, path, agentDir });
+      : makeOmpLiveSessionStateReader({
+          fileSystem,
+          path,
+          agentDir,
+          liveDir: options.stopExtension?.liveDir,
+        });
   const stopSubagent =
     fileSystem === undefined ||
     path === undefined ||
@@ -233,8 +237,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     registerExtensions: registerOmpAcpExtensions,
     extractSubagentUpdate: extractOmpSubagentUpdate,
     ...(readChildAgentTranscript === undefined ? {} : { readChildAgentTranscript }),
-    ...(readSessionMetadata === undefined ? {} : { readSessionMetadata }),
-    ...(readLiveContextTokens === undefined ? {} : { readLiveContextTokens }),
+    ...(readLiveSessionState === undefined ? {} : { readLiveSessionState }),
     ...(stopSubagent === undefined ? {} : { stopSubagent }),
     rewriteUserText: (text: string) => Effect.succeed(rewriteOmpSkillMentions(text, skillNames)),
     normalizeSessionUpdate: (notification) => {

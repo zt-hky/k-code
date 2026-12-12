@@ -79,6 +79,7 @@ export function useComposerMenuItems({
   freshSessionAvailable,
   newThreadAvailable,
   resumeSessionAvailable,
+  contextWindowAvailable,
   compactSlashCommandAvailable,
   planModeAvailable,
   planModeActive,
@@ -103,6 +104,7 @@ export function useComposerMenuItems({
   readonly freshSessionAvailable: boolean;
   readonly newThreadAvailable: boolean;
   readonly resumeSessionAvailable: boolean;
+  readonly contextWindowAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
   readonly planModeAvailable: boolean;
   readonly planModeActive: boolean;
@@ -342,6 +344,17 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        ...(contextWindowAvailable
+          ? ([
+              {
+                id: "slash:context",
+                type: "slash-command",
+                command: "context",
+                label: "/context",
+                description: gt`Show what fills the context window`,
+              },
+            ] as const)
+          : []),
         ...(freshSessionAvailable
           ? ([
               {
@@ -381,11 +394,13 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
+      // K-code's `/context` replaces the provider's, which would spend a turn on a report.
       // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
-          (item.command.name !== "clear" || !freshSessionAvailable),
+          (item.command.name !== "clear" || !freshSessionAvailable) &&
+          (item.command.name !== "context" || !contextWindowAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],

@@ -2,8 +2,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-/** omp has no env var for `compaction.enabled`; a config overlay is its only per-process switch. */
-const OMP_AUTO_COMPACTION_OFF_CONFIG = "compaction:\n  enabled: false\n";
+/**
+ * omp has no env var for `compaction.enabled`; a config overlay is its only per-process switch.
+ * Idle compaction (on by default since omp 19.5) is a separate automatic compaction.
+ */
+const OMP_AUTO_COMPACTION_OFF_CONFIG = "compaction:\n  enabled: false\n  idleEnabled: false\n";
 
 /** Writes the overlay that turns omp's automatic compaction off and returns its path. */
 export const materializeOmpAutoCompactionOffConfig = Effect.fn(

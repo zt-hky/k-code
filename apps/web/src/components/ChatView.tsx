@@ -342,6 +342,8 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { contextWindowDialogThreadKeyAtom } from "./contextWindowDialogState";
+import { ContextWindowDialog } from "./ContextWindowDialog";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -1269,6 +1271,7 @@ export default function ChatView(props: ChatViewProps) {
   })();
   const activeThreadRef = useActiveThreadRef(activeThread);
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
+  const contextWindowDialogThreadKey = useAtomValue(contextWindowDialogThreadKeyAtom);
   const activeEnvironmentServerBrowser = useEnvironmentSupportsServerBrowser(
     activeThreadRef?.environmentId ?? null,
   );
@@ -4641,6 +4644,10 @@ export default function ChatView(props: ChatViewProps) {
                   canWriteSourceControl={canWriteSourceControl}
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
+                {contextWindowDialogThreadKey !== null &&
+                contextWindowDialogThreadKey === activeThreadKey ? (
+                  <ContextWindowDialog usage={activeContextWindow} />
+                ) : null}
 
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
