@@ -36,13 +36,11 @@ import { OMP_ASYNC_BATCH_FRAMES } from "./OmpAsyncBatchFrames.fixture.ts";
 
 const OMP_SETTINGS = Schema.decodeSync(OhMyPiSettings)({});
 const layerTest = Layer.mergeAll(
-  DocumentText.layer.pipe(Layer.provide(NodeServices.layer)),
-  NodeServices.layer,
-  NodeCrypto.layer,
+  DocumentText.layer,
   IdAllocator.layer,
   McpProviderSessions.layer,
-  TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
-);
+  TestProviderHost.layer(),
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const SESSION_ID = "omp-session";
 type Frame = (typeof OMP_ASYNC_BATCH_FRAMES)[number];

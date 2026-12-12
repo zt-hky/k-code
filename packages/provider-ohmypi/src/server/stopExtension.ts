@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the marker name must match the hash the extension computes inside omp.
+// oxlint-disable effecttsgo/node-builtin-import -- the marker name must match the hash the extension computes inside omp.
 import * as NodeCrypto from "node:crypto";
 
 import * as Effect from "effect/Effect";

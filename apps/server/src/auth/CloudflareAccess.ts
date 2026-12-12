@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto cannot verify RS256 with a JWK.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto cannot verify RS256 with a JWK.
 import * as NodeCrypto from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";

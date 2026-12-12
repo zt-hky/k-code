@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the digest must equal the synchronous one omp writes into session files.
+// oxlint-disable effecttsgo/node-builtin-import -- the digest must equal the synchronous one omp writes into session files.
 import * as NodeBuffer from "node:buffer";
 import * as NodeCrypto from "node:crypto";
 

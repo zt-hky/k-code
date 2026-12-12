@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Bounded one-shot loopback listener with explicit cleanup.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Bounded one-shot loopback listener with explicit cleanup.
 import * as NodeHttp from "node:http";
 import {
   isLocalhostAuthHost,

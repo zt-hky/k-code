@@ -20,6 +20,7 @@ export interface OmpSpawn {
 
 export class OmpProcessError extends Schema.TaggedError<OmpProcessError>()("OmpProcessError", {
   detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 const encoder = new TextEncoder();
@@ -76,7 +77,11 @@ export const spawnOmp = Effect.fn("OmpProcess.spawn")(function* (
         shell: resolved.shell,
       }),
     )
-    .pipe(Effect.mapError(() => new OmpProcessError({ detail: "Could not start Oh My Pi." })));
+    .pipe(
+      Effect.mapError(
+        (cause) => new OmpProcessError({ detail: "Could not start Oh My Pi.", cause }),
+      ),
+    );
   yield* Effect.addFinalizer(() => child.kill().pipe(Effect.ignore));
   const stdin = yield* Queue.unbounded<Uint8Array, Cause.Done>();
   yield* Stream.fromQueue(stdin).pipe(Stream.run(child.stdin), Effect.ignore, Effect.forkScoped);
@@ -182,9 +187,10 @@ const openRpcSession = Effect.fn("OmpProcess.openRpcSession")(function* (
     while (true) {
       const { response, outputs } = yield* Queue.take(responses).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new OmpProcessError({
               detail: firstStderrLine(stderr) ?? "Oh My Pi exited before it answered.",
+              cause,
             }),
         ),
       );

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Short-lived `omp auth export` child with bounded output and deadline.
+// oxlint-disable effecttsgo/node-builtin-import -- Short-lived `omp auth export` child with bounded output and deadline.
 import * as NodeChildProcess from "node:child_process";
 import * as Schema from "effect/Schema";
 

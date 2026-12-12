@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the omp extension runs outside Effect; this test drives its native boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- the omp extension runs outside Effect; this test drives its native boundary.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

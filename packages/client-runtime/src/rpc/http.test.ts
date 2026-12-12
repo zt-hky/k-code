@@ -2,11 +2,18 @@ import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { mapRemoteEnvironmentError } from "../connection/errors.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import { layerRemoteHttpClient, type RemoteAccessGate, type RemoteAccessRecovery } from "./http.ts";
+import {
+  layerRemoteHttpClient,
+  makeEnvironmentHttpApiGroupClient,
+  makeEnvironmentHttpApiUrlBuilder,
+  type RemoteAccessGate,
+  type RemoteAccessRecovery,
+} from "./http.ts";
 
 const DESCRIPTOR = {
   environmentId: EnvironmentId.make("environment-behind-access"),
@@ -108,4 +115,41 @@ describe("layerRemoteHttpClient access gate", () => {
       expect(descriptor.environmentId).toBe(DESCRIPTOR.environmentId);
     }).pipe(Effect.provide(layerRemoteHttpClient(fetchFn, gate)));
   });
+});
+
+const recordingClient = (requested: Array<string>) =>
+  HttpClient.make((request, url) => {
+    requested.push(url.toString());
+    return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 503 })));
+  });
+
+const metadataClient = (httpClient: HttpClient.HttpClient, httpBaseUrl: string) =>
+  makeEnvironmentHttpApiGroupClient(httpBaseUrl, "metadata").pipe(
+    Effect.provideService(HttpClient.HttpClient, httpClient),
+  );
+
+describe("environment HTTP API clients", () => {
+  it.effect("are reused per HTTP client and origin, and send through their own", () =>
+    Effect.gen(function* () {
+      const toFirst: Array<string> = [];
+      const toSecond: Array<string> = [];
+      const first = recordingClient(toFirst);
+      const second = recordingClient(toSecond);
+
+      const client = yield* metadataClient(first, "https://a.test/some/path");
+      expect(yield* metadataClient(first, "https://a.test/")).toBe(client);
+
+      yield* Effect.ignore((yield* metadataClient(first, "https://b.test/")).descriptor());
+      yield* Effect.ignore((yield* metadataClient(second, "https://a.test/")).descriptor());
+      expect(toFirst).toEqual(["https://b.test/.well-known/t3/environment"]);
+      expect(toSecond).toEqual(["https://a.test/.well-known/t3/environment"]);
+
+      expect(makeEnvironmentHttpApiUrlBuilder("https://a.test/x")).toBe(
+        makeEnvironmentHttpApiUrlBuilder("https://a.test/"),
+      );
+      expect(makeEnvironmentHttpApiUrlBuilder("https://b.test/").metadata.descriptor()).toBe(
+        "https://b.test/.well-known/t3/environment",
+      );
+    }),
+  );
 });
