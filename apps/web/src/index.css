@@ -1059,6 +1059,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   overflow: hidden;
   filter: blur(calc(18px * var(--agent-live-glow, 0.7)));
 
+  /* A panel docked on the composer (tasks, subagents, questions) stays clear of the glow: the
+     band starts one blur-reach below the card top, so its light fades out before the panel. */
+  [data-chat-composer-form]:has([data-composer-banner-surface="attached"]) & {
+    top: calc(36px * var(--agent-live-glow, 0.7));
+  }
+
   & > span {
     position: absolute;
     inset-block: 0;
