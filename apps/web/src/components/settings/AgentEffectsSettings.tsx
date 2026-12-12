@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { msg, useGT, useMessages } from "gt-react";
+import { ArrowUpIcon, BotIcon, BrainIcon, TerminalIcon } from "lucide-react";
 import {
   AgentEffectPalette,
   AgentEffectSpeed,
@@ -10,6 +11,8 @@ import {
 } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
+import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -97,6 +100,46 @@ function EffectSlider(props: {
   );
 }
 
+/** The live surfaces at their running state, so each setting shows its effect as it changes. */
+function AgentEffectsPreview() {
+  const gt = useGT();
+  return (
+    <div
+      ref={observeVisibleAnimation}
+      aria-hidden
+      className="mb-3 flex flex-col gap-3 rounded-xl border bg-background px-10 pt-6 pb-10 text-sm"
+    >
+      <div className="flex items-center gap-2">
+        <BrainIcon className="agent-live-icon size-4 shrink-0" />
+        <span className="agent-live-label">{gt`Thinking`}</span>
+        <span className="truncate text-muted-foreground">{gt`Planning the change`}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="agent-live-orb relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background">
+          <BotIcon className="size-3.5 text-muted-foreground" />
+        </span>
+        <span className="font-medium">{gt`reviewer`}</span>
+        <TerminalIcon className="agent-live-icon size-3.5 shrink-0" />
+        <span className="agent-live-label min-w-0 flex-1 truncate">{gt`Running the tests`}</span>
+        <span className="agent-live-spinner size-3.5 shrink-0" />
+      </div>
+      <ComposerSurface.Shell className="mt-4">
+        <div className="relative">
+          <div className={composerMainSurfaceClassName()}>
+            <div className="flex h-20 flex-col justify-between rounded-2xl px-4 py-3">
+              <span className="text-muted-foreground">{gt`Ask anything...`}</span>
+              <span className="flex size-7 items-center justify-center self-end rounded-full bg-primary text-primary-foreground">
+                <ArrowUpIcon className="size-4" />
+              </span>
+            </div>
+          </div>
+          <ComposerSurface.AgentGlow active />
+        </div>
+      </ComposerSurface.Shell>
+    </div>
+  );
+}
+
 export function AgentEffectsSection() {
   const gt = useGT();
   const m = useMessages();
@@ -131,7 +174,9 @@ export function AgentEffectsSection() {
             aria-label={gt`Agent effects`}
           />
         }
-      />
+      >
+        {effects.enabled ? <AgentEffectsPreview /> : null}
+      </SettingsRow>
       {effects.enabled ? (
         <>
           <SettingsRow

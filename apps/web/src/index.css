@@ -1042,20 +1042,53 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* One unbroken band of the palette (two cycles, so sliding half its width loops seamlessly)
-   slides under the card and spills past its edge as the glow. Every point only ever moves from
-   one palette colour to the next; nothing fades through transparent or white. */
+   slides under the card and spills past its edge as the glow; Glow sets how far it spills
+   (0 keeps it inside the card). Every point only moves from one palette colour to the next. */
 .agent-live-composer-aura {
+  --agent-live-spread: calc(32px * var(--agent-live-glow, 0.7));
   z-index: -1;
-  inset: -24px;
+  inset: calc(-1 * var(--agent-live-spread));
   overflow: hidden;
-  border-radius: 0;
+  border-radius: calc(1rem + var(--agent-live-spread));
   -webkit-mask:
-    linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent),
-    linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
+      #000 var(--agent-live-spread),
+      #000 calc(100% - var(--agent-live-spread)),
+      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
+      #000 var(--agent-live-spread),
+      #000 calc(100% - var(--agent-live-spread)),
+      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
+      transparent
+    );
   -webkit-mask-composite: source-in;
   mask:
-    linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent),
-    linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
+      #000 var(--agent-live-spread),
+      #000 calc(100% - var(--agent-live-spread)),
+      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
+      #000 var(--agent-live-spread),
+      #000 calc(100% - var(--agent-live-spread)),
+      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
+      transparent
+    );
   mask-composite: intersect;
 
   & > span {
@@ -1080,10 +1113,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     animation: agent-live-slide calc(16s * var(--agent-live-speed, 1)) steps(240) infinite;
     animation-play-state: var(--visible-animation-state, paused);
     will-change: var(--visible-animation-will-change, auto);
-  }
-
-  .agent-live-composer[data-active] > & {
-    opacity: calc(0.45 + 0.55 * var(--agent-live-glow, 0.7));
   }
 }
 
