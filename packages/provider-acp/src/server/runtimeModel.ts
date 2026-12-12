@@ -227,6 +227,9 @@ export function applyAcpAgentTerminalUpdate(
   return next;
 }
 
+/** Plan-entry `_meta` key a flavor sets to name the phase an entry sits under. */
+export const ACP_PLAN_ENTRY_GROUP_META_KEY = "t3code/group";
+
 export type AcpPlanUpdate =
   | {
       readonly nativePlanId: string;
@@ -234,6 +237,7 @@ export type AcpPlanUpdate =
       readonly explanation?: string | null;
       readonly plan: ReadonlyArray<{
         readonly step: string;
+        readonly group?: string;
         readonly status: "pending" | "inProgress" | "completed" | "cancelled";
       }>;
     }
@@ -1847,10 +1851,14 @@ export function parseSessionUpdateEvent(params: EffectAcpSchema.SessionNotificat
       break;
     }
     case "plan": {
-      const plan = upd.entries.map((entry, index) => ({
-        step: entry.content.trim().length > 0 ? entry.content.trim() : `Step ${index + 1}`,
-        status: normalizePlanStepStatus(entry.status),
-      }));
+      const plan = upd.entries.map((entry, index) => {
+        const group = entry._meta?.[ACP_PLAN_ENTRY_GROUP_META_KEY];
+        return {
+          step: entry.content.trim().length > 0 ? entry.content.trim() : `Step ${index + 1}`,
+          status: normalizePlanStepStatus(entry.status),
+          ...(typeof group === "string" && group.trim().length > 0 ? { group: group.trim() } : {}),
+        };
+      });
       events.push({
         _tag: "PlanUpdated",
         payload: {

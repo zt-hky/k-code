@@ -7498,6 +7498,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       {
                         id: `acp-step-${index + 1}`,
                         text: nonEmptyText(step.step, `Step ${index + 1}`),
+                        ...(step.group === undefined ? {} : { group: step.group }),
                         status:
                           step.status === "inProgress"
                             ? "running"

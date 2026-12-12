@@ -276,7 +276,8 @@ export function findLatestTodoList(
   if (projection === null) return null;
   const lists = projection.plans.filter((plan) => plan.kind === "todo_list");
   const ofLatestRun = latestRunId ? lists.filter((plan) => plan.runId === latestRunId) : [];
-  const plan = [...(ofLatestRun.length > 0 ? ofLatestRun : lists)]
+  const fromEarlierRun = ofLatestRun.length === 0;
+  const plan = [...(fromEarlierRun ? lists : ofLatestRun)]
     .toSorted(
       (left, right) =>
         planItemTime(projection, left).localeCompare(planItemTime(projection, right)) ||
@@ -284,7 +285,12 @@ export function findLatestTodoList(
     )
     .at(-1);
   if (plan === undefined || plan.steps.length === 0) return null;
-  if (latestRunSettled && plan.steps.every((step) => step.status === "completed")) return null;
+  if (
+    (latestRunSettled || fromEarlierRun) &&
+    plan.steps.every((step) => step.status === "completed")
+  ) {
+    return null;
+  }
   return {
     planId: plan.id,
     runId: plan.runId,

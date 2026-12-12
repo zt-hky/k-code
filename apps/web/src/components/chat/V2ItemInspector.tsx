@@ -48,6 +48,7 @@ import {
   fileReadNotFoundText,
   fileSearchInspectorShowsPattern,
 } from "./V2ItemInspector.logic";
+import { todoGroupHeading } from "./ThreadWorkPanels.logic";
 
 interface V2ItemInspectorProps {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
@@ -585,10 +586,13 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "todo_list" ? (
         <StructuredValue
           value={item.steps
-            .map(
-              (step) =>
-                `${step.status === "completed" ? "✓" : step.status === "running" ? "◉" : "○"} ${step.text}`,
-            )
+            .flatMap((step, index) => {
+              const heading = todoGroupHeading(item.steps, index);
+              const mark =
+                step.status === "completed" ? "✓" : step.status === "running" ? "◉" : "○";
+              const line = `${step.group === undefined ? "" : "  "}${mark} ${step.text}`;
+              return heading === undefined ? [line] : [heading, line];
+            })
             .join("\n")}
         />
       ) : null}

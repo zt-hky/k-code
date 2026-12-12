@@ -19,6 +19,15 @@ export function windowTodoSteps(
   return { visible, hasMore: visible.length < steps.length };
 }
 
+/** The phase heading a step opens, or undefined when it continues the previous step's phase. */
+export function todoGroupHeading(
+  steps: ReadonlyArray<OrchestrationV2PlanStep>,
+  index: number,
+): string | undefined {
+  const group = steps[index]?.group;
+  return group !== undefined && group !== steps[index - 1]?.group ? group : undefined;
+}
+
 /** Working and idle agents lead; settled ones follow in their own group. */
 export function splitSubagentsByState(subagents: ReadonlyArray<OrchestrationV2Subagent>): {
   readonly active: ReadonlyArray<OrchestrationV2Subagent>;

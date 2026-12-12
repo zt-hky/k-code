@@ -55,6 +55,7 @@ import { extractOmpAskElicitationForm, isOmpAskToolCall } from "./ask.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import { toAcpRegistrySettings } from "./registrySettings.ts";
 import { readOmpConfiguredMcpServers } from "./configuredMcpServers.ts";
+import { makeOmpTodoPhaseTagger } from "./todoPhases.ts";
 import { OMP_SKILL_PREFIXES, rewriteOmpSkillMentions } from "./skills.ts";
 import {
   materializeOmpStopExtension,
@@ -183,6 +184,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
   const path = Option.getOrUndefined(yield* Effect.serviceOption(Path.Path));
   let skillNames: ReadonlySet<string> = new Set();
   const ansiFilters = new Map<string, AnsiFilter>();
+  const tagTodoPhases = makeOmpTodoPhaseTagger();
   // omp's default agent dir; PI_CODING_AGENT_DIR overrides it.
   const agentDir =
     options.environment.PI_CODING_AGENT_DIR ??
@@ -240,7 +242,8 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     ...(readLiveSessionState === undefined ? {} : { readLiveSessionState }),
     ...(stopSubagent === undefined ? {} : { stopSubagent }),
     rewriteUserText: (text: string) => Effect.succeed(rewriteOmpSkillMentions(text, skillNames)),
-    normalizeSessionUpdate: (notification) => {
+    normalizeSessionUpdate: (rawNotification) => {
+      const notification = tagTodoPhases(rawNotification);
       const update = notification.update;
       if (
         (update.sessionUpdate !== "agent_message_chunk" &&

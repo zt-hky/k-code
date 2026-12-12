@@ -1714,6 +1714,8 @@ export const OrchestrationV2PlanStep = Schema.Struct({
   id: TrimmedNonEmptyString,
   text: TrimmedNonEmptyString,
   status: Schema.Literals(["pending", "running", "completed"]),
+  /** The phase the step belongs to; consecutive steps sharing one are shown nested under it. */
+  group: Schema.optional(TrimmedNonEmptyString),
   durationAnchorAt: Schema.optional(IsoDateTime),
   durationMs: Schema.optional(NonNegativeInt),
 });

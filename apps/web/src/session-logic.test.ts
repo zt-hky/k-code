@@ -1682,9 +1682,11 @@ describe("findLatestTodoList", () => {
     expect(findLatestTodoList(projection, RunId.make("run-2"), false)?.planId).toBe("plan-a");
   });
 
-  it("falls back to the newest list when the latest run has none", () => {
+  it("falls back to the newest list when the latest run has none, unless it is finished", () => {
     const projection = projectionWith([todo("plan-1", "run-1", ["running"])]);
     expect(findLatestTodoList(projection, RunId.make("run-2"), false)?.planId).toBe("plan-1");
+    const finished = projectionWith([todo("plan-1", "run-1", ["completed", "completed"])]);
+    expect(findLatestTodoList(finished, RunId.make("run-2"), false)).toBeNull();
   });
 
   it("hides a list that is fully completed once the run settles", () => {

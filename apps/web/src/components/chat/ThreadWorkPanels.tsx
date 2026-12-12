@@ -30,7 +30,7 @@ import {
   ListTodoIcon,
   TerminalIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import type { LatestTodoListState } from "../../session-logic";
@@ -44,6 +44,7 @@ import { ComposerBanner } from "./ComposerBanner";
 import {
   countCompletedSteps,
   splitSubagentsByState,
+  todoGroupHeading,
   windowTodoSteps,
 } from "./ThreadWorkPanels.logic";
 
@@ -115,22 +116,39 @@ function TasksCard({ todoList }: { readonly todoList: LatestTodoListState }) {
                     </ComposerBanner.Content>
                   </ComposerBanner.Row>
                 ) : null}
-                {visible.map((step) => (
-                  <ComposerBanner.Row render={<li />} key={step.id} data-todo-status={step.status}>
-                    <ComposerBanner.Icon>
-                      <TodoStatusIcon status={step.status} />
-                    </ComposerBanner.Icon>
-                    <ComposerBanner.Content>
-                      <TruncatedText
-                        className={cn(
-                          step.status === "completed" && "text-muted-foreground line-through",
-                        )}
+                {visible.map((step, index) => {
+                  const heading = todoGroupHeading(visible, index);
+                  return (
+                    <Fragment key={step.id}>
+                      {heading === undefined ? null : (
+                        <ComposerBanner.Row render={<li />} data-todo-group={heading}>
+                          <ComposerBanner.Icon />
+                          <ComposerBanner.Content className="font-medium text-foreground/80">
+                            <TruncatedText>{heading}</TruncatedText>
+                          </ComposerBanner.Content>
+                        </ComposerBanner.Row>
+                      )}
+                      <ComposerBanner.Row
+                        render={<li />}
+                        data-todo-status={step.status}
+                        className={step.group === undefined ? undefined : "ps-3"}
                       >
-                        {step.text}
-                      </TruncatedText>
-                    </ComposerBanner.Content>
-                  </ComposerBanner.Row>
-                ))}
+                        <ComposerBanner.Icon>
+                          <TodoStatusIcon status={step.status} />
+                        </ComposerBanner.Icon>
+                        <ComposerBanner.Content>
+                          <TruncatedText
+                            className={cn(
+                              step.status === "completed" && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {step.text}
+                          </TruncatedText>
+                        </ComposerBanner.Content>
+                      </ComposerBanner.Row>
+                    </Fragment>
+                  );
+                })}
                 {hasMore ? (
                   <ComposerBanner.Row render={<li />}>
                     <ComposerBanner.Icon />

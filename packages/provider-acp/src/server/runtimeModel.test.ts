@@ -6,6 +6,7 @@ import {
   decideToolCallUpdateEmission,
   applyAcpAgentTerminalUpdate,
   acpContentBlockDisplayText,
+  ACP_PLAN_ENTRY_GROUP_META_KEY,
   extractMcpToolCallIdentity,
   mergeToolCallState,
   parsePermissionRequest,
@@ -229,6 +230,35 @@ describe("AcpRuntimeModel", () => {
         skippedSinceEmit: 0,
       }).emit,
     ).toBe(true);
+  });
+
+  it("carries a plan entry's phase from its group meta", () => {
+    const result = parseSessionUpdateEvent({
+      sessionId: "session-1",
+      update: {
+        sessionUpdate: "plan",
+        entries: [
+          {
+            content: "Write tests",
+            priority: "medium",
+            status: "pending",
+            _meta: { [ACP_PLAN_ENTRY_GROUP_META_KEY]: " Build " },
+          },
+          { content: "Ship", priority: "medium", status: "pending" },
+        ],
+      },
+    } satisfies EffectAcpSchema.SessionNotification);
+
+    expect(result.events[0]).toMatchObject({
+      payload: {
+        plan: [{ step: "Write tests", status: "pending", group: "Build" }, { step: "Ship" }],
+      },
+    });
+    expect(
+      result.events[0]?._tag === "PlanUpdated" &&
+        result.events[0].payload.kind === "items" &&
+        "group" in result.events[0].payload.plan[1]!,
+    ).toBe(false);
   });
 
   it("projects typed ACP plan and content updates", () => {
