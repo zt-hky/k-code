@@ -589,6 +589,8 @@ type MessagesTimelineRowContent =
       createdAt: string;
       entry: WorkLogEntry;
       groupedEntries: WorkLogEntry[];
+      /** Everything the turn already finished (tools, calls, thoughts), for the icon trail. */
+      trail: WorkLogEntry[];
       groupId: string;
       expanded: boolean;
       active: boolean;
@@ -2065,6 +2067,31 @@ export function deriveMessagesTimelineRows(
     (entry) => entry.entry.itemType === "reasoning" && (entry.entry.detail?.trim() ?? "") !== "",
   );
   const activeWorkPlacementEntryId = latestVisibleToolEntry?.id;
+  const finishedTurnTrail = () => {
+    const trail: WorkLogEntry[] = [];
+    for (let index = activeTurnHeaderIndex; index < timelineEntries.length; index += 1) {
+      const timelineEntry = timelineEntries[index]!;
+      if (timelineEntry.kind !== "work") continue;
+      const entry = timelineEntry.entry;
+      if (
+        entry.toolLifecycleStatus === "inProgress" ||
+        !runIdIsActiveResponse(entry.runId) ||
+        isHiddenDeferredTurnAnchor(entry) ||
+        isPendingApproval(entry) ||
+        entry.sourceActivityKind === "runtime.error" ||
+        entry.sourceActivityKind === "context-compaction" ||
+        entry.itemType === "system_notice" ||
+        entry.itemType === "notification" ||
+        entry.questionAnswer !== undefined
+      ) {
+        continue;
+      }
+      if (entry.itemType === "todo_list" || workEntryIsVisibleInGroup(entry, true)) {
+        trail.push(entry);
+      }
+    }
+    return trail;
+  };
   const activeWorkRow =
     activeWorkAnchor && latestVisibleToolEntry && !latestToolFailed
       ? (() => {
@@ -2077,6 +2104,7 @@ export function deriveMessagesTimelineRows(
             createdAt: activeWorkAnchor.createdAt,
             entry: (latestRunningToolEntry ?? latestVisibleToolEntry).entry,
             groupedEntries: visibleActiveToolEntries.map((entry) => entry.entry),
+            trail: finishedTurnTrail(),
             groupId,
             expanded: groupExpanded(groupId),
             active: latestToolKeepsActivityLive,
@@ -2424,6 +2452,9 @@ export function deriveMessagesTimelineRows(
             createdAt: timelineEntry.createdAt,
             entry: latestActiveToolEntry,
             groupedEntries: visibleGroupedEntries,
+            trail: visibleGroupedEntries.filter(
+              (entry) => entry.toolLifecycleStatus !== "inProgress",
+            ),
             groupId,
             expanded,
             active: true,
@@ -3010,7 +3041,8 @@ function replaceStreamingMessageRows(
     }
     if (row.kind === "work-live") {
       const groupedEntries = patchGroup(row.groupedEntries);
-      if (groupedEntries === row.groupedEntries) return row;
+      const trail = patchGroup(row.trail);
+      if (groupedEntries === row.groupedEntries && trail === row.trail) return row;
       for (const entry of groupedEntries) {
         if (thoughts.has(entry.id)) patchedLiveThoughtIds.add(entry.id);
       }
@@ -3018,6 +3050,7 @@ function replaceStreamingMessageRows(
         ...row,
         entry: patchThought(row.entry),
         groupedEntries,
+        trail,
         ...(row.thought ? { thought: patchThought(row.thought) } : {}),
       };
     }
@@ -3221,7 +3254,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.expanded === bw.expanded &&
         a.active === bw.active &&
         Equal.equals(a.entry, bw.entry) &&
-        Equal.equals(a.groupedEntries, bw.groupedEntries)
+        Equal.equals(a.groupedEntries, bw.groupedEntries) &&
+        Equal.equals(a.trail, bw.trail)
       );
     }
 

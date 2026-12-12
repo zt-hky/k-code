@@ -13,6 +13,7 @@ import { type WorkEntryIconName } from "./TimelineToolActivityIcon";
 
 /** The agent's own name for the tool an entry ran (`bash`, `read`, `todo`…), when it has one. */
 export function workEntryToolName(entry: TimelineWorkEntry): string | null {
+  if (entry.itemType === "todo_list") return "todo";
   const item = entry.projectedItem?.item ?? entry.structuredPayload;
   switch (item?.type) {
     case "dynamic_tool":

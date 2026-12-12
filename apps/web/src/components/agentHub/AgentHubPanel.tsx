@@ -15,6 +15,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { BotIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { useThreadProjection } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
@@ -94,7 +96,15 @@ function AgentInspector(props: {
         )}
       </header>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 px-3 py-2 text-xs wrap-anywhere">
-        <MetadataRow label="Status">{agent.status}</MetadataRow>
+        <MetadataRow label="Status">
+          {agent.status === "running" ? (
+            <span ref={observeVisibleAnimation} className="agent-live-label">
+              {agent.status}
+            </span>
+          ) : (
+            agent.status
+          )}
+        </MetadataRow>
         {model ? <MetadataRow label="Model">{model}</MetadataRow> : null}
         {effort ? <MetadataRow label="Effort">{effort}</MetadataRow> : null}
         {runtime ? (
@@ -111,7 +121,15 @@ function AgentInspector(props: {
         ) : null}
       </dl>
       {detail ? (
-        <p className="line-clamp-3 px-3 pb-2 text-xs text-muted-foreground">{detail}</p>
+        <p
+          ref={agent.status === "running" ? observeVisibleAnimation : undefined}
+          className={cn(
+            "line-clamp-3 px-3 pb-2 text-xs text-muted-foreground",
+            agent.status === "running" && "agent-live-label",
+          )}
+        >
+          {detail}
+        </p>
       ) : null}
       {childThreadId === null ? (
         agent.remoteChild ? (

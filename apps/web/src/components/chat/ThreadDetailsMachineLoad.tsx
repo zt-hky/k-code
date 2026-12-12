@@ -14,6 +14,7 @@ import { environmentHostPressureAtom, environmentPresentations } from "../../sta
 import { serverEnvironment } from "../../state/server";
 import { HiddenThreadContext } from "./backgroundThread";
 import {
+  machineLoadTone,
   type HostStorageSummary,
   percentOf,
   summarizeHostStorage,
@@ -179,11 +180,12 @@ export function ThreadDetailsMachineLoad({
   const snapshot = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const storage = summarizeHostStorage(snapshot);
-  // CPU and storage stalls both slow work down, so the CPU row carries the worse of the two.
-  const cpuTone =
+  // CPU and storage stalls both slow work down; the tooltip names them, the colour follows load.
+  const stallTone =
     pressure === undefined
       ? null
       : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+  const cpuTone = machineLoadTone("cpu", snapshot.cpuUtilization);
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -204,7 +206,7 @@ export function ThreadDetailsMachineLoad({
           }
           tooltip={
             <span className="text-foreground">
-              {cpuTone === null
+              {stallTone === null
                 ? gt`${plural(
                     { count: snapshot.cpuCount },
                     {
@@ -221,7 +223,10 @@ export function ThreadDetailsMachineLoad({
           fill={
             snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
           }
-          tone={toneOf(pressure?.memory)}
+          tone={machineLoadTone(
+            "memory",
+            snapshot.totalMemoryBytes > 0 ? usedMemory / snapshot.totalMemoryBytes : null,
+          )}
           muted
           value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
           tooltip={
@@ -236,7 +241,11 @@ export function ThreadDetailsMachineLoad({
           <UsageRow
             label={gt({ context: "machine load row label" })`Disk`}
             fill={storage.primary.usedPercent}
-            tone={toneOf(pressure?.disk)}
+            tone={machineLoadTone(
+              "disk",
+              storage.primary.usedPercent / 100,
+              storage.primary.freeBytes,
+            )}
             muted
             value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
             ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}

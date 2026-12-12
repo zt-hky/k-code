@@ -33,6 +33,7 @@ import {
 import { Fragment, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import type { LatestTodoListState } from "../../session-logic";
 import { useThreadTurnSubagents } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
@@ -180,6 +181,7 @@ export function SubagentStatusIcon({
 }) {
   switch (status) {
     case "running":
+      return <CircleDashedIcon ref={observeVisibleAnimation} className="agent-live-icon" />;
     case "waiting":
       return <CircleDashedIcon className="text-primary" />;
     case "completed":
@@ -224,6 +226,7 @@ function SubagentRow(props: {
   const meta = [outcome, model, getReasoningEffortOptionValue(subagent.modelSelection)]
     .filter(Boolean)
     .join(" · ");
+  const running = subagent.status === "running";
   const runningTool = !isTerminalSubagentStatus(subagent.status) && subagent.progress;
   const { childThreadId } = subagent;
   const content = (
@@ -244,7 +247,9 @@ function SubagentRow(props: {
         {preview ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             {runningTool ? <TerminalIcon aria-hidden className="size-3 shrink-0" /> : null}
-            <TruncatedText className="flex-1">{preview}</TruncatedText>
+            <TruncatedText className={cn("flex-1", running && "agent-live-label")}>
+              {preview}
+            </TruncatedText>
           </span>
         ) : null}
       </ComposerBanner.Content>
@@ -256,7 +261,12 @@ function SubagentRow(props: {
     </>
   );
   return (
-    <li data-subagent-id={subagent.id} data-subagent-status={subagent.status}>
+    <li
+      ref={running ? observeVisibleAnimation : undefined}
+      data-subagent-id={subagent.id}
+      data-subagent-status={subagent.status}
+      className={cn(running && "agent-live-fill rounded-md")}
+    >
       {childThreadId === null ? (
         <ComposerBanner.Row>{content}</ComposerBanner.Row>
       ) : (

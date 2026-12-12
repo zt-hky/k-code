@@ -30,7 +30,7 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Agent effects
 
-While an agent works, the composer glows and the Thinking and Working labels flow through a color palette. **Settings → Appearance → Agent effects** turns them off or sets the palette, glow, how much color shows inside the composer, edge width, speed, and the label style. These settings belong to the device. With OS reduced motion on, the colors stay still.
+While an agent works, the composer glows, the Thinking and Working labels flow through a color palette, and running subagents (in the thread and in the agent hub) carry a faint wash of the same colors. **Settings → Appearance → Agent effects** turns them off or sets the palette, glow, how much color shows inside the composer, edge width, speed, and the label style (flowing colors, a short sweep like Oh My Pi's, a scanner, or a shimmer). The composer, subagents and the agent hub each pick how their colors move: left to right, right to left, diagonal, spin, from the center, breathe, or off. With **Follow the agent's pace** on, the colors move faster while the agent streams text or calls tools and slow down while it waits. These settings belong to the device. With OS reduced motion on, the colors stay still.
 
 ## Custom themes
 

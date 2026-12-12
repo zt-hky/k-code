@@ -71,6 +71,7 @@ import { environmentShell } from "./state/shell";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { m } from "./i18n/messages";
+import { setAgentLiveTempoEnabled } from "./lib/agentLiveTempo";
 import { startI18n } from "./i18n/runtime";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
@@ -79,9 +80,13 @@ import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
 const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, string> = {
-  slow: "1.6",
+  slowest: "2.8",
+  slower: "2",
+  slow: "1.4",
   normal: "1",
-  fast: "0.6",
+  fast: "0.7",
+  faster: "0.5",
+  fastest: "0.35",
 };
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
@@ -128,6 +133,10 @@ function startClientAppearance(): void {
       root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
       root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
       root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);
+      setAgentLiveTempoEnabled(effects.enabled && effects.followActivity);
+      root.dataset.agentComposerMotion = effects.composerMotion;
+      root.dataset.agentSubagentMotion = effects.subagentMotion;
+      root.dataset.agentHubMotion = effects.hubMotion;
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||

@@ -2,6 +2,44 @@ import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
+type LoadTone = "error" | "warning" | null;
+
+/**
+ * Each gauge warms as its resource fills up, so a quiet machine never reads as a warning.
+ * CPU runs hot in bursts, so it warns only when nearly saturated; memory leaves room for the
+ * OS before it swaps; a disk warns early because it fills for good, and a big disk also warns
+ * on what is left in bytes.
+ */
+const LOAD_THRESHOLDS = {
+  cpu: { warning: 0.75, error: 0.92 },
+  memory: { warning: 0.8, error: 0.92 },
+  disk: { warning: 0.85, error: 0.95 },
+} as const;
+const GIB = 1024 ** 3;
+const DISK_FREE_WARNING_BYTES = 15 * GIB;
+const DISK_FREE_ERROR_BYTES = 5 * GIB;
+
+export function machineLoadTone(
+  resource: keyof typeof LOAD_THRESHOLDS,
+  usedFraction: number | null,
+  freeBytes?: number,
+): LoadTone {
+  const thresholds = LOAD_THRESHOLDS[resource];
+  if (
+    (usedFraction !== null && usedFraction >= thresholds.error) ||
+    (freeBytes !== undefined && freeBytes < DISK_FREE_ERROR_BYTES)
+  ) {
+    return "error";
+  }
+  if (
+    (usedFraction !== null && usedFraction >= thresholds.warning) ||
+    (freeBytes !== undefined && freeBytes < DISK_FREE_WARNING_BYTES)
+  ) {
+    return "warning";
+  }
+  return null;
+}
+
 const percentUsed = (used: number, total: number) => (total > 0 ? percentOf(used / total) : 0);
 
 const WINDOWS_DRIVE_ROOT = /^([A-Za-z]):\\?$/;

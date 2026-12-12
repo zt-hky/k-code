@@ -12,6 +12,7 @@ import { SquareIcon, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { threadEnvironment } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
@@ -124,12 +125,17 @@ export function AgentHubRow(props: {
     result: agent.result,
     progress: agent.progress,
   });
+  const running = agent.status === "running";
   const runningTool = !isTerminalSubagentStatus(agent.status) && agent.progress;
   return (
     <li
+      ref={running ? observeVisibleAnimation : undefined}
       data-subagent-id={agent.id}
       data-subagent-status={agent.status}
-      className="flex items-start"
+      className={cn(
+        "flex items-start",
+        running && "agent-live-fill agent-live-fill-hub rounded-md",
+      )}
     >
       <button
         type="button"
@@ -151,7 +157,7 @@ export function AgentHubRow(props: {
           {preview ? (
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               {runningTool ? <TerminalIcon aria-hidden className="size-3 shrink-0" /> : null}
-              <span className="truncate">{preview}</span>
+              <span className={cn("truncate", running && "agent-live-label")}>{preview}</span>
             </span>
           ) : null}
           {usage ? (

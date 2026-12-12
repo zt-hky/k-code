@@ -17,6 +17,7 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   workEntryDisplayIndicatesToolFailure,
   type TimelineEntry,
+  type WorkLogEntry,
 } from "../../session-logic";
 import {
   makeStreamingTimelineFixture,
@@ -496,6 +497,65 @@ describe("deriveMessagesTimelineRows", () => {
       ).toContain("work-after-text-0");
       expect(settledRows.some((row) => row.kind === "work-live")).toBe(false);
     }
+  });
+
+  it("trails everything the running turn finished, across replies and task updates", () => {
+    const runId = RunId.make("trail-run");
+    const work = (
+      id: string,
+      second: number,
+      entry: Partial<WorkLogEntry> & Pick<WorkLogEntry, "label" | "tone">,
+    ) => ({
+      id: `entry-${id}`,
+      kind: "work" as const,
+      createdAt: `2026-01-01T00:00:0${second}Z`,
+      entry: { id, createdAt: `2026-01-01T00:00:0${second}Z`, runId, ...entry },
+    });
+    const tool = (status: "completed" | "inProgress") => ({
+      tone: "tool" as const,
+      itemType: "command_execution" as const,
+      toolLifecycleStatus: status,
+    });
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        work("read", 1, { label: "Read file", ...tool("completed") }),
+        work("thought", 2, {
+          label: "Thinking",
+          tone: "info",
+          itemType: "reasoning",
+          detail: "Plan the edit",
+        }),
+        {
+          id: "reply-entry",
+          kind: "message" as const,
+          createdAt: "2026-01-01T00:00:03Z",
+          message: {
+            id: "reply" as never,
+            role: "assistant" as const,
+            text: "Reading done.",
+            runId,
+            createdAt: "2026-01-01T00:00:03Z",
+            updatedAt: "2026-01-01T00:00:03Z",
+            streaming: false,
+          },
+        },
+        work("todo", 4, { label: "Tasks", tone: "info", itemType: "todo_list" }),
+        work("grep", 5, { label: "Searched", ...tool("completed") }),
+        work("bash", 6, { label: "Running tests", ...tool("inProgress") }),
+      ],
+      latestRun: { runId, status: "running", startedAt: "2026-01-01T00:00:00Z", completedAt: null },
+      isWorking: true,
+      activeTurnStartedAt: "2026-01-01T00:00:00Z",
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+    const live = rows.find((row) => row.kind === "work-live");
+    expect(live?.kind === "work-live" ? live.trail.map((entry) => entry.id) : null).toEqual([
+      "read",
+      "thought",
+      "todo",
+      "grep",
+    ]);
   });
 
   it("splits a settled turn's work at each steer and keeps the total time on top", () => {

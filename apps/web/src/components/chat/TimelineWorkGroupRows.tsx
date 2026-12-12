@@ -675,9 +675,9 @@ function LiveActivityContent({
   );
 }
 
-const MAX_TRAIL_ICONS = 24;
+const MAX_TRAIL_ICONS = 80;
 
-/** Tools the live group already ran, as one row of icons; hover names each one. */
+/** Everything the turn already finished (tools, calls, thoughts), as icons; hover names each one. */
 function CompletedToolTrail({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
@@ -685,16 +685,19 @@ function CompletedToolTrail({ entries }: { entries: ReadonlyArray<TimelineWorkEn
   const shown = entries.slice(-MAX_TRAIL_ICONS);
   const hidden = entries.length - shown.length;
   return (
-    <div className="flex min-h-6 w-full min-w-0 items-center gap-1 overflow-hidden">
+    <div className="flex min-h-6 w-full min-w-0 flex-wrap items-center gap-1 py-0.5">
       {hidden > 0 ? (
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {gt`+${{ hidden }}`}
         </span>
       ) : null}
       {shown.map((entry) => {
-        const failed = workEntryDisplayIndicatesToolFailure(entry);
-        const name = workEntryToolName(entry);
-        const label = liveWorkEntryLabel(entry, ctx.workspaceRoot, false, m, ctx.windowsHost);
+        const thought = entry.itemType === "reasoning";
+        const failed = !thought && workEntryDisplayIndicatesToolFailure(entry);
+        const name = thought ? null : workEntryToolName(entry);
+        const label = thought
+          ? liveThoughtLine(sliceThoughtPreviewSource(entry.detail ?? "")) || gt`Thought`
+          : liveWorkEntryLabel(entry, ctx.workspaceRoot, false, m, ctx.windowsHost);
         return (
           <SharedTooltipTrigger
             key={entry.id}
@@ -709,8 +712,8 @@ function CompletedToolTrail({ entries }: { entries: ReadonlyArray<TimelineWorkEn
             }
           >
             <ToolActivityIconView
-              icon={entry.toolIcon ?? entry.toolSource?.icon}
-              fallbackName={workEntryIconName(entry)}
+              icon={thought ? undefined : (entry.toolIcon ?? entry.toolSource?.icon)}
+              fallbackName={thought ? "brain" : workEntryIconName(entry)}
               className="block size-3.5 shrink-0 stroke-2"
               muted={!failed}
             />
@@ -754,7 +757,7 @@ export function LiveWorkEntryTimelineRow({
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
   const doneTools = row.expanded
     ? []
-    : row.groupedEntries.filter((entry) => entry !== row.entry && entry.itemType !== "reasoning");
+    : row.trail.filter((entry) => entry.id !== row.entry.id && entry.id !== row.thought?.id);
   const isTool = row.entry.itemType !== "reasoning" && !thoughtIsStatus;
   const toolName = isTool ? workEntryToolName(row.entry) : null;
   const entryLabel = threadLabel ? (

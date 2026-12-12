@@ -53,6 +53,7 @@ const NOOP_OPEN_ATTACHMENT = (_attachment: ChatFileAttachment) => {};
 
 import { resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
+import { observeAgentActivity } from "../../lib/agentLiveTempo";
 import {
   memo,
   use,
@@ -761,6 +762,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
+  const tailEntry = timelineEntries.at(-1);
+  const tailChars =
+    tailEntry?.kind === "message"
+      ? tailEntry.message.text.length
+      : tailEntry?.kind === "work"
+        ? (tailEntry.entry.detail?.length ?? 0)
+        : 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Feeds the agent-live animation clock, which lives outside React.
+  useEffect(() => {
+    if (isWorking) observeAgentActivity(routeThreadKey, timelineEntries.length, tailChars);
+  }, [isWorking, routeThreadKey, timelineEntries.length, tailChars]);
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(

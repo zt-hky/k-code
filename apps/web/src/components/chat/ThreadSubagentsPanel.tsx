@@ -50,6 +50,7 @@ import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { openSideThread } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
@@ -205,7 +206,12 @@ function SubagentRowTrailing(props: {
       )}
     >
       {showLabel ? (
-        <span className={props.attention ? "font-medium" : undefined}>
+        <span
+          className={cn(
+            props.attention && "font-medium",
+            props.status === "running" && !props.attention && "agent-live-label",
+          )}
+        >
           {props.attention ?? threadRelationshipStatusLabel(props.status, m)}
         </span>
       ) : null}
@@ -225,6 +231,7 @@ function SubagentRowLayout(props: {
   readonly rowId?: string;
   readonly depth: number;
   readonly rail?: boolean;
+  readonly running?: boolean;
   readonly avatar: ReactNode;
   readonly title: string;
   readonly titleBadge?: ReactNode;
@@ -278,8 +285,9 @@ function SubagentRowLayout(props: {
   );
   return (
     <div
+      ref={props.running ? observeVisibleAnimation : undefined}
       data-subagent-panel-row={props.rowId}
-      className={ROW_CLASS}
+      className={cn(ROW_CLASS, props.running && "agent-live-fill")}
       style={{ paddingLeft: `${0.5 + clampedDepth * 1.25}rem` }}
     >
       {props.rail ? (
@@ -373,6 +381,7 @@ function RemoteSubagentRow(props: {
       <SubagentRowLayout
         rowId={row.key}
         depth={row.depth}
+        running={row.status === "running"}
         avatar={
           <EnvironmentSubagentAvatar
             environmentId={ctx.threadRef.environmentId}
@@ -532,6 +541,7 @@ function SubagentRowItem(props: {
               <SubagentRowLayout
                 depth={depth + 1}
                 rail
+                running={member.status === "running"}
                 avatar={
                   providerInstanceId ? (
                     <EnvironmentSubagentAvatar
@@ -545,7 +555,12 @@ function SubagentRowItem(props: {
                 title={member.title}
                 titleBadge={openDot(memberThreadId)}
                 trailing={
-                  <span className={memberFailed ? "text-destructive" : "text-muted-foreground"}>
+                  <span
+                    className={cn(
+                      memberFailed ? "text-destructive" : "text-muted-foreground",
+                      member.status === "running" && "agent-live-label",
+                    )}
+                  >
                     {member.startedAt ? (
                       <AgentElapsed agent={member} compact />
                     ) : (
@@ -608,6 +623,7 @@ function SubagentRowItem(props: {
       <SubagentRowLayout
         rowId={childThreadId ?? row.key}
         depth={depth}
+        running={status === "running"}
         avatar={
           providerInstanceId ? (
             <EnvironmentSubagentAvatar

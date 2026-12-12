@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
+  AgentEffectMotion,
   AgentEffectPalette,
   AgentEffectSpeed,
   AgentEffectThinkingStyle,
@@ -21,23 +22,75 @@ const PALETTE_LABELS: Record<AgentEffectPalette, string> = {
   ocean: msg("Ocean"),
   sunset: msg("Sunset"),
   forest: msg("Forest"),
+  rainbow: msg("Rainbow"),
+  neon: msg("Neon"),
+  candy: msg("Candy"),
+  ember: msg("Ember"),
+  glacier: msg("Glacier"),
+  orchid: msg("Orchid"),
 };
 
 const SPEED_LABELS: Record<AgentEffectSpeed, string> = {
+  slowest: msg("Slowest"),
+  slower: msg("Slower"),
   slow: msg("Slow"),
   normal: msg("Normal"),
   fast: msg("Fast"),
+  faster: msg("Faster"),
+  fastest: msg("Fastest"),
 };
 
 const THINKING_LABELS: Record<AgentEffectThinkingStyle, string> = {
   flow: msg("Flowing colors"),
+  sweep: msg("Sweep, like Oh My Pi"),
+  scanner: msg("Scanner"),
   shimmer: msg("Shimmer"),
+  off: msg("Off"),
+};
+
+const MOTION_LABELS: Record<AgentEffectMotion, string> = {
+  ltr: msg("Left to right"),
+  rtl: msg("Right to left"),
+  diagonal: msg("Diagonal"),
+  spin: msg("Spin"),
+  center: msg("From the center"),
+  breathe: msg("Breathe"),
   off: msg("Off"),
 };
 
 const isPalette = Schema.is(AgentEffectPalette);
 const isSpeed = Schema.is(AgentEffectSpeed);
 const isThinkingStyle = Schema.is(AgentEffectThinkingStyle);
+const isMotion = Schema.is(AgentEffectMotion);
+
+function MotionSelect(props: {
+  label: string;
+  value: AgentEffectMotion;
+  onChange: (motion: AgentEffectMotion) => void;
+}) {
+  const m = useMessages();
+  return (
+    <div className="w-full sm:w-44">
+      <Select
+        value={props.value}
+        onValueChange={(value) => {
+          if (isMotion(value)) props.onChange(value);
+        }}
+      >
+        <SelectTrigger size="sm" className="w-full min-w-0" aria-label={props.label}>
+          <SelectValue>{m(MOTION_LABELS[props.value])}</SelectValue>
+        </SelectTrigger>
+        <SelectPopup align="end" alignItemWithTrigger={false}>
+          {AgentEffectMotion.literals.map((motion) => (
+            <SelectItem key={motion} value={motion}>
+              {m(MOTION_LABELS[motion])}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </div>
+  );
+}
 
 function PaletteSwatch({ palette }: { palette: AgentEffectPalette }) {
   return <span aria-hidden data-agent-palette={palette} className="agent-live-swatch" />;
@@ -230,10 +283,21 @@ export function AgentEffectsSection() {
             }
           />
           <SettingsRow
+            {...searchableSetting("agent-effects-follow-activity")}
+            description={gt`Speed the colors up while the agent streams text or calls tools, and calm them while it waits.`}
+            control={
+              <Switch
+                checked={effects.followActivity}
+                onCheckedChange={(checked) => update({ followActivity: Boolean(checked) })}
+                aria-label={gt`Follow the agent's pace`}
+              />
+            }
+          />
+          <SettingsRow
             {...searchableSetting("agent-effects-thinking")}
             description={gt`How the Thinking and Working labels, and their icons, show that the agent is busy.`}
             control={
-              <div className="w-full sm:w-40">
+              <div className="w-full sm:w-52">
                 <Select
                   value={effects.thinking}
                   onValueChange={(value) => {
@@ -256,6 +320,39 @@ export function AgentEffectsSection() {
                   </SelectPopup>
                 </Select>
               </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("agent-effects-composer-motion")}
+            description={gt`How the colors move in the composer's glow.`}
+            control={
+              <MotionSelect
+                label={gt`Composer motion`}
+                value={effects.composerMotion}
+                onChange={(composerMotion) => update({ composerMotion })}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("agent-effects-subagent-motion")}
+            description={gt`How a faint wash of the colors moves behind each running subagent.`}
+            control={
+              <MotionSelect
+                label={gt`Subagent motion`}
+                value={effects.subagentMotion}
+                onChange={(subagentMotion) => update({ subagentMotion })}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("agent-effects-hub-motion")}
+            description={gt`How a faint wash of the colors moves behind each running agent in the agent hub.`}
+            control={
+              <MotionSelect
+                label={gt`Agent hub motion`}
+                value={effects.hubMotion}
+                onChange={(hubMotion) => update({ hubMotion })}
+              />
             }
           />
         </>

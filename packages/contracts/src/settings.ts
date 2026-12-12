@@ -164,12 +164,48 @@ export const GlassOpacity = Schema.Int.check(
 export type GlassOpacity = typeof GlassOpacity.Type;
 const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
 
-export const AgentEffectPalette = Schema.Literals(["aurora", "ocean", "sunset", "forest"]);
+export const AgentEffectPalette = Schema.Literals([
+  "aurora",
+  "ocean",
+  "sunset",
+  "forest",
+  "rainbow",
+  "neon",
+  "candy",
+  "ember",
+  "glacier",
+  "orchid",
+]);
 export type AgentEffectPalette = typeof AgentEffectPalette.Type;
-export const AgentEffectSpeed = Schema.Literals(["slow", "normal", "fast"]);
+export const AgentEffectSpeed = Schema.Literals([
+  "slowest",
+  "slower",
+  "slow",
+  "normal",
+  "fast",
+  "faster",
+  "fastest",
+]);
 export type AgentEffectSpeed = typeof AgentEffectSpeed.Type;
-export const AgentEffectThinkingStyle = Schema.Literals(["flow", "shimmer", "off"]);
+export const AgentEffectThinkingStyle = Schema.Literals([
+  "flow",
+  "sweep",
+  "scanner",
+  "shimmer",
+  "off",
+]);
 export type AgentEffectThinkingStyle = typeof AgentEffectThinkingStyle.Type;
+/** How the colours move on one surface (composer glow, subagent rows, agent hub). */
+export const AgentEffectMotion = Schema.Literals([
+  "ltr",
+  "rtl",
+  "diagonal",
+  "spin",
+  "center",
+  "breathe",
+  "off",
+]);
+export type AgentEffectMotion = typeof AgentEffectMotion.Type;
 export const AgentEffectPercent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 export const MAX_AGENT_EFFECT_EDGE_WIDTH = 4;
 export const AgentEffectEdgeWidth = Schema.Int.check(
@@ -183,12 +219,21 @@ export const AgentEffectsSettings = Schema.Struct({
   /** Strength of the glow around the composer. */
   glow: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(70))),
   /** How much of the colour shows through the composer's glass. */
-  insideColor: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(10))),
+  insideColor: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(18))),
   edgeWidth: AgentEffectEdgeWidth.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
   speed: AgentEffectSpeed.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
+  /** Speeds the colours up while the agent streams text or calls tools, and calms them when it pauses. */
+  followActivity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   thinking: AgentEffectThinkingStyle.pipe(
     Schema.withDecodingDefault(Effect.succeed("flow" as const)),
   ),
+  composerMotion: AgentEffectMotion.pipe(
+    Schema.withDecodingDefault(Effect.succeed("ltr" as const)),
+  ),
+  subagentMotion: AgentEffectMotion.pipe(
+    Schema.withDecodingDefault(Effect.succeed("ltr" as const)),
+  ),
+  hubMotion: AgentEffectMotion.pipe(Schema.withDecodingDefault(Effect.succeed("ltr" as const))),
 });
 export type AgentEffectsSettings = typeof AgentEffectsSettings.Type;
 

@@ -758,74 +758,118 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    data-agent-effects, data-agent-thinking and the --agent-live-* variables (appInit). Loops
    move transform, opacity or a small text background, are stepped, and pause off-screen
    through observeVisibleAnimation. */
-/* Every palette colour shares one lightness and a high chroma per mode, so no stop is a
-   pastel that reads as white and the stops carry equal weight. */
+/* Every palette colour shares one lightness (--agent-live-l, a touch higher for yellows that
+   turn olive otherwise) and a high chroma, so no stop is a pastel that reads as white and the
+   stops carry equal weight. */
+:root {
+  --agent-live-l: 0.6;
+
+  @variant dark {
+    --agent-live-l: 0.68;
+  }
+}
+
 :root,
 :root[data-agent-effects="aurora"],
 [data-agent-palette="aurora"] {
-  --agent-live-c1: oklch(0.6 0.21 275);
-  --agent-live-c2: oklch(0.6 0.23 305);
-  --agent-live-c3: oklch(0.6 0.22 350);
-  --agent-live-c4: oklch(0.6 0.18 45);
-  --agent-live-c5: oklch(0.6 0.15 225);
-
-  @variant dark {
-    --agent-live-c1: oklch(0.68 0.2 275);
-    --agent-live-c2: oklch(0.68 0.22 305);
-    --agent-live-c3: oklch(0.68 0.21 350);
-    --agent-live-c4: oklch(0.68 0.17 45);
-    --agent-live-c5: oklch(0.68 0.14 225);
-  }
+  --agent-live-c1: oklch(var(--agent-live-l) 0.21 275);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.23 305);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.22 350);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.18 45);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.15 225);
 }
 
 :root[data-agent-effects="ocean"],
 [data-agent-palette="ocean"] {
-  --agent-live-c1: oklch(0.6 0.2 260);
-  --agent-live-c2: oklch(0.6 0.14 220);
-  --agent-live-c3: oklch(0.6 0.13 185);
-  --agent-live-c4: oklch(0.6 0.2 285);
-  --agent-live-c5: oklch(0.6 0.16 240);
-
-  @variant dark {
-    --agent-live-c1: oklch(0.68 0.19 260);
-    --agent-live-c2: oklch(0.68 0.13 220);
-    --agent-live-c3: oklch(0.68 0.12 185);
-    --agent-live-c4: oklch(0.68 0.19 285);
-    --agent-live-c5: oklch(0.68 0.15 240);
-  }
+  --agent-live-c1: oklch(var(--agent-live-l) 0.2 260);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.14 220);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.13 185);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.2 285);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.16 240);
 }
 
 :root[data-agent-effects="sunset"],
 [data-agent-palette="sunset"] {
-  --agent-live-c1: oklch(0.6 0.22 15);
-  --agent-live-c2: oklch(0.62 0.19 45);
-  --agent-live-c3: oklch(0.64 0.16 70);
-  --agent-live-c4: oklch(0.6 0.22 355);
-  --agent-live-c5: oklch(0.58 0.23 310);
-
-  @variant dark {
-    --agent-live-c1: oklch(0.68 0.21 15);
-    --agent-live-c2: oklch(0.7 0.18 45);
-    --agent-live-c3: oklch(0.72 0.15 70);
-    --agent-live-c4: oklch(0.68 0.21 355);
-    --agent-live-c5: oklch(0.66 0.22 310);
-  }
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 15);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.02) 0.19 45);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.05) 0.16 70);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.22 355);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.23 310);
 }
 
 :root[data-agent-effects="forest"],
 [data-agent-palette="forest"] {
-  --agent-live-c1: oklch(0.6 0.17 150);
-  --agent-live-c2: oklch(0.6 0.12 180);
-  --agent-live-c3: oklch(0.62 0.17 130);
-  --agent-live-c4: oklch(0.6 0.12 205);
-  --agent-live-c5: oklch(0.6 0.14 165);
+  --agent-live-c1: oklch(var(--agent-live-l) 0.17 150);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.12 180);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.02) 0.17 130);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.12 205);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.14 165);
+}
+
+:root[data-agent-effects="rainbow"],
+[data-agent-palette="rainbow"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 25);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.1) 0.17 80);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.03) 0.19 145);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.15 230);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.22 300);
+}
+
+:root[data-agent-effects="neon"],
+[data-agent-palette="neon"] {
+  --agent-live-c1: oklch(calc(var(--agent-live-l) + 0.06) 0.16 205);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.28 330);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.08) 0.23 140);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.25 290);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.04) 0.2 30);
+}
+
+:root[data-agent-effects="candy"],
+[data-agent-palette="candy"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.21 355);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.2 300);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.04) 0.14 220);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.23 330);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.2 270);
+}
+
+:root[data-agent-effects="ember"],
+[data-agent-palette="ember"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 25);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.03) 0.19 45);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.08) 0.17 70);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.22 10);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.05) 0.18 55);
+}
+
+:root[data-agent-effects="glacier"],
+[data-agent-palette="glacier"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.14 215);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.18 250);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.04) 0.12 195);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.2 270);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.14 232);
+}
+
+:root[data-agent-effects="orchid"],
+[data-agent-palette="orchid"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.23 310);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.2 285);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.22 335);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.21 295);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.2 352);
+}
+
+/* Lightness steps for the context window breakdown (ContextBreakdownView). */
+:root {
+  --context-segment-l-a: 0.58;
+  --context-segment-l-b: 0.72;
+  --context-segment-l-y: 0.8;
 
   @variant dark {
-    --agent-live-c1: oklch(0.7 0.17 150);
-    --agent-live-c2: oklch(0.7 0.12 180);
-    --agent-live-c3: oklch(0.72 0.17 130);
-    --agent-live-c4: oklch(0.7 0.12 205);
-    --agent-live-c5: oklch(0.7 0.14 165);
+    --context-segment-l-a: 0.66;
+    --context-segment-l-b: 0.8;
+    --context-segment-l-y: 0.84;
   }
 }
 
@@ -856,36 +900,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@keyframes agent-live-drift-a {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(38%, 10%) scale(1.2);
-  }
-  66% {
-    transform: translate(-18%, -8%) scale(0.85);
-  }
-}
-
-@keyframes agent-live-drift-b {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1.1);
-  }
-  50% {
-    transform: translate(-42%, 8%) scale(0.8);
-  }
-}
-
-@keyframes agent-live-crossfade {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
+@keyframes agent-live-slide {
+  to {
+    transform: translateX(-50%);
   }
 }
 
@@ -898,6 +915,103 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
   100% {
     transform: rotate(1turn) scale(0.75);
+  }
+}
+
+@property --agent-live-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes agent-live-angle {
+  to {
+    --agent-live-angle: 1turn;
+  }
+}
+
+@keyframes agent-live-wash {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes agent-live-wash-diagonal {
+  to {
+    background-position: 100% 100%;
+  }
+}
+
+@keyframes agent-live-wash-center {
+  to {
+    background-size: 260% 260%;
+  }
+}
+
+@keyframes agent-live-slide-diagonal {
+  to {
+    transform: translate(-33.333%, -33.333%);
+  }
+}
+
+@keyframes agent-live-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.8);
+  }
+}
+
+/* A few characters of the palette cross the label, then the label rests in its own colour. */
+@keyframes agent-live-text-sweep {
+  from {
+    background-position:
+      -5em 0,
+      0 0;
+  }
+  62%,
+  to {
+    background-position:
+      calc(100% + 5em) 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-text-scan {
+  from {
+    background-position:
+      0% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      100% 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-fill {
+  0%,
+  100% {
+    color: var(--agent-live-c1);
+    background-color: var(--agent-live-c1);
+  }
+  20% {
+    color: var(--agent-live-c2);
+    background-color: var(--agent-live-c2);
+  }
+  40% {
+    color: var(--agent-live-c3);
+    background-color: var(--agent-live-c3);
+  }
+  60% {
+    color: var(--agent-live-c4);
+    background-color: var(--agent-live-c4);
+  }
+  80% {
+    color: var(--agent-live-c5);
+    background-color: var(--agent-live-c5);
   }
 }
 
@@ -966,9 +1080,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Soft palette blobs drift under the card and spill past its edge as a glow. Each blob fades
-   between two palette colours, so every region keeps changing colour. Radial gradients are
-   already soft, so nothing re-blurs per frame. */
+/* One unbroken band of the palette (two cycles, so sliding half its width loops seamlessly)
+   slides under the card and spills past its edge as the glow. Every point only ever moves from
+   one palette colour to the next; nothing fades through transparent or white. */
 .agent-live-composer-aura {
   z-index: -1;
   inset: -24px;
@@ -985,98 +1099,39 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   & > span {
     position: absolute;
-    top: -12%;
-    width: 46%;
-    height: 124%;
-    animation-timing-function: steps(60);
-    animation-iteration-count: infinite;
+    inset-block: 0;
+    left: 0;
+    width: 300%;
+    background: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1)
+    );
+    animation: agent-live-slide calc(16s * var(--agent-live-speed, 1)) steps(240) infinite;
     animation-play-state: var(--visible-animation-state, paused);
     will-change: var(--visible-animation-will-change, auto);
-
-    &::before,
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-    }
-
-    &::after {
-      opacity: 0;
-      animation: agent-live-crossfade calc(6s * var(--agent-live-speed, 1)) steps(60) infinite;
-      animation-play-state: var(--visible-animation-state, paused);
-    }
-  }
-
-  & > span:nth-child(1) {
-    left: -12%;
-    animation-name: agent-live-drift-a;
-    animation-duration: calc(9s * var(--agent-live-speed, 1));
-
-    &::before {
-      background: radial-gradient(closest-side, var(--agent-live-c1), transparent);
-    }
-    &::after {
-      background: radial-gradient(closest-side, var(--agent-live-c3), transparent);
-    }
-  }
-
-  & > span:nth-child(2) {
-    left: 18%;
-    animation-name: agent-live-drift-b;
-    animation-duration: calc(7s * var(--agent-live-speed, 1));
-
-    &::before {
-      background: radial-gradient(closest-side, var(--agent-live-c2), transparent);
-    }
-    &::after {
-      background: radial-gradient(closest-side, var(--agent-live-c4), transparent);
-      animation-delay: calc(-2s * var(--agent-live-speed, 1));
-    }
-  }
-
-  & > span:nth-child(3) {
-    left: 46%;
-    animation-name: agent-live-drift-a;
-    animation-duration: calc(11s * var(--agent-live-speed, 1));
-    animation-direction: reverse;
-
-    &::before {
-      background: radial-gradient(closest-side, var(--agent-live-c3), transparent);
-    }
-    &::after {
-      background: radial-gradient(closest-side, var(--agent-live-c5), transparent);
-      animation-delay: calc(-4s * var(--agent-live-speed, 1));
-    }
-  }
-
-  & > span:nth-child(4) {
-    left: 66%;
-    animation-name: agent-live-drift-b;
-    animation-duration: calc(8s * var(--agent-live-speed, 1));
-    animation-direction: reverse;
-
-    &::before {
-      background: radial-gradient(closest-side, var(--agent-live-c5), transparent);
-    }
-    &::after {
-      background: radial-gradient(closest-side, var(--agent-live-c1), transparent);
-      animation-delay: calc(-1s * var(--agent-live-speed, 1));
-    }
   }
 
   .agent-live-composer[data-active] > & {
-    opacity: var(--agent-live-glow, 0.7);
+    opacity: calc(0.45 + 0.55 * var(--agent-live-glow, 0.7));
   }
 }
 
-/* Frosted glass over the blobs inside the card; Inside colour sets how much shows through. */
+/* Frosted glass over the band inside the card; Inside colour sets how much of it shows. */
 .agent-live-composer-frost {
   z-index: 0;
   background: color-mix(
     in srgb,
-    color-mix(in oklch, var(--chat-composer-glass-surface, var(--card)) 94%, var(--agent-live-c2))
-      calc(100% - var(--agent-live-inside, 10%)),
+    var(--chat-composer-glass-surface, var(--card)) calc(100% - var(--agent-live-inside, 18%)),
     transparent
   );
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--agent-live-c2) 35%, transparent);
@@ -1121,9 +1176,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* Thinking and working labels. Flow (default) runs the palette through the whole label;
-   shimmer passes a band of it over the muted label; off leaves the label plain. */
-:root:not([data-agent-effects="off"], [data-agent-thinking="shimmer"], [data-agent-thinking="off"])
-  .agent-live-label {
+   shimmer passes a wide band of it over the muted label; sweep (Oh My Pi's classic) sends a
+   few coloured characters across the label in its own colour, then rests; scanner swings that
+   band back and forth; off leaves the label plain. */
+:root[data-agent-thinking="flow"]:not([data-agent-effects="off"]) .agent-live-label {
   -webkit-text-fill-color: transparent;
   background-image: linear-gradient(
     to right in oklch,
@@ -1151,9 +1207,244 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+:root:is([data-agent-thinking="sweep"], [data-agent-thinking="scanner"]):not(
+    [data-agent-effects="off"]
+  )
+  .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c1) 18%,
+        var(--agent-live-c2) 34%,
+        var(--agent-live-c3) 50%,
+        var(--agent-live-c4) 66%,
+        var(--agent-live-c5) 82%,
+        transparent
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      5em 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-sweep calc(2.4s * var(--agent-live-speed, 1)) steps(72) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="scanner"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    background-size:
+      3.5em 100%,
+      100% 100%;
+    animation: agent-live-text-scan calc(1.6s * var(--agent-live-speed, 1)) steps(48) infinite
+      alternate;
+  }
+}
+
 /* The tool name chip inside a live label keeps its own colour. */
 .agent-live-label .agent-live-chip {
   -webkit-text-fill-color: currentColor;
+}
+
+/* A running agent's status dot (subagents, the agent hub) cycles through the palette. */
+.agent-live-dot {
+  border-radius: 9999px;
+
+  :root:not([data-agent-effects="off"]) & {
+    background-color: var(--agent-live-c1);
+    box-shadow: 0 0 6px color-mix(in srgb, currentColor 70%, transparent);
+    animation: agent-live-fill calc(4s * var(--agent-live-speed, 1)) steps(10) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+
+  :root[data-agent-effects="off"] & {
+    background-color: var(--info);
+  }
+
+  @media (forced-colors: active) {
+    background-color: Highlight;
+    box-shadow: none;
+    animation: none;
+  }
+}
+
+/* A running subagent's row, or an agent hub agent (`agent-live-fill-hub`), carries a faint wash
+   of the palette behind its content. Appearance > Agent effects picks how it moves per surface
+   (data-agent-subagent-motion, data-agent-hub-motion): left to right (default), right to left,
+   diagonal, spin, from the center, breathe, or off. */
+.agent-live-fill {
+  position: relative;
+  isolation: isolate;
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.16;
+  background: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1)
+    )
+    0 0 / 200% 100%;
+  animation: agent-live-wash calc(6s * var(--agent-live-speed, 1)) steps(90) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+:root.dark:not([data-agent-effects="off"]) .agent-live-fill::before {
+  opacity: 0.22;
+}
+
+:root[data-agent-subagent-motion="rtl"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="rtl"] .agent-live-fill-hub::before {
+  animation-direction: reverse;
+}
+
+:root[data-agent-subagent-motion="diagonal"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="diagonal"] .agent-live-fill-hub::before {
+  background: linear-gradient(
+      135deg in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5)
+    )
+    0 0 / 300% 300%;
+  animation-name: agent-live-wash-diagonal;
+  animation-direction: alternate;
+}
+
+:root[data-agent-subagent-motion="spin"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="spin"] .agent-live-fill-hub::before {
+  background: conic-gradient(
+    from var(--agent-live-angle) in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation-name: agent-live-angle;
+}
+
+:root[data-agent-subagent-motion="center"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="center"] .agent-live-fill-hub::before {
+  background: radial-gradient(
+      closest-side in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5)
+    )
+    center / 100% 100% no-repeat;
+  background-color: var(--agent-live-c5);
+  animation-name: agent-live-wash-center;
+  animation-direction: alternate;
+}
+
+:root[data-agent-subagent-motion="breathe"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="breathe"] .agent-live-fill-hub::before {
+  background: var(--agent-live-c1);
+  animation-name: agent-live-fill;
+}
+
+:root[data-agent-subagent-motion="off"] .agent-live-fill:not(.agent-live-fill-hub)::before,
+:root[data-agent-hub-motion="off"] .agent-live-fill-hub::before {
+  display: none;
+}
+
+/* The composer glow moves the same ways (data-agent-composer-motion). */
+:root[data-agent-composer-motion="rtl"] .agent-live-composer-aura > span {
+  animation-direction: reverse;
+}
+
+:root[data-agent-composer-motion="diagonal"] .agent-live-composer-aura > span {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: 300%;
+  background: linear-gradient(
+    135deg in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1),
+    var(--agent-live-c2)
+  );
+  animation-name: agent-live-slide-diagonal;
+  animation-direction: alternate;
+}
+
+:root[data-agent-composer-motion="spin"] .agent-live-composer-aura > span {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation-name: agent-live-flow;
+}
+
+:root[data-agent-composer-motion="center"] .agent-live-composer-aura > span {
+  width: 100%;
+  background: radial-gradient(
+    closest-side in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5)
+  );
+  background-color: var(--agent-live-c5);
+  animation-name: agent-live-pulse;
+  animation-direction: alternate;
+}
+
+:root[data-agent-composer-motion="breathe"] .agent-live-composer-aura > span {
+  width: 100%;
+  background: var(--agent-live-c1);
+  animation-name: agent-live-fill;
+}
+
+:root[data-agent-composer-motion="off"] .agent-live-composer-aura > span {
+  animation: none;
 }
 :root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

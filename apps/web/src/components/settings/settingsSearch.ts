@@ -408,7 +408,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-effects-palette",
     title: msg("Effect colors"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects palette aurora ocean sunset forest")],
+    searchTerms: [
+      msg(
+        "agent effects palette aurora ocean sunset forest rainbow neon candy ember glacier orchid",
+      ),
+    ],
   },
   {
     id: "agent-effects-glow",
@@ -435,10 +439,34 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent effects animation slow fast")],
   },
   {
+    id: "agent-effects-follow-activity",
+    title: msg("Follow the agent's pace"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects speed tokens tools tempo adaptive")],
+  },
+  {
     id: "agent-effects-thinking",
     title: msg("Thinking and working"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects label icon flow shimmer")],
+    searchTerms: [msg("agent effects label icon flow sweep scanner shimmer oh my pi")],
+  },
+  {
+    id: "agent-effects-composer-motion",
+    title: msg("Composer motion"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects glow direction spin diagonal center breathe")],
+  },
+  {
+    id: "agent-effects-subagent-motion",
+    title: msg("Subagent motion"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects subagents running direction spin diagonal center breathe")],
+  },
+  {
+    id: "agent-effects-hub-motion",
+    title: msg("Agent hub motion"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects agent hub running direction spin diagonal center breathe")],
   },
   {
     id: "diff-color-scheme",

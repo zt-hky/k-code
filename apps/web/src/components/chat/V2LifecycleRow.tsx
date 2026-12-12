@@ -69,6 +69,7 @@ import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
@@ -298,10 +299,11 @@ function SubagentAvatar({
       )}
       {status ? (
         <span
+          ref={status === "running" ? observeVisibleAnimation : undefined}
           className={cn(
             "absolute -right-px size-2 rounded-full ring-2 ring-background",
             anyInstanceBadge ? "-top-px" : "-bottom-px",
-            subagentStatusVisual(status).dotClass,
+            status === "running" ? "agent-live-dot" : subagentStatusVisual(status).dotClass,
           )}
         />
       ) : null}
@@ -505,6 +507,7 @@ function SubagentTimelineLink(props: {
   const rawDetail = settled ? result || progress : progress || result;
   const detail = subagentCardDetail(rawDetail);
   const failed = status === "failed";
+  const running = status === "running";
   const timing = {
     status: liveStatus,
     startedAt: isoOrNull(agent?.startedAt ?? props.startedAt),
@@ -561,7 +564,11 @@ function SubagentTimelineLink(props: {
       </span>
       {detail !== null && (props.event !== undefined || status !== "completed") ? (
         <span
-          className={cn("shrink-0 text-xs", failed ? "text-destructive" : "text-muted-foreground")}
+          className={cn(
+            "shrink-0 text-xs",
+            failed ? "text-destructive" : "text-muted-foreground",
+            running && "agent-live-label",
+          )}
         >
           {statusLabel}
         </span>
@@ -577,8 +584,11 @@ function SubagentTimelineLink(props: {
       ) : null}
     </>
   );
-  const className =
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+  const className = cn(
+    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left",
+    running && "agent-live-fill",
+  );
+  const rowRef = running ? observeVisibleAnimation : undefined;
   return (
     <div className="flex min-w-0 items-center">
       <Tooltip>
@@ -587,6 +597,7 @@ function SubagentTimelineLink(props: {
           render={
             open === null ? (
               <div
+                ref={rowRef}
                 data-v2-item-type="subagent"
                 aria-description={statusLabel}
                 className={className}
@@ -595,6 +606,7 @@ function SubagentTimelineLink(props: {
               </div>
             ) : (
               <button
+                ref={rowRef}
                 type="button"
                 data-v2-item-type="subagent"
                 aria-label={gt`Open ${{ title: props.title }}`}
