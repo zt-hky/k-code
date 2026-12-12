@@ -13257,6 +13257,9 @@
   ],
   "efecdbff3e0124d7": "Komprimiert zuerst",
   "7ad36fe589384935": "Behält den vollständigen Verlauf",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Plan mode is on",
+  "39b00ff0096e517a": "Leave plan mode",
   "7761fa9716fb211b": "Der eingefügte Text ist zu groß für diese Nachricht",
   "9b670a4e1fb62e4a": "Entferne etwas Text oder einen Anhang und füge dann erneut ein.",
   "3731005840e1f431": "Agent stoppen",
@@ -13664,6 +13667,7 @@
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
   "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
+  "b43ed152123f19ae": "Switch to plan mode",
   "8354df41546ca2a0": [
     [
       "term",
@@ -14251,5 +14255,9 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Planmodus ist aktiv",
+  "39b00ff0096e517a": "Planmodus verlassen",
+  "b43ed152123f19ae": "In den Planmodus wechseln"
 }

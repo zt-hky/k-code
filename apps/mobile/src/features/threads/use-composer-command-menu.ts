@@ -127,6 +127,9 @@ export function buildComposerSlashCommandItems(
     /** T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live. */
     readonly offersFreshSession?: boolean;
     readonly offersSideChat?: boolean;
+    /** T3's `/plan` toggles plan mode and replaces a provider's own `/plan`. */
+    readonly offersPlanMode?: boolean;
+    readonly planModeActive?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
   resolve: MessageResolver = m,
@@ -143,6 +146,17 @@ export function buildComposerSlashCommandItems(
         },
       ]
     : [];
+  if (input.offersPlanMode && "plan".includes(query)) {
+    items.push({
+      id: "cmd:plan",
+      type: "slash-command",
+      command: "plan",
+      label: "/plan",
+      description: input.planModeActive
+        ? resolve(msg("Leave plan mode"))
+        : resolve(msg("Switch to plan mode")),
+    });
+  }
 
   // Providers expand commands only at the start of a message. T3 commands
   // change local state and do not have this restriction, except `/clear`.
@@ -174,6 +188,7 @@ export function buildComposerSlashCommandItems(
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
     if (!command.name.toLowerCase().includes(query)) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
+    if (command.name === "plan" && input.offersPlanMode) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
     if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {
       continue;
@@ -338,6 +353,8 @@ export function useComposerCommandMenu({
   modelProviders,
   onFreshSession,
   offersSideChat = false,
+  onTogglePlanMode,
+  planModeActive = false,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -366,6 +383,9 @@ export function useComposerCommandMenu({
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   readonly offersSideChat?: boolean;
+  /** Toggles plan mode; absent where the provider has no plan mode. */
+  readonly onTogglePlanMode?: () => void;
+  readonly planModeActive?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -494,6 +514,8 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersFreshSession: onFreshSession !== undefined,
           offersSideChat,
+          offersPlanMode: onTogglePlanMode !== undefined,
+          planModeActive,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -765,6 +787,10 @@ export function useComposerCommandMenu({
     };
     if (item.type === "slash-command" && item.command === "model") {
       clearTriggerThen(onOpenModelPicker);
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "plan" && onTogglePlanMode) {
+      clearTriggerThen(onTogglePlanMode);
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {

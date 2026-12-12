@@ -13235,6 +13235,9 @@
   "1c9e3260a1638d53": ["El próximo envío compacta primero ", ["tokens"], " tokens del historial"],
   "efecdbff3e0124d7": "Compacta primero",
   "7ad36fe589384935": "Conserva el historial completo",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Plan mode is on",
+  "39b00ff0096e517a": "Leave plan mode",
   "7761fa9716fb211b": "El texto pegado es demasiado grande para este mensaje",
   "9b670a4e1fb62e4a": "Quita algo de texto o un adjunto y vuelve a pegar.",
   "3731005840e1f431": "Detener agente",
@@ -13631,6 +13634,7 @@
   "c28d4acb59f3bc45": "mensajes en cola para enviar",
   "c222cb94d9e147e5": "regenerando título",
   "2dc9aa6d357cd5bd": "Quitar mensaje en cola",
+  "b43ed152123f19ae": "Switch to plan mode",
   "8354df41546ca2a0": [
     [
       "term",
@@ -14224,5 +14228,9 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "El modo plan está activado",
+  "39b00ff0096e517a": "Salir del modo plan",
+  "b43ed152123f19ae": "Cambiar al modo plan"
 }

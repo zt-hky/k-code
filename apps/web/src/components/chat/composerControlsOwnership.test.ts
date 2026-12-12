@@ -17,4 +17,22 @@ describe("resolveComposerControlsOwnership", () => {
       pickerOwnsModeShortcut: false,
     });
   });
+
+  it("overflows the options button before the permissions chip as the row narrows", () => {
+    const overflow = (measuredHiddenBlockCount: number) =>
+      resolveComposerControlsOwnership({
+        ...base,
+        matchesDefault: false,
+        hasOptions: true,
+        measuredHiddenBlockCount,
+      });
+    expect(overflow(1)).toMatchObject({
+      hiddenBlockIds: ["options"],
+      overflowShowsPermissions: false,
+    });
+    expect(overflow(2)).toMatchObject({
+      hiddenBlockIds: ["mode", "options"],
+      overflowShowsPermissions: true,
+    });
+  });
 });

@@ -1,10 +1,10 @@
 import type { RuntimeMode } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { memo, useRef } from "react";
 import { EllipsisIcon } from "lucide-react";
 import { Menu, MenuPopup, MenuSeparator as MenuDivider, MenuTrigger } from "../ui/menu";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
-import { ComposerLoopOptions } from "./ComposerLoopControl";
+import { ComposerOptionsItems, type ComposerOptions } from "./ComposerOptionsControl";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
@@ -12,8 +12,8 @@ import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFo
 export const CompactComposerControlsMenu = memo(function CompactComposerControlsMenu(props: {
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
-  /** Set while the loop control is among the hidden blocks. */
-  loopThreadKey?: string | undefined;
+  /** Set while the options button is among the hidden blocks. */
+  options?: ComposerOptions | undefined;
   showPermissions: boolean;
   size?: "sm" | "xs";
   /** Close the portaled popup when its trigger hides. */
@@ -46,12 +46,9 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
         <ComposerControlIcon icon={EllipsisIcon} size={size} />
       </MenuTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
-        {props.loopThreadKey !== undefined ? (
+        {props.options !== undefined ? (
           <>
-            <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
-              <T>Loop</T>
-            </div>
-            <ComposerLoopOptions threadKey={props.loopThreadKey} />
+            <ComposerOptionsItems options={props.options} onChosen={() => setOpen(false)} />
             {props.showPermissions ? <MenuDivider /> : null}
           </>
         ) : null}

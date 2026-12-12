@@ -73,6 +73,7 @@ import {
 import { useBranches, usePaginatedBranches } from "../../state/queries";
 import { vcsEnvironment } from "../../state/vcs";
 import { type QueuedThreadMessage } from "../../state/thread-outbox";
+import { resolveProviderInteractionMode } from "../../state/thread-outbox-model";
 import {
   setPendingConnectionError,
   useRemoteConnectionStatus,
@@ -870,7 +871,12 @@ export function NewTaskFlowProvider(
         defaultRuntimeMode,
         managedPolicy,
       ),
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      interactionMode: resolveProviderInteractionMode(
+        selectedEnvironmentServerConfig?.providers.find(
+          (candidate) => candidate.instanceId === draftModelSelection.instanceId,
+        ),
+        draft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+      ),
       creation: {
         projectId: selectedProject.id,
         projectTitle: selectedProject.title,

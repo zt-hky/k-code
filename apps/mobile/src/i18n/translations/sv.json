@@ -13112,6 +13112,9 @@
   "1c9e3260a1638d53": ["Nästa sändning komprimerar först ", ["tokens"], " token historik"],
   "efecdbff3e0124d7": "Komprimerar först",
   "7ad36fe589384935": "Behåller hela historiken",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Plan mode is on",
+  "39b00ff0096e517a": "Leave plan mode",
   "7761fa9716fb211b": "Den inklistrade texten är för stor för det här meddelandet",
   "9b670a4e1fb62e4a": "Ta bort lite text eller en bilaga och klistra sedan in igen.",
   "3731005840e1f431": "Stoppa agenten",
@@ -13503,6 +13506,7 @@
   "c28d4acb59f3bc45": "meddelanden köade för att skickas",
   "c222cb94d9e147e5": "genererar om titeln",
   "2dc9aa6d357cd5bd": "Ta bort köat meddelande",
+  "b43ed152123f19ae": "Switch to plan mode",
   "8354df41546ca2a0": [
     [
       "term",
@@ -14062,5 +14066,9 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Planläget är på",
+  "39b00ff0096e517a": "Lämna planläget",
+  "b43ed152123f19ae": "Växla till planläget"
 }

@@ -8,7 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import type { ComposerHandleRef } from "../../composerHandleContext";
-import { ComposerLoopControl } from "./ComposerLoopControl";
+import { ComposerOptionsControl } from "./ComposerOptionsControl";
 import { loopNowItem } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
 import { useLoopMode } from "./useLoopMode";
@@ -67,7 +67,15 @@ function Harness({ run }: { run: Run }) {
   });
   return (
     <>
-      <ComposerLoopControl threadKey={threadKey} />
+      <ComposerOptionsControl
+        options={{
+          threadKey,
+          plan: null,
+          onOpenContextWindow: null,
+          onResumeSession: null,
+          onFreshSession: null,
+        }}
+      />
       <ThreadNow
         attention={null}
         work={null}
@@ -83,6 +91,11 @@ function setup() {
   useLoopModeStore.setState({ loops: {} });
 }
 
+async function openLoopChoices() {
+  await userEvent.click(page.getByRole("button", { name: "Modes" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Loop" }));
+}
+
 const sendFirstMessage = () =>
   act(async () => {
     useLoopModeStore
@@ -95,7 +108,7 @@ it("repeats the prompt after each completed run, then finishes", async () => {
   // The harness has no routes or links.
   await using screen = await render(<Harness run={null} />, { router: false });
 
-  await userEvent.click(page.getByRole("button", { name: "Loop" }));
+  await openLoopChoices();
   await userEvent.click(page.getByRole("menuitemradio", { name: "3 times" }));
   await expect
     .element(page.getByRole("button", { name: "Loop ×3" }))
@@ -119,7 +132,7 @@ it("repeats the prompt after each completed run, then finishes", async () => {
 
   await screen.rerender(<Harness run={{ runId: "run-3", status: "completed" }} />);
   await expect.element(page.getByText(/Loop · run 3 of 3/)).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Loop" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Modes" })).toBeVisible();
   expect(state.startTurn).toHaveBeenCalledTimes(2);
 });
 
@@ -128,7 +141,7 @@ it("stops repeating when the loop is stopped", async () => {
   // The harness has no routes or links.
   await using screen = await render(<Harness run={null} />, { router: false });
 
-  await userEvent.click(page.getByRole("button", { name: "Loop" }));
+  await openLoopChoices();
   await userEvent.click(page.getByRole("menuitemradio", { name: "Until stopped" }));
   await expect.element(page.getByRole("button", { name: "Loop ∞" })).toBeVisible();
 

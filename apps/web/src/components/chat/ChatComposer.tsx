@@ -1544,6 +1544,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     scheduleComposerFocus();
   };
   const editPromptFromTraitsStable = useStableCallback(editPromptFromTraits);
+  const togglePlanModeStable = useStableCallback(() =>
+    setComposerDraftInteractionMode(composerDraftTarget, planModeActive ? "default" : "plan"),
+  );
   const promptUltrathink = readPromptUltrathink(prompt);
 
   const [inlineRestingControlsHost, setInlineRestingControlsHost] = useState<HTMLDivElement | null>(
@@ -3288,6 +3291,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        options={{
+          plan: planModeAvailable
+            ? { active: planModeActive, onToggle: togglePlanModeStable }
+            : null,
+          onOpenContextWindow:
+            activeThreadId === null
+              ? null
+              : () => openContextWindowDialog(scopeThreadRef(environmentId, activeThreadId)),
+          onResumeSession:
+            resumeSessionAvailable && activeProjectId !== null
+              ? () => openResumeSessionDialog(scopeProjectRef(environmentId, activeProjectId))
+              : null,
+          onFreshSession: props.onFreshSession ?? null,
+        }}
       />
     </RuntimeModeLimitsTargetContext>
   );
@@ -3354,7 +3371,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           variant: "default",
           icon: <ClipboardListIcon />,
           title: gt`Plan mode`,
-          description: gt`The agent plans before changing code. Type /plan to switch back.`,
+          description: gt`The agent plans before changing code. Turn it off under Modes or type /plan.`,
           dismissLabel: gt`Leave plan mode`,
           onDismiss: () => setComposerDraftInteractionMode(composerDraftTarget, "default"),
         },

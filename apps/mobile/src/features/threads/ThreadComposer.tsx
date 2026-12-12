@@ -49,8 +49,10 @@ import {
   setComposerDraftText,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
+  updateComposerDraftSettings,
   useComposerDraft,
   useComposerDraftResetGeneration,
+  useComposerDraftSettings,
 } from "../../state/use-composer-drafts";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
@@ -357,6 +359,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ) ?? null
     );
   })();
+  // Plan mode follows the draft's pick, else the thread's mode; providers without the toggle never plan.
+  const draftInteractionMode = useComposerDraftSettings(composerDraftKey).interactionMode;
+  const offersPlanMode =
+    selectedProviderStatus !== null && selectedProviderStatus.showInteractionModeToggle !== false;
+  const planModeActive =
+    offersPlanMode && (draftInteractionMode ?? props.selectedThread.interactionMode) === "plan";
+  const togglePlanMode = () =>
+    updateComposerDraftSettings(composerDraftKey, {
+      interactionMode: planModeActive ? "default" : "plan",
+    });
   const openDraftDocument = (attachment: ComposerDocumentAttachment) => {
     Keyboard.dismiss();
     navigation.navigate("ThreadAttachment", {
@@ -457,6 +469,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     modelProviders: props.serverConfig?.providers,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
     offersSideChat: props.offersSideChat === true,
+    ...(offersPlanMode && queuedEdit === null ? { onTogglePlanMode: togglePlanMode } : {}),
+    planModeActive,
   });
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
@@ -787,6 +801,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onPress={compactBeforeSend.toggleKeepFullHistory}
       />
     ) : null;
+
+  const planModeControl = planModeActive ? (
+    <ComposerInlineControl
+      size={usesLargeControls ? "large" : "regular"}
+      icon="list.number"
+      label={gt`Plan`}
+      selected
+      showChevron={false}
+      disabled={!props.canOperateThread || queuedEdit !== null}
+      accessibilityLabel={gt`Plan mode is on`}
+      accessibilityHint={gt`Leave plan mode`}
+      onPress={togglePlanMode}
+    />
+  ) : null;
 
   return (
     <Animated.View
@@ -1140,6 +1168,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   className="min-w-0 shrink flex-row items-center"
                   entering={compactEditor.toolbarControlsEntering}
                 >
+                  {planModeControl}
                   {compactControl}
                   {modelControl}
                 </Animated.View>

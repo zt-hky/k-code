@@ -67,6 +67,29 @@ describe("mobile slash commands", () => {
     ).toEqual({ text: "/plan ", cursor: 6 });
   });
 
+  it("offers T3's /plan in place of the provider's, worded for the current mode", () => {
+    const claude = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      slashCommands: [{ name: "plan", description: "Enter plan mode" }],
+    };
+    const build = (planModeActive: boolean, offersPlanMode = true) =>
+      buildComposerSlashCommandItems({
+        query: "pla",
+        atMessageStart: true,
+        hasThread: true,
+        offersPlanMode,
+        planModeActive,
+        selectedProviderStatus: claude,
+      });
+    expect(build(false).map((item) => [item.id, item.description])).toEqual([
+      ["cmd:plan", "Switch to plan mode"],
+    ]);
+    expect(build(true).map((item) => [item.id, item.description])).toEqual([
+      ["cmd:plan", "Leave plan mode"],
+    ]);
+    expect(build(false, false).map((item) => item.id)).toEqual(["pcmd:plan"]);
+  });
+
   it("offers T3's /clear in place of the provider's, only at the message start", () => {
     const claude = {
       driver: ProviderDriverKind.make("claudeAgent"),

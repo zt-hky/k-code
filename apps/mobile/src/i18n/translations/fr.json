@@ -13274,6 +13274,9 @@
   "1c9e3260a1638d53": ["Le prochain envoi compacte d’abord ", ["tokens"], " tokens d’historique"],
   "efecdbff3e0124d7": "Compacte d’abord",
   "7ad36fe589384935": "Conserve tout l’historique",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Plan mode is on",
+  "39b00ff0096e517a": "Leave plan mode",
   "7761fa9716fb211b": "Le texte collé est trop long pour ce message",
   "9b670a4e1fb62e4a": "Retirez du texte ou une pièce jointe, puis collez à nouveau.",
   "3731005840e1f431": "Arrêter l’agent",
@@ -13673,6 +13676,7 @@
   "c28d4acb59f3bc45": "messages en file d’attente d’envoi",
   "c222cb94d9e147e5": "régénération du titre",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
+  "b43ed152123f19ae": "Switch to plan mode",
   "8354df41546ca2a0": [
     [
       "term",
@@ -14261,5 +14265,9 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "f1e1dc74eb233c16": "Plan",
+  "eea7d003b81bc5fd": "Le mode plan est activé",
+  "39b00ff0096e517a": "Quitter le mode plan",
+  "b43ed152123f19ae": "Passer en mode plan"
 }
