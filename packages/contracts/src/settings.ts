@@ -164,6 +164,34 @@ export const GlassOpacity = Schema.Int.check(
 export type GlassOpacity = typeof GlassOpacity.Type;
 const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
 
+export const AgentEffectPalette = Schema.Literals(["aurora", "ocean", "sunset", "forest"]);
+export type AgentEffectPalette = typeof AgentEffectPalette.Type;
+export const AgentEffectSpeed = Schema.Literals(["slow", "normal", "fast"]);
+export type AgentEffectSpeed = typeof AgentEffectSpeed.Type;
+export const AgentEffectThinkingStyle = Schema.Literals(["flow", "shimmer", "off"]);
+export type AgentEffectThinkingStyle = typeof AgentEffectThinkingStyle.Type;
+export const AgentEffectPercent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+export const MAX_AGENT_EFFECT_EDGE_WIDTH = 4;
+export const AgentEffectEdgeWidth = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: MAX_AGENT_EFFECT_EDGE_WIDTH }),
+);
+
+/** How the composer and live agent activity light up while the agent works. */
+export const AgentEffectsSettings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  palette: AgentEffectPalette.pipe(Schema.withDecodingDefault(Effect.succeed("aurora" as const))),
+  /** Strength of the glow around the composer. */
+  glow: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(70))),
+  /** How much of the colour shows through the composer's glass. */
+  insideColor: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(10))),
+  edgeWidth: AgentEffectEdgeWidth.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
+  speed: AgentEffectSpeed.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
+  thinking: AgentEffectThinkingStyle.pipe(
+    Schema.withDecodingDefault(Effect.succeed("flow" as const)),
+  ),
+});
+export type AgentEffectsSettings = typeof AgentEffectsSettings.Type;
+
 export const MIN_APPEARANCE_CONTRAST = 50;
 export const MAX_APPEARANCE_CONTRAST = 200;
 export const AppearanceContrast = Schema.Int.check(
@@ -516,6 +544,7 @@ export const ClientSettingsSchema = Schema.Struct({
   glassOpacity: GlassOpacity.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_GLASS_OPACITY)),
   ),
+  agentEffects: AgentEffectsSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   fontSizeInterface: InterfaceFontSize.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_INTERFACE_FONT_SIZE)),
   ),
@@ -2517,6 +2546,7 @@ export const ClientSettingsPatch = Schema.Struct({
   diffLayout: Schema.optionalKey(DiffLayout),
   environmentIdentificationMode: Schema.optionalKey(EnvironmentIdentificationMode),
   glassOpacity: Schema.optionalKey(GlassOpacity),
+  agentEffects: Schema.optionalKey(AgentEffectsSettings),
   onboardingCompletedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
   fontSizeInterface: Schema.optionalKey(InterfaceFontSize),
@@ -2608,6 +2638,7 @@ export const DEVICE_LOCAL_CLIENT_SETTING_KEYS = [
   "browserRecordingShowMousePresses",
   "panelAnimationDurationMs",
   "glassOpacity",
+  "agentEffects",
   "fontSizeInterface",
   "fontSizePrompt",
   "fontSizeCode",

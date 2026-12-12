@@ -399,6 +399,48 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "agent-effects",
+    title: msg("Agent effects"),
+    to: "/settings/appearance",
+    searchTerms: [msg("glow liquid glass animation composer thinking working colors")],
+  },
+  {
+    id: "agent-effects-palette",
+    title: msg("Effect colors"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects palette aurora ocean sunset forest")],
+  },
+  {
+    id: "agent-effects-glow",
+    title: msg("Glow"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects composer outside strength")],
+  },
+  {
+    id: "agent-effects-inside",
+    title: msg("Color inside the composer"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects glass transparency tint")],
+  },
+  {
+    id: "agent-effects-edge",
+    title: msg("Edge width"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects composer border rim")],
+  },
+  {
+    id: "agent-effects-speed",
+    title: msg("Effect speed"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects animation slow fast")],
+  },
+  {
+    id: "agent-effects-thinking",
+    title: msg("Thinking and working"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects label icon flow shimmer")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

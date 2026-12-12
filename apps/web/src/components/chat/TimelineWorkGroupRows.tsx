@@ -398,6 +398,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
+  const live = !shimmer;
   const label = isPreparingWorktree ? (
     <T>Setting up worktree…</T>
   ) : compacting ? (
@@ -413,8 +414,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <div className="border-b border-border/60 pb-2 pt-1">
       <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
         <span
-          ref={shimmer ? observeVisibleAnimation : undefined}
-          className="relative shrink-0 overflow-hidden whitespace-nowrap"
+          ref={observeVisibleAnimation}
+          className={cn(
+            "relative shrink-0 overflow-hidden whitespace-nowrap",
+            live && "agent-live-label",
+          )}
         >
           {label}
           {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
@@ -553,7 +557,8 @@ function LiveActivityRow({
   tone?: "glass" | "liquid";
 }) {
   const animated = active && !failed;
-  const showShimmer = animated && shimmer;
+  const live = animated && tone === "liquid";
+  const showShimmer = animated && shimmer && !live;
   return (
     <div
       ref={animated ? observeVisibleAnimation : undefined}
@@ -566,11 +571,11 @@ function LiveActivityRow({
         toolIcon={toolIcon}
         failed={failed}
         announceFailure={failed}
-        active={animated && !shimmer}
-        tone={tone}
+        active={animated && !shimmer && !live}
+        live={live}
       />
       {showShimmer ? (
-        <ActivityShimmerOverlay tone={tone}>
+        <ActivityShimmerOverlay>
           <LiveActivityContent
             label={label}
             iconName={iconName}
@@ -593,7 +598,7 @@ function LiveActivityContent({
   announceFailure = false,
   active = false,
   highlighted = false,
-  tone = "glass",
+  live = false,
 }: {
   label: ReactNode;
   iconName: WorkEntryIconName | undefined;
@@ -601,9 +606,11 @@ function LiveActivityContent({
   toolIcon?: ToolActivityIcon | undefined;
   failed?: boolean;
   announceFailure?: boolean;
+  /** Glass shine for a running tool. */
   active?: boolean;
   highlighted?: boolean;
-  tone?: "glass" | "liquid";
+  /** Agent-live colour for the agent's own thinking (see `.agent-live-label` in index.css). */
+  live?: boolean;
 }) {
   const gt = useGT();
   const showTrailingFailureMark =
@@ -621,18 +628,19 @@ function LiveActivityContent({
                 : highlighted
                   ? "text-foreground"
                   : "text-icon-muted",
+              live && "agent-live-icon",
             )}
             role={announceFailure ? "img" : undefined}
             aria-label={announceFailure ? gt`Tool call failed` : undefined}
           >
             {iconNode ? (
-              <span className={cn("flex", !highlighted && "opacity-70")}>{iconNode}</span>
+              <span className={cn("flex", !highlighted && !live && "opacity-70")}>{iconNode}</span>
             ) : (
               <ToolActivityIconView
                 icon={toolIcon}
                 fallbackName={iconName}
                 className="block size-4 shrink-0 stroke-2"
-                muted={!highlighted}
+                muted={!highlighted && !live}
               />
             )}
           </span>
@@ -643,7 +651,8 @@ function LiveActivityContent({
           className={cn(
             "block truncate",
             highlighted && "text-foreground",
-            active && (tone === "liquid" ? "agent-live-ink-shine" : "live-tool-shine"),
+            active && "live-tool-shine",
+            live && "agent-live-label",
           )}
         >
           {label}

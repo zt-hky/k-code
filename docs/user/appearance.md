@@ -28,6 +28,10 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
 
+## Agent effects
+
+While an agent works, the composer glows and the Thinking and Working labels flow through a color palette. **Settings → Appearance → Agent effects** turns them off or sets the palette, glow, how much color shows inside the composer, edge width, speed, and the label style. These settings belong to the device. With OS reduced motion on, the colors stay still.
+
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a K-code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.

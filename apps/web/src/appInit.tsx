@@ -4,7 +4,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { AgentEffectSpeed, ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { msg, onCurrentMessagesChange } from "gt-react";
@@ -78,6 +78,12 @@ import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPicke
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
+const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, string> = {
+  slow: "1.6",
+  normal: "1",
+  fast: "0.6",
+};
+
 /** Writes appearance settings onto the document, touching only the groups that changed. */
 function startClientAppearance(): void {
   const root = document.documentElement;
@@ -113,6 +119,15 @@ function startClientAppearance(): void {
       } else {
         root.style.removeProperty("--glass-blur");
       }
+    }
+    if (previous?.agentEffects !== settings.agentEffects) {
+      const effects = settings.agentEffects;
+      root.dataset.agentEffects = effects.enabled ? effects.palette : "off";
+      root.dataset.agentThinking = effects.thinking;
+      root.style.setProperty("--agent-live-glow", String(effects.glow / 100));
+      root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
+      root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
+      root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
