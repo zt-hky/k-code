@@ -1,8 +1,16 @@
-import type { OrchestrationV2SubagentUsage } from "@t3tools/contracts";
+import {
+  ContextWindowBreakdown,
+  NonNegativeInt,
+  PositiveInt,
+  type OrchestrationV2SubagentUsage,
+  type ThreadTokenUsageSnapshot,
+} from "@t3tools/contracts";
 import type {
   AcpAdapterV2Flavor,
   AcpChildTranscriptEntry,
 } from "@t3tools/provider-acp/server/adapter";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as FileSystem from "effect/FileSystem";
@@ -11,12 +19,14 @@ import type * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import { scanOmpContextTokens } from "./contextAnchor.ts";
 import { type OmpAccountPin, readOmpAccountPins } from "./credentialPin.ts";
 import { ompSubagentStopMarkerName } from "./stopExtension.ts";
 
 export const OMP_MODE_OPTION_ID = "mode";
 export const OMP_COMPACTION_START_METHOD = "_omp/compaction/start";
 export const OMP_COMPACTION_END_METHOD = "_omp/compaction/end";
+export const OMP_RETRY_START_METHOD = "_omp/retry/start";
 
 const OmpCompactionStart = Schema.Struct({ sessionId: Schema.String });
 const OmpCompactionEnd = Schema.Struct({
@@ -26,6 +36,15 @@ const OmpCompactionEnd = Schema.Struct({
   errorMessage: Schema.optional(Schema.String),
 });
 
+const OmpRetryStart = Schema.Struct({
+  sessionId: Schema.String,
+  attempt: PositiveInt,
+  maxAttempts: Schema.optional(PositiveInt),
+  delayMs: Schema.optional(NonNegativeInt),
+  errorMessage: Schema.optional(Schema.String),
+});
+const OMP_USAGE_LIMIT_MESSAGE = /\b429\b|rate.?limit|usage limit|quota|too many requests/i;
+
 // Unique for the process: the adapter remembers finished compaction ids across runtime restarts.
 let ompCompactionSequence = 0;
 
@@ -33,6 +52,7 @@ let ompCompactionSequence = 0;
  * omp reports automatic compaction only as `_omp/compaction/start|end`, never ACP
  * `compaction_update`; both become that update so the run shows it and the next prompt
  * resends K-code's instructions. A skipped compaction (no usable model) is cancelled.
+ * Its automatic retries of a failed request become the turn's provider retry row.
  */
 export const registerOmpAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> = (
   context,
@@ -53,29 +73,54 @@ export const registerOmpAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerE
         ...(error === undefined ? {} : { error }),
       },
     });
-  return Effect.andThen(
-    context.runtime.handleExtNotification(
-      OMP_COMPACTION_START_METHOD,
-      OmpCompactionStart,
-      ({ sessionId }) => {
-        const compactionId = `omp-compaction-${++ompCompactionSequence}`;
-        open.set(sessionId, compactionId);
-        return update(sessionId, compactionId, "in_progress");
-      },
-    ),
-    context.runtime.handleExtNotification(OMP_COMPACTION_END_METHOD, OmpCompactionEnd, (notice) => {
-      const compactionId =
-        open.get(notice.sessionId) ?? `omp-compaction-${++ompCompactionSequence}`;
-      open.delete(notice.sessionId);
-      if (notice.errorMessage !== undefined) {
-        return update(notice.sessionId, compactionId, "failed", notice.errorMessage);
-      }
-      return update(
-        notice.sessionId,
-        compactionId,
-        notice.aborted === true || notice.skipped === true ? "cancelled" : "completed",
-      );
-    }),
+  return Effect.all(
+    [
+      context.runtime.handleExtNotification(OMP_RETRY_START_METHOD, OmpRetryStart, (notice) =>
+        context.reportProviderRetry({
+          sessionId: notice.sessionId,
+          failure: makeProviderFailure({
+            ...(notice.errorMessage === undefined ? {} : { message: notice.errorMessage }),
+            class:
+              notice.errorMessage !== undefined && OMP_USAGE_LIMIT_MESSAGE.test(notice.errorMessage)
+                ? "usage_limit"
+                : "provider_error",
+            retryable: true,
+          }),
+          retry: {
+            attempt: notice.attempt,
+            maxAttempts: notice.maxAttempts ?? null,
+            retryDelayMs: notice.delayMs ?? null,
+          },
+        }),
+      ),
+      context.runtime.handleExtNotification(
+        OMP_COMPACTION_START_METHOD,
+        OmpCompactionStart,
+        ({ sessionId }) => {
+          const compactionId = `omp-compaction-${++ompCompactionSequence}`;
+          open.set(sessionId, compactionId);
+          return update(sessionId, compactionId, "in_progress");
+        },
+      ),
+      context.runtime.handleExtNotification(
+        OMP_COMPACTION_END_METHOD,
+        OmpCompactionEnd,
+        (notice) => {
+          const compactionId =
+            open.get(notice.sessionId) ?? `omp-compaction-${++ompCompactionSequence}`;
+          open.delete(notice.sessionId);
+          if (notice.errorMessage !== undefined) {
+            return update(notice.sessionId, compactionId, "failed", notice.errorMessage);
+          }
+          return update(
+            notice.sessionId,
+            compactionId,
+            notice.aborted === true || notice.skipped === true ? "cancelled" : "completed",
+          );
+        },
+      ),
+    ],
+    { discard: true },
   );
 };
 
@@ -507,53 +552,142 @@ function makeOmpSessionPathFinder(
 const makeOmpSessionDirectoryFinder = (input: OmpSessionDirectoryInput) =>
   makeOmpSessionPathFinder(input, (sessionId) => `_${sessionId}`, "Directory");
 
+const OMP_LIVE_STATE_POLL_MS = 1_000;
+
+const OmpLiveSessionFile = Schema.Struct({
+  v: Schema.Literal(1),
+  sessionId: Schema.String,
+  usedTokens: NonNegativeInt,
+  contextWindow: PositiveInt,
+  thresholdTokens: Schema.optional(PositiveInt),
+  fixed: ContextWindowBreakdown.fields.fixed,
+  conversation: ContextWindowBreakdown.fields.conversation,
+});
+const decodeOmpLiveSessionFile = Schema.decodeUnknownOption(
+  Schema.fromJsonString(OmpLiveSessionFile),
+);
+
+interface OmpLiveSessionProgress {
+  readonly checkedAt: number;
+  /** The extension file's `mtime:size` when it was last read; undefined while it has not appeared. */
+  readonly liveKey: string | undefined;
+  readonly live: ThreadTokenUsageSnapshot | undefined;
+  readonly offset: number;
+  readonly pins: Readonly<Record<string, OmpAccountPin>>;
+  readonly tailTokens: number | undefined;
+  /** Which source the last returned context usage came from, so a reread of it is not news. */
+  readonly reportedSource: string | undefined;
+}
+
 /**
- * Reads the account that last served each upstream from the `credential_pin` entries omp appends to
- * `<agentDir>/sessions/<cwd>/<stamp>_<sessionId>.jsonl`. The file only grows, so each read starts
- * where the previous one stopped; a shorter file means omp rewrote it and is read afresh.
+ * Reads what omp has not sent over ACP: context usage from the K-code extension's file, else from
+ * the newest assistant anchor in the session file, and the `credential_pin` account entries.
+ * The session file only grows, so reads resume where they stopped; a shorter file is reread.
  */
-export function makeOmpSessionMetadataReader(
-  input: OmpSessionDirectoryInput,
-): NonNullable<AcpAdapterV2Flavor["readSessionMetadata"]> {
-  const { fileSystem } = input;
+export function makeOmpLiveSessionStateReader(
+  input: OmpSessionDirectoryInput & { readonly liveDir?: string | undefined },
+): NonNullable<AcpAdapterV2Flavor["readLiveSessionState"]> {
+  const { fileSystem, path } = input;
   const findSessionFile = makeOmpSessionPathFinder(
     input,
     (sessionId) => `_${sessionId}.jsonl`,
     "File",
   );
-  const progress = new Map<
-    string,
-    { readonly offset: number; readonly pins: Readonly<Record<string, OmpAccountPin>> }
-  >();
+  const progress = new Map<string, OmpLiveSessionProgress>();
 
-  return (sessionId) =>
+  const readLive = Effect.fnUntraced(function* (
+    sessionId: string,
+    known: OmpLiveSessionProgress | undefined,
+  ) {
+    if (input.liveDir === undefined) return { key: undefined, live: undefined };
+    const file = path.join(input.liveDir, `${sessionId}.json`);
+    const info = yield* fileSystem.stat(file).pipe(Effect.option);
+    if (Option.isNone(info)) return { key: known?.liveKey, live: known?.live };
+    const key = `${Option.getOrUndefined(info.value.mtime)?.getTime() ?? 0}:${info.value.size}`;
+    if (key === known?.liveKey) return { key, live: known.live };
+    const decoded = decodeOmpLiveSessionFile(yield* fileSystem.readFileString(file));
+    if (Option.isNone(decoded) || decoded.value.sessionId !== sessionId) {
+      return { key, live: undefined };
+    }
+    const { usedTokens, contextWindow, thresholdTokens, fixed, conversation } = decoded.value;
+    const live: ThreadTokenUsageSnapshot = {
+      usedTokens,
+      maxTokens: contextWindow,
+      ...(thresholdTokens === undefined ? {} : { autoCompactThreshold: thresholdTokens }),
+      contextBreakdown: { fixed, ...(conversation === undefined ? {} : { conversation }) },
+    };
+    return { key, live };
+  });
+
+  return (sessionId, options) =>
     Effect.gen(function* () {
-      const file = yield* findSessionFile(sessionId);
-      if (file === undefined) return undefined;
-      const size = Number((yield* fileSystem.stat(file)).size);
+      const now = yield* Clock.currentTimeMillis;
       const known = progress.get(sessionId);
-      const previous = known !== undefined && known.offset <= size ? known : undefined;
-      const offset = previous?.offset ?? 0;
-      let end = offset;
-      let pins = previous?.pins ?? {};
-      if (size > offset) {
-        const bytes = yield* Effect.scoped(
-          Effect.gen(function* () {
-            const handle = yield* fileSystem.open(file, { flag: "r" });
-            return Option.getOrUndefined(
-              yield* handle.readAlloc(size - offset, { position: BigInt(offset) }),
-            );
-          }),
-        );
-        // A trailing line without its newline is still being written; read it next time.
-        const lastNewline = bytes === undefined ? -1 : bytes.lastIndexOf(NEWLINE);
-        if (bytes !== undefined && lastNewline >= 0) {
-          pins = readOmpAccountPins(bytes.subarray(0, lastNewline + 1), { ...pins });
-          end = offset + lastNewline + 1;
+      if (
+        known !== undefined &&
+        options?.force !== true &&
+        now - known.checkedAt < OMP_LIVE_STATE_POLL_MS
+      ) {
+        return undefined;
+      }
+      const { key: liveKey, live } = yield* readLive(sessionId, known).pipe(
+        Effect.orElseSucceed(() => ({ key: known?.liveKey, live: known?.live })),
+      );
+      const file = yield* findSessionFile(sessionId).pipe(Effect.orElseSucceed(() => undefined));
+      let { offset = 0, pins = {}, tailTokens } = known ?? {};
+      if (file !== undefined) {
+        const size = Number((yield* fileSystem.stat(file)).size);
+        if (size < offset) {
+          offset = 0;
+          pins = {};
+          tailTokens = undefined;
+        }
+        if (size > offset) {
+          const bytes = yield* Effect.scoped(
+            Effect.gen(function* () {
+              const handle = yield* fileSystem.open(file, { flag: "r" });
+              return Option.getOrUndefined(
+                yield* handle.readAlloc(size - offset, { position: BigInt(offset) }),
+              );
+            }),
+          );
+          // A trailing line without its newline is still being written; read it next time.
+          const lastNewline = bytes === undefined ? -1 : bytes.lastIndexOf(NEWLINE);
+          if (bytes !== undefined && lastNewline >= 0) {
+            const complete = bytes.subarray(0, lastNewline + 1);
+            pins = readOmpAccountPins(complete, { ...pins });
+            const scanned = scanOmpContextTokens(complete);
+            if (scanned !== undefined) tailTokens = scanned ?? undefined;
+            offset += lastNewline + 1;
+          }
         }
       }
-      progress.set(sessionId, { offset: end, pins });
-      return Object.keys(pins).length === 0 ? undefined : { accountPins: pins };
+      const source =
+        live !== undefined
+          ? `live:${liveKey}`
+          : tailTokens === undefined
+            ? undefined
+            : `tail:${tailTokens}`;
+      // A newer ACP usage report must not be overwritten by a file that has not moved since.
+      const reportsUsage = options?.force === true || source !== known?.reportedSource;
+      progress.set(sessionId, {
+        checkedAt: now,
+        liveKey,
+        live,
+        offset,
+        pins,
+        tailTokens,
+        reportedSource: reportsUsage ? source : known?.reportedSource,
+      });
+      const contextUsage = !reportsUsage
+        ? undefined
+        : (live ?? (tailTokens === undefined ? undefined : { usedTokens: tailTokens }));
+      const accountPins = Object.keys(pins).length === 0 ? undefined : pins;
+      if (contextUsage === undefined && accountPins === undefined) return undefined;
+      return {
+        ...(contextUsage === undefined ? {} : { contextUsage }),
+        ...(accountPins === undefined ? {} : { nativeMetadata: { accountPins } }),
+      };
     }).pipe(Effect.orElseSucceed(() => undefined));
 }
 

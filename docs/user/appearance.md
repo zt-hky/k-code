@@ -10,21 +10,27 @@ Customize K-code's theme, light/dark appearance, math rendering, motion, and cus
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
   - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
 
+To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
+
 ## Composer context
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
 ## Math
 
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in messages and Markdown previews on web, desktop, and mobile.
+Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 
 - Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
 - Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer keeps TeX source editable.
+- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
 
 ## Motion
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+
+## Agent effects
+
+While an agent works, the composer glows, the Thinking and Working labels flow through a color palette, and a running subagent (in the thread and in the agent hub) shows the same colors circling its avatar or status icon. **Settings → Appearance → Agent effects** shows a live preview and turns them off or sets the palette, how far the glow spreads, how much color shows inside the composer, edge width, speed, the label style (flowing colors, a short sweep like Oh My Pi's, a scanner, a shimmer, a color pulse, a soft breathe, or still colors), and how a running subagent moves (a comet, an orbiting dot, twin comets, a spinning ring, or a pulse). With **Follow the agent's pace** on, the colors move faster while the agent streams text or calls tools and slow down while it waits. These settings belong to the device. With OS reduced motion on, the colors stay still.
 
 ## Custom themes
 

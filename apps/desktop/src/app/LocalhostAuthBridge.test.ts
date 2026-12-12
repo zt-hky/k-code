@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Tests exercise the real loopback listener.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests exercise the real loopback listener.
 import * as NodeHttp from "node:http";
 import { describe, expect, it } from "vite-plus/test";
 

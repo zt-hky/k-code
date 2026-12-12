@@ -5,7 +5,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { ComposerLoopControl } from "./ComposerLoopControl";
+import { ComposerOptionsControl, type ComposerOptions } from "./ComposerOptionsControl";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl } from "./ComposerControl";
 import {
@@ -70,6 +70,7 @@ export function ComposerControlsBar(props: {
   showProviderUnavailable: boolean;
   providerSetupInstanceId: ProviderInstanceId | undefined;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
+  onAddProvider: (() => void) | undefined;
   providerCatalogPending: boolean;
   isSendBusy: boolean;
   multipleModelsEnabled: boolean;
@@ -89,6 +90,8 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  /** Plan mode, loop and other per-thread options; the bar adds the thread key. */
+  options: Omit<ComposerOptions, "threadKey">;
 }) {
   const {
     environmentId,
@@ -114,6 +117,7 @@ export function ComposerControlsBar(props: {
     showProviderUnavailable,
     providerSetupInstanceId,
     onOpenProviderSetup,
+    onAddProvider,
     providerCatalogPending,
     isSendBusy,
     multipleModelsEnabled,
@@ -144,7 +148,7 @@ export function ComposerControlsBar(props: {
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
     matchesDefault: accessMatchesDefault || props.permissionsShownInStrip,
-    hasLoop: true,
+    hasOptions: true,
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });
@@ -168,7 +172,10 @@ export function ComposerControlsBar(props: {
     onPromptEdit,
   });
   const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
-  const loopThreadKey = scopedThreadKey(routeThreadRef);
+  const options: ComposerOptions = {
+    ...props.options,
+    threadKey: scopedThreadKey(routeThreadRef),
+  };
   const restingBlockDefs = [
     ...(showModeBlock
       ? [
@@ -179,7 +186,7 @@ export function ComposerControlsBar(props: {
                 runtimeMode={compatibleRuntimeMode}
                 runtimeModeOptions={compatibleRuntimeModeOptions}
                 size={controlSize}
-                hidden={composerControlsHidden || restingHiddenBlockCount > 1}
+                hidden={composerControlsHidden || hiddenRestingBlockIds.includes("mode")}
                 accessDisplay={accessDisplay}
                 emphasized={!accessMatchesDefault}
                 onRuntimeModeChange={handleRuntimeModeChange}
@@ -189,12 +196,12 @@ export function ComposerControlsBar(props: {
         ]
       : []),
     {
-      id: "loop",
+      id: "options",
       content: (
-        <ComposerLoopControl
-          threadKey={loopThreadKey}
+        <ComposerOptionsControl
+          options={options}
           size={controlSize}
-          hidden={composerControlsHidden || restingHiddenBlockCount > 0}
+          hidden={composerControlsHidden || hiddenRestingBlockIds.includes("options")}
         />
       ),
     },
@@ -262,6 +269,7 @@ export function ComposerControlsBar(props: {
       onOpenChange={onModelPickerOpenChange}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
+      {...(onAddProvider ? { onAddProvider } : {})}
     />
   );
   return showProviderUnavailable ? (
@@ -320,7 +328,7 @@ export function ComposerControlsBar(props: {
             runtimeModeOptions={compatibleRuntimeModeOptions}
             size={controlSize}
             hidden={composerControlsHidden || hiddenRestingBlockIds.length === 0}
-            loopThreadKey={hiddenRestingBlockIds.includes("loop") ? loopThreadKey : undefined}
+            options={hiddenRestingBlockIds.includes("options") ? options : undefined}
             // Permissions join the overflow only when their normal home is in it.
             showPermissions={overflowShowsPermissions}
             onRuntimeModeChange={handleRuntimeModeChange}

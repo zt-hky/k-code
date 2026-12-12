@@ -130,11 +130,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
-  --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
+  --workspace-titlebar-control-size: 2rem;
+  --workspace-titlebar-control-gap: 0.75rem;
+  /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
+  --workspace-controls-left-inset: calc(
+    var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
+  );
+  --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
-  --workspace-titlebar-control-size: 1.75rem;
-  --workspace-titlebar-control-gap: 0.75rem;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
   --html-preview-max-width: var(--chat-content-max-width);
@@ -149,6 +153,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @variant sm {
     --workspace-gutter: 1.25rem;
+    --workspace-titlebar-control-size: 1.75rem;
   }
 
   @variant dark {
@@ -165,7 +170,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
-  --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
+  --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
@@ -265,12 +270,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-guest-foreground: var(--guest-foreground);
   --color-guest-surface: var(--guest-surface);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-ring: var(--ring);
+  --color-ring: var(--contrast-ring);
   --color-input: var(--contrast-input);
   --color-border: var(--contrast-border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--contrast-accent-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--contrast-accent);
   --color-muted-foreground: var(--contrast-muted-foreground);
   --color-muted: var(--muted);
   --color-placeholder: var(--contrast-placeholder);
@@ -296,9 +301,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-sidebar-foreground: var(--contrast-sidebar-foreground);
   --color-sidebar-muted-foreground: var(--contrast-sidebar-muted-foreground);
   --color-sidebar-control-surface: var(--sidebar-control-surface);
-  --color-sidebar-row-hover: var(--sidebar-row-hover);
-  --color-sidebar-row-active: var(--sidebar-row-active);
-  --color-sidebar-row-selected: var(--sidebar-row-selected);
+  --color-sidebar-row-hover: var(--contrast-sidebar-row-hover);
+  --color-sidebar-row-active: var(--contrast-sidebar-row-active);
+  --color-sidebar-row-selected: var(--contrast-sidebar-row-selected);
   --color-sidebar-border: var(--contrast-sidebar-border);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -438,8 +443,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Paint find results without changing rendered markdown or copied text. */
-::highlight(t3-thread-find) {
+/* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
+   such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
+   feature sets only while it paints. */
+
+/* Paint find results without changing rendered markdown or copied text. File find has its own
+   names and marker, so it and thread find can be open at the same time. */
+[data-thread-find-highlights]::highlight(t3-thread-find),
+[data-thread-find-highlights] ::highlight(t3-thread-find),
+[data-file-find-highlights]::highlight(t3-file-find),
+[data-file-find-highlights] ::highlight(t3-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -449,7 +462,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-::highlight(t3-thread-find-active) {
+[data-thread-find-highlights]::highlight(t3-thread-find-active),
+[data-thread-find-highlights] ::highlight(t3-thread-find-active),
+[data-file-find-highlights]::highlight(t3-file-find-active),
+[data-file-find-highlights] ::highlight(t3-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -457,15 +473,48 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   );
 }
 
+/* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
+   The tokens carry the theme because a highlight selector cannot take the dark variant. */
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
+  background-color: var(--read-aloud-block);
+}
+
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
+  background-color: var(--read-aloud-word);
+}
+
+/* Formulas take the read-aloud tint whole; a text highlight through their SVG hides glyphs. */
+[data-read-aloud="block"] {
+  background-color: var(--read-aloud-block);
+}
+[data-read-aloud="word"] {
+  background-color: var(--read-aloud-word);
+}
+
+/* The word a click reads from while a reply is read aloud. */
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--read-aloud-word);
+}
+
 @utility dialog-glass {
   background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  border-color: color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
+  border-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
+    var(--foreground) var(--appearance-contrast-border-boost)
+  );
   box-shadow: 0 24px 64px -24px rgb(0 0 0 / 65%);
 
   @variant dark {
-    border-color: color-mix(in srgb, var(--color-white) 8%, transparent);
+    border-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--color-white) 8%, transparent),
+      var(--foreground) var(--appearance-contrast-border-boost)
+    );
     box-shadow:
       inset 0 1px rgb(255 255 255 / 4%),
       0 24px 72px -20px rgb(0 0 0 / 90%);
@@ -487,17 +536,26 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility dropdown-glass {
+  --dropdown-glass-surface: var(--popover);
+  @supports (color: oklch(from white l c h / 1)) {
+    --dropdown-glass-surface: oklch(from var(--popover) l c h / 1);
+  }
   background: color-mix(
     in srgb,
-    var(--popover) 18%,
-    color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)
+    var(--dropdown-glass-surface) 18%,
+    color-mix(in srgb, var(--dropdown-glass-surface) var(--glass-opacity), transparent)
   );
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  border: 1px solid color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid
+    color-mix(
+      in srgb,
+      color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
+      var(--foreground) var(--appearance-contrast-border-boost)
+    );
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--popover) !important;
+    background: var(--dropdown-glass-surface) !important;
   }
 }
 
@@ -694,6 +752,653 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   margin-inline-start: var(--live-activity-focus-width);
 }
 
+/* Agent-live language: one palette of liquid colour for the agent's own live work (the
+   composer while a turn runs, thinking and working labels, streaming text). Appearance >
+   Agent effects sets the palette, strength, edge, speed and thinking style through
+   data-agent-effects, data-agent-thinking and the --agent-live-* variables (appInit). Loops
+   move transform, opacity or a small text background, are stepped, and pause off-screen
+   through observeVisibleAnimation. */
+/* Every palette colour shares one lightness (--agent-live-l, a touch higher for yellows that
+   turn olive otherwise) and a high chroma, so no stop is a pastel that reads as white and the
+   stops carry equal weight. */
+:root {
+  --agent-live-l: 0.6;
+
+  @variant dark {
+    --agent-live-l: 0.68;
+  }
+}
+
+:root,
+:root[data-agent-effects="aurora"],
+[data-agent-palette="aurora"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.21 275);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.23 305);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.22 350);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.18 45);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.15 225);
+}
+
+:root[data-agent-effects="ocean"],
+[data-agent-palette="ocean"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.2 260);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.14 220);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.13 185);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.2 285);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.16 240);
+}
+
+:root[data-agent-effects="sunset"],
+[data-agent-palette="sunset"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 15);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.02) 0.19 45);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.05) 0.16 70);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.22 355);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.23 310);
+}
+
+:root[data-agent-effects="forest"],
+[data-agent-palette="forest"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.17 150);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.12 180);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.02) 0.17 130);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.12 205);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.14 165);
+}
+
+:root[data-agent-effects="rainbow"],
+[data-agent-palette="rainbow"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 25);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.1) 0.17 80);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.03) 0.19 145);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.15 230);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.22 300);
+}
+
+:root[data-agent-effects="neon"],
+[data-agent-palette="neon"] {
+  --agent-live-c1: oklch(calc(var(--agent-live-l) + 0.06) 0.16 205);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.28 330);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.08) 0.23 140);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.25 290);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.04) 0.2 30);
+}
+
+:root[data-agent-effects="candy"],
+[data-agent-palette="candy"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.21 355);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.2 300);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.04) 0.14 220);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.23 330);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.2 270);
+}
+
+:root[data-agent-effects="ember"],
+[data-agent-palette="ember"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.22 25);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.03) 0.19 45);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.08) 0.17 70);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.22 10);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.05) 0.18 55);
+}
+
+:root[data-agent-effects="glacier"],
+[data-agent-palette="glacier"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.14 215);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.18 250);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.04) 0.12 195);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.2 270);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.14 232);
+}
+
+:root[data-agent-effects="orchid"],
+[data-agent-palette="orchid"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.23 310);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.2 285);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.22 335);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.21 295);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.2 352);
+}
+
+/* Lightness steps for the context window breakdown (ContextBreakdownView). */
+:root {
+  --context-segment-l-a: 0.58;
+  --context-segment-l-b: 0.72;
+  --context-segment-l-y: 0.8;
+
+  @variant dark {
+    --context-segment-l-a: 0.66;
+    --context-segment-l-b: 0.8;
+    --context-segment-l-y: 0.84;
+  }
+}
+
+/* Keeps the last timeline row clear of the composer's glow. */
+:root:not([data-agent-effects="off"]) .agent-live-clearance {
+  height: 1.25rem;
+}
+
+.agent-live-swatch {
+  display: inline-block;
+  width: 2.25rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5)
+  );
+}
+
+@keyframes agent-live-flow {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+
+@keyframes agent-live-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes agent-live-droplet {
+  0% {
+    transform: rotate(0turn) scale(0.75);
+  }
+  50% {
+    transform: rotate(0.5turn) scale(1);
+  }
+  100% {
+    transform: rotate(1turn) scale(0.75);
+  }
+}
+
+@keyframes agent-live-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* A few characters of the palette cross the label, then the label rests in its own colour. */
+@keyframes agent-live-text-sweep {
+  from {
+    background-position:
+      -5em 0,
+      0 0;
+  }
+  62%,
+  to {
+    background-position:
+      calc(100% + 5em) 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-text-scan {
+  from {
+    background-position:
+      0% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      100% 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-fill {
+  0%,
+  100% {
+    color: var(--agent-live-c1);
+    background-color: var(--agent-live-c1);
+  }
+  20% {
+    color: var(--agent-live-c2);
+    background-color: var(--agent-live-c2);
+  }
+  40% {
+    color: var(--agent-live-c3);
+    background-color: var(--agent-live-c3);
+  }
+  60% {
+    color: var(--agent-live-c4);
+    background-color: var(--agent-live-c4);
+  }
+  80% {
+    color: var(--agent-live-c5);
+    background-color: var(--agent-live-c5);
+  }
+}
+
+@keyframes agent-live-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes agent-live-text-flow {
+  to {
+    background-position: 18rem 0;
+  }
+}
+
+@keyframes agent-live-text-shine {
+  from {
+    background-position:
+      -9rem 0,
+      0 0;
+  }
+  to {
+    background-position:
+      calc(100% + 9rem) 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-icon {
+  0%,
+  100% {
+    color: var(--agent-live-c1);
+  }
+  20% {
+    color: var(--agent-live-c2);
+  }
+  40% {
+    color: var(--agent-live-c3);
+  }
+  60% {
+    color: var(--agent-live-c4);
+  }
+  80% {
+    color: var(--agent-live-c5);
+  }
+}
+
+.agent-live-composer {
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  pointer-events: none;
+
+  & > * {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 600ms ease-out;
+  }
+
+  &[data-active] > * {
+    opacity: 1;
+  }
+
+  :root[data-agent-effects="off"] & {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/* One unbroken band of the palette (two cycles, so sliding half its width loops seamlessly)
+   slides under the card; blurring the card-shaped band diffuses it past the edge as the glow,
+   so Glow sets how far the light spreads and it fades out with no cut edge. */
+.agent-live-composer-aura {
+  z-index: -1;
+  overflow: hidden;
+  filter: blur(calc(18px * var(--agent-live-glow, 0.7)));
+
+  /* A panel docked on the composer (tasks, subagents, questions) stays clear of the glow: the
+     band starts one blur-reach below the card top, so its light fades out before the panel. */
+  [data-chat-composer-form]:has([data-composer-banner-surface="attached"]) & {
+    top: calc(36px * var(--agent-live-glow, 0.7));
+  }
+
+  & > span {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 300%;
+    background: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1)
+    );
+    animation: agent-live-slide calc(16s * var(--agent-live-speed, 1)) steps(240) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+    will-change: var(--visible-animation-will-change, auto);
+  }
+}
+
+/* Frosted glass over the band inside the card; Inside colour sets how much of it shows. */
+.agent-live-composer-frost {
+  z-index: 0;
+  background: color-mix(
+    in srgb,
+    var(--chat-composer-glass-surface, var(--card)) calc(100% - var(--agent-live-inside, 18%)),
+    transparent
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--agent-live-c2) 35%, transparent);
+}
+
+/* The palette spinning behind the edge reads as liquid moving inside glass. */
+.agent-live-composer-rim {
+  z-index: 30;
+  overflow: hidden;
+  padding: var(--agent-live-edge, 2px);
+  container-type: size;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(max(100cqw, 100cqh) * 1.42);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    background: conic-gradient(
+      in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1)
+    );
+    animation: agent-live-flow calc(6s * var(--agent-live-speed, 1)) steps(180) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+    will-change: var(--visible-animation-will-change, auto);
+  }
+}
+
+/* Thinking and working labels. Flow (default) runs the palette through the whole label;
+   shimmer passes a wide band of it over the muted label; sweep (Oh My Pi's classic) sends a
+   few coloured characters across the label in its own colour, then rests; scanner swings that
+   band back and forth; off leaves the label plain. */
+:root[data-agent-thinking="flow"]:not([data-agent-effects="off"]) .agent-live-label {
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    to right in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  background-size: 18rem 100%;
+  background-repeat: repeat-x;
+  background-clip: text;
+  animation: agent-live-text-flow calc(3.2s * var(--agent-live-speed, 1)) steps(64) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (forced-colors: active) {
+    -webkit-text-fill-color: currentColor;
+    background: none;
+    animation: none;
+  }
+}
+
+:root:is([data-agent-thinking="sweep"], [data-agent-thinking="scanner"]):not(
+    [data-agent-effects="off"]
+  )
+  .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c1) 18%,
+        var(--agent-live-c2) 34%,
+        var(--agent-live-c3) 50%,
+        var(--agent-live-c4) 66%,
+        var(--agent-live-c5) 82%,
+        transparent
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      5em 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-sweep calc(2.4s * var(--agent-live-speed, 1)) steps(72) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="scanner"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    background-size:
+      3.5em 100%,
+      100% 100%;
+    animation: agent-live-text-scan calc(1.6s * var(--agent-live-speed, 1)) steps(48) infinite
+      alternate;
+  }
+}
+
+/* Pulse fades the whole label from one palette colour to the next; breathe keeps the label's
+   own colour and fades it softly; still paints the palette across it without moving. */
+:root[data-agent-thinking="pulse"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation: agent-live-icon calc(4s * var(--agent-live-speed, 1)) steps(60) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="breathe"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation: agent-live-breathe calc(2.4s * var(--agent-live-speed, 1)) steps(36) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="still"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c3),
+      var(--agent-live-c5)
+    );
+    background-clip: text;
+  }
+}
+
+/* The tool name chip inside a live label keeps its own colour. */
+.agent-live-label .agent-live-chip {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Running subagents and agent hub agents: the palette as a comet that circles the avatar
+   (orb) or spins in place of a status icon (spinner), with the rest of the row left alone. */
+.agent-live-orb::after,
+.agent-live-spinner {
+  border-radius: 9999px;
+  background: conic-gradient(
+    in oklch,
+    transparent 0 30%,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5)
+  );
+  animation: agent-live-rotate calc(1.4s * var(--agent-live-speed, 1)) steps(42) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+:root[data-agent-effects="off"] .agent-live-orb::after,
+:root[data-agent-effects="off"] .agent-live-spinner {
+  background: conic-gradient(transparent 0 30%, var(--muted-foreground));
+}
+
+.agent-live-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  padding: 2px;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.agent-live-spinner {
+  display: inline-block;
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.5px)
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+}
+
+/* Subagent styles: orbit is a short bright tail, twin two opposite comets, ring the whole
+   palette turning slowly, pulse a still palette ring that breathes, off a plain muted ring. */
+:root[data-agent-subagent="orbit"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="orbit"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    transparent 0 72%,
+    var(--agent-live-c1),
+    var(--agent-live-c3),
+    var(--agent-live-c5)
+  );
+  animation-duration: calc(1.1s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="twin"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="twin"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    transparent 0 22%,
+    var(--agent-live-c1),
+    var(--agent-live-c2) 50%,
+    transparent 50% 72%,
+    var(--agent-live-c4),
+    var(--agent-live-c5)
+  );
+  animation-duration: calc(2s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="ring"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="ring"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation-duration: calc(3s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="pulse"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="pulse"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation: agent-live-breathe calc(1.8s * var(--agent-live-speed, 1)) steps(27) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+:root[data-agent-subagent="off"] .agent-live-orb::after,
+:root[data-agent-subagent="off"] .agent-live-spinner {
+  background: var(--muted-foreground);
+  opacity: 0.5;
+  animation: none;
+}
+
+:root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c1),
+        var(--agent-live-c2),
+        var(--agent-live-c3),
+        var(--agent-live-c4),
+        var(--agent-live-c5),
+        transparent
+      ),
+      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
+    background-size:
+      9rem 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-shine calc(2.6s * var(--agent-live-speed, 1)) steps(36) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+/* The icon before a thinking label cycles through the palette with a soft glow. */
+:root:not([data-agent-effects="off"], [data-agent-thinking="off"]) .agent-live-icon {
+  color: var(--agent-live-c2);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 70%, transparent));
+  animation: agent-live-icon calc(4s * var(--agent-live-speed, 1)) steps(8) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (forced-colors: active) {
+    color: currentColor;
+    filter: none;
+    animation: none;
+  }
+}
+
 @property --assistant-citation-highlight-opacity {
   syntax: "<number>";
   inherits: true;
@@ -701,14 +1406,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @layer base {
-  ::highlight(t3-assistant-citation) {
+  /* The cited reply carries the marker and the animated opacity. */
+  [data-citation-highlighted]::highlight(t3-assistant-citation),
+  [data-citation-highlighted] ::highlight(t3-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
-  ::highlight(t3-assistant-citation-comment) {
+  :root[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   :root {
@@ -1093,13 +1800,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   .settings-slider:focus-visible::-webkit-slider-thumb {
     box-shadow:
       inset 0 0 0 1px var(--background),
-      inset 0 0 0 3px var(--ring);
+      inset 0 0 0 3px var(--contrast-ring);
   }
 
   .settings-slider:focus-visible::-moz-range-thumb {
     box-shadow:
       inset 0 0 0 1px var(--background),
-      inset 0 0 0 3px var(--ring);
+      inset 0 0 0 3px var(--contrast-ring);
   }
 
   @media (forced-colors: active) {
@@ -1200,6 +1907,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
+  /* Read aloud: a soft wash on the block being read and a strong one on the spoken word. */
+  --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
+  --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
@@ -1257,6 +1967,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --border: #13233d;
     --input: #1b3254;
     --info-foreground: #5ab4ff;
+    --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
+    --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
     --guest-foreground: var(--color-fuchsia-300);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
@@ -1668,6 +2380,21 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
     color-mix(in srgb, var(--accent) var(--appearance-contrast-base), transparent),
     var(--foreground) var(--appearance-contrast-border-boost)
   );
+  --contrast-ring: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ring) var(--appearance-contrast-base), var(--background)),
+    var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
+  );
+  --contrast-command-selected: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--contrast-foreground) 6%, transparent),
+    var(--foreground) var(--appearance-contrast-border-boost)
+  );
+  --contrast-command-highlight: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--contrast-foreground) 9%, transparent),
+    var(--foreground) var(--appearance-contrast-border-boost)
+  );
   --contrast-border: color-mix(
     in srgb,
     color-mix(in srgb, var(--border) var(--appearance-contrast-base), transparent),
@@ -1750,6 +2477,21 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
     color-mix(in srgb, var(--sidebar-border) var(--appearance-contrast-base), transparent),
     var(--sidebar-foreground) var(--appearance-contrast-border-boost)
   );
+  --contrast-sidebar-row-hover: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--sidebar-row-hover) var(--appearance-contrast-base), transparent),
+    var(--sidebar-foreground) var(--appearance-contrast-border-boost)
+  );
+  --contrast-sidebar-row-active: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--sidebar-row-active) var(--appearance-contrast-base), transparent),
+    var(--sidebar-foreground) var(--appearance-contrast-border-boost)
+  );
+  --contrast-sidebar-row-selected: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--sidebar-row-selected) var(--appearance-contrast-base), transparent),
+    var(--sidebar-foreground) var(--appearance-contrast-border-boost)
+  );
 }
 
 body {
@@ -1794,6 +2536,12 @@ body {
   overscroll-behavior-y: none;
   padding-top: max(env(safe-area-inset-top), 0px);
   padding-right: var(--desktop-window-right-resize-inset);
+}
+
+/* Pinch zoom pans the visual viewport only when scrolling chains out of every container, so
+   containment (kept at scale 1 to stop rubber-banding) is released while zoomed. */
+:root[data-pinch-zoomed] :is(#root, #root *) {
+  overscroll-behavior: auto;
 }
 
 .electron-windows {
@@ -2066,7 +2814,7 @@ code {
 /* Spaces a user typed at the start of a line, which Markdown would otherwise drop. pre-wrap, not
    pre, so an indent wider than the bubble wraps instead of pushing the line's text out of view.
    Not selectable, so a selection, a drag or a copy carries the text as it did before. */
-.chat-markdown.user-message-markdown [data-leading-whitespace] {
+.chat-markdown [data-leading-whitespace] {
   white-space: pre-wrap;
   user-select: none;
 }
@@ -2105,6 +2853,13 @@ code {
   overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Italic ink overhangs the content box; the clip stops at the padding edge, so padding makes
+   room and the negative margin keeps the layout. (Safari lacks overflow-clip-margin.) */
+:is(em, i) .chat-markdown-file-link {
+  padding-inline-end: 0.15em;
+  margin-inline-end: -0.15em;
 }
 
 .chat-markdown-file-link > :is(svg, img) {
@@ -2244,7 +2999,7 @@ code {
   background: var(--muted);
   padding: 0.8rem 0.9rem;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--contrast-border) 78%, transparent) transparent;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .chat-markdown pre code {
@@ -2259,7 +3014,11 @@ code {
 
 .chat-markdown pre::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--contrast-border) 78%, transparent);
+  background: var(--app-scrollbar-thumb);
+}
+
+.chat-markdown pre::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
@@ -2337,6 +3096,52 @@ code {
     @starting-style {
       opacity: 0;
     }
+  }
+
+  /* With agent effects on, new text also settles from the palette into the text colour. */
+  :root:not([data-agent-effects="off"]) .chat-markdown[data-streaming] > * {
+    transition:
+      opacity 600ms ease-out,
+      color 1100ms ease-out;
+
+    @starting-style {
+      opacity: 0;
+      color: var(--agent-live-c2);
+    }
+  }
+}
+
+/* A liquid droplet trails the text while it is still being written. */
+:root:not([data-agent-effects="off"])
+  .chat-markdown[data-streaming]
+  > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
+:root:not([data-agent-effects="off"])
+  .chat-markdown[data-streaming]
+  > :last-child:is(ul, ol)
+  > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-inline-start: 0.35em;
+  border-radius: 50%;
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation: agent-live-droplet calc(1.6s * var(--agent-live-speed, 1)) steps(24) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
   }
 }
 
@@ -2633,7 +3438,7 @@ code {
 
 /* Selected chips (node selection from arrowing into or clicking a chip). */
 .composer-tiptap .ProseMirror-selectednode {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--contrast-ring);
   outline-offset: -2px;
   border-radius: 6px;
 }
@@ -2749,7 +3554,7 @@ code {
 [data-workspace-area="conversation"]:has(
   .messages-timeline-scroll[data-workspace-keyboard-focus]:focus
 ) {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--contrast-ring);
   outline-offset: -2px;
 }
 

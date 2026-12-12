@@ -29,6 +29,7 @@ import { ThreadHoverCard } from "../ThreadHoverCard";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { deriveProviderInstanceEntries, shouldShowInstanceBadge } from "../../providerInstances";
 
 export function SubagentTooltipContent(props: {
@@ -165,8 +166,10 @@ export function SubagentTooltipContent(props: {
       </div>
       <div className="flex min-w-0 items-center justify-between gap-4">
         <span
+          ref={props.status === "running" ? observeVisibleAnimation : undefined}
           className={cn(
             "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
+            props.status === "running" && "agent-live-label",
             working
               ? "text-info"
               : failed
@@ -176,7 +179,11 @@ export function SubagentTooltipContent(props: {
                   : "text-muted-foreground",
           )}
         >
-          <StatusIcon aria-hidden className="size-3 shrink-0" />
+          {props.status === "running" ? (
+            <span aria-hidden className="agent-live-spinner size-3 shrink-0" />
+          ) : (
+            <StatusIcon aria-hidden className="size-3 shrink-0" />
+          )}
           {props.status === "idle"
             ? gt({ context: "subagent status" })`idle`
             : props.status === "pending"

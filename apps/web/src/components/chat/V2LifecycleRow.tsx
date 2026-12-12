@@ -14,6 +14,8 @@ import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environ
 import { environmentThreadDetails } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { MiddleTruncate } from "../ui/middle-truncate";
+import ChatMarkdown from "../ChatMarkdown";
+import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow } from "./WorkLog";
 import {
@@ -67,6 +69,7 @@ import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
@@ -91,22 +94,29 @@ export function V2LifecycleRow(props: {
   const gt = useGT();
   const m = useMessages();
   if (item.type === "run_interrupt_result") {
+    const reason = runStopReasonLabel(item.message, m);
     return (
-      <>
-        <TimelineSystemDivider
-          label={gt`Run interrupted`}
-          detail={runStopReasonLabel(item.message, m)}
-          icon={CircleStopIcon}
-          wrapDetail
-        />
-        {props.onRetryWorkspacePreparation ? (
-          <div className="flex justify-center pb-2">
+      <WorkLogRow
+        wrapLabel
+        icon={
+          <span className="flex size-4 items-center justify-center text-icon-muted">
+            <CircleStopIcon aria-hidden className="block size-4 shrink-0 stroke-2" />
+          </span>
+        }
+        label={
+          <span className="wrap-anywhere">
+            {gt`Run interrupted`}
+            {reason ? <span className="whitespace-pre-wrap opacity-70"> {reason}</span> : null}
+          </span>
+        }
+        trailing={
+          props.onRetryWorkspacePreparation ? (
             <Button size="xs" variant="outline" onClick={props.onRetryWorkspacePreparation}>
               <T>Retry</T>
             </Button>
-          </div>
-        ) : null}
-      </>
+          ) : null
+        }
+      />
     );
   }
   if (item.type === "handoff") {
@@ -265,11 +275,14 @@ function SubagentAvatar({
   status?: OrchestrationV2TurnItem["status"] | undefined;
   className?: string;
 }) {
+  const running = status === "running";
   return (
     <span
       aria-hidden
+      ref={running ? observeVisibleAnimation : undefined}
       className={cn(
         "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background",
+        running && "agent-live-orb",
         className,
       )}
     >
@@ -287,7 +300,7 @@ function SubagentAvatar({
       ) : (
         <BotIcon className="size-3.5 text-muted-foreground" />
       )}
-      {status ? (
+      {status && !running ? (
         <span
           className={cn(
             "absolute -right-px size-2 rounded-full ring-2 ring-background",
@@ -440,6 +453,8 @@ export function SubagentNotificationLink(props: {
   );
 }
 
+const SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH = 2_048;
+
 function SubagentTimelineLink(props: {
   readonly parentRef: ScopedThreadRef;
   readonly subagentId: NodeId;
@@ -494,6 +509,7 @@ function SubagentTimelineLink(props: {
   const rawDetail = settled ? result || progress : progress || result;
   const detail = subagentCardDetail(rawDetail);
   const failed = status === "failed";
+  const running = status === "running";
   const timing = {
     status: liveStatus,
     startedAt: isoOrNull(agent?.startedAt ?? props.startedAt),
@@ -530,13 +546,31 @@ function SubagentTimelineLink(props: {
           ) : detail.includes("/") && !detail.includes(" ") ? (
             <MiddleTruncate value={detail} showTitle={false} className="flex" />
           ) : (
-            <span className="block truncate">{detail}</span>
+            <span className="block truncate">
+              <ChatMarkdown
+                inline
+                text={sliceThoughtPreviewSource(rawDetail ?? detail)}
+                cwd={undefined}
+                parseRawHtml={false}
+                extensions={{
+                  preview: {
+                    fallback: detail,
+                    maxLength: SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH,
+                    html: "text",
+                  },
+                }}
+              />
+            </span>
           )}
         </span>
       </span>
       {detail !== null && (props.event !== undefined || status !== "completed") ? (
         <span
-          className={cn("shrink-0 text-xs", failed ? "text-destructive" : "text-muted-foreground")}
+          className={cn(
+            "shrink-0 text-xs",
+            failed ? "text-destructive" : "text-muted-foreground",
+            running && "agent-live-label",
+          )}
         >
           {statusLabel}
         </span>
@@ -554,6 +588,7 @@ function SubagentTimelineLink(props: {
   );
   const className =
     "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+  const rowRef = running ? observeVisibleAnimation : undefined;
   return (
     <div className="flex min-w-0 items-center">
       <Tooltip>
@@ -562,6 +597,7 @@ function SubagentTimelineLink(props: {
           render={
             open === null ? (
               <div
+                ref={rowRef}
                 data-v2-item-type="subagent"
                 aria-description={statusLabel}
                 className={className}
@@ -570,6 +606,7 @@ function SubagentTimelineLink(props: {
               </div>
             ) : (
               <button
+                ref={rowRef}
                 type="button"
                 data-v2-item-type="subagent"
                 aria-label={gt`Open ${{ title: props.title }}`}

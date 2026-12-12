@@ -30,9 +30,10 @@ import {
   ListTodoIcon,
   TerminalIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import type { LatestTodoListState } from "../../session-logic";
 import { useThreadTurnSubagents } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
@@ -44,6 +45,7 @@ import { ComposerBanner } from "./ComposerBanner";
 import {
   countCompletedSteps,
   splitSubagentsByState,
+  todoGroupHeading,
   windowTodoSteps,
 } from "./ThreadWorkPanels.logic";
 
@@ -115,22 +117,39 @@ function TasksCard({ todoList }: { readonly todoList: LatestTodoListState }) {
                     </ComposerBanner.Content>
                   </ComposerBanner.Row>
                 ) : null}
-                {visible.map((step) => (
-                  <ComposerBanner.Row render={<li />} key={step.id} data-todo-status={step.status}>
-                    <ComposerBanner.Icon>
-                      <TodoStatusIcon status={step.status} />
-                    </ComposerBanner.Icon>
-                    <ComposerBanner.Content>
-                      <TruncatedText
-                        className={cn(
-                          step.status === "completed" && "text-muted-foreground line-through",
-                        )}
+                {visible.map((step, index) => {
+                  const heading = todoGroupHeading(visible, index);
+                  return (
+                    <Fragment key={step.id}>
+                      {heading === undefined ? null : (
+                        <ComposerBanner.Row render={<li />} data-todo-group={heading}>
+                          <ComposerBanner.Icon />
+                          <ComposerBanner.Content className="font-medium text-foreground/80">
+                            <TruncatedText>{heading}</TruncatedText>
+                          </ComposerBanner.Content>
+                        </ComposerBanner.Row>
+                      )}
+                      <ComposerBanner.Row
+                        render={<li />}
+                        data-todo-status={step.status}
+                        className={step.group === undefined ? undefined : "ps-3"}
                       >
-                        {step.text}
-                      </TruncatedText>
-                    </ComposerBanner.Content>
-                  </ComposerBanner.Row>
-                ))}
+                        <ComposerBanner.Icon>
+                          <TodoStatusIcon status={step.status} />
+                        </ComposerBanner.Icon>
+                        <ComposerBanner.Content>
+                          <TruncatedText
+                            className={cn(
+                              step.status === "completed" && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {step.text}
+                          </TruncatedText>
+                        </ComposerBanner.Content>
+                      </ComposerBanner.Row>
+                    </Fragment>
+                  );
+                })}
                 {hasMore ? (
                   <ComposerBanner.Row render={<li />}>
                     <ComposerBanner.Icon />
@@ -162,6 +181,7 @@ export function SubagentStatusIcon({
 }) {
   switch (status) {
     case "running":
+      return <span ref={observeVisibleAnimation} className="agent-live-spinner size-4 shrink-0" />;
     case "waiting":
       return <CircleDashedIcon className="text-primary" />;
     case "completed":
@@ -206,6 +226,7 @@ function SubagentRow(props: {
   const meta = [outcome, model, getReasoningEffortOptionValue(subagent.modelSelection)]
     .filter(Boolean)
     .join(" · ");
+  const running = subagent.status === "running";
   const runningTool = !isTerminalSubagentStatus(subagent.status) && subagent.progress;
   const { childThreadId } = subagent;
   const content = (
@@ -226,7 +247,9 @@ function SubagentRow(props: {
         {preview ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             {runningTool ? <TerminalIcon aria-hidden className="size-3 shrink-0" /> : null}
-            <TruncatedText className="flex-1">{preview}</TruncatedText>
+            <TruncatedText className={cn("flex-1", running && "agent-live-label")}>
+              {preview}
+            </TruncatedText>
           </span>
         ) : null}
       </ComposerBanner.Content>
@@ -238,7 +261,11 @@ function SubagentRow(props: {
     </>
   );
   return (
-    <li data-subagent-id={subagent.id} data-subagent-status={subagent.status}>
+    <li
+      ref={running ? observeVisibleAnimation : undefined}
+      data-subagent-id={subagent.id}
+      data-subagent-status={subagent.status}
+    >
       {childThreadId === null ? (
         <ComposerBanner.Row>{content}</ComposerBanner.Row>
       ) : (

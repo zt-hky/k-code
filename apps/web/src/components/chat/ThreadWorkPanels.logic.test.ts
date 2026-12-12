@@ -1,7 +1,7 @@
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { countCompletedSteps, windowTodoSteps } from "./ThreadWorkPanels.logic";
+import { countCompletedSteps, todoGroupHeading, windowTodoSteps } from "./ThreadWorkPanels.logic";
 
 const steps = (statuses: ReadonlyArray<OrchestrationV2PlanStep["status"]>) =>
   statuses.map((status, index) => ({ id: `s${index}`, text: `Step ${index}`, status }));
@@ -50,5 +50,22 @@ describe("windowTodoSteps", () => {
 describe("countCompletedSteps", () => {
   it("counts only completed steps", () => {
     expect(countCompletedSteps(steps(["completed", "running", "pending", "completed"]))).toBe(2);
+  });
+});
+
+describe("todoGroupHeading", () => {
+  it("names a phase only on its first step", () => {
+    const list = [
+      { id: "a", text: "A", status: "pending" as const, group: "Setup" },
+      { id: "b", text: "B", status: "pending" as const, group: "Setup" },
+      { id: "c", text: "C", status: "pending" as const, group: "Build" },
+      { id: "d", text: "D", status: "pending" as const },
+    ];
+    expect(list.map((_, index) => todoGroupHeading(list, index))).toEqual([
+      "Setup",
+      undefined,
+      "Build",
+      undefined,
+    ]);
   });
 });

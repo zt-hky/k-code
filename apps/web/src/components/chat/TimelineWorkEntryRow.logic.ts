@@ -11,6 +11,28 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { type TimelineWorkEntry, type TimelineRow } from "./timelineRowContext";
 import { type WorkEntryIconName } from "./TimelineToolActivityIcon";
 
+/** The agent's own name for the tool an entry ran (`bash`, `read`, `todo`…), when it has one. */
+export function workEntryToolName(entry: TimelineWorkEntry): string | null {
+  if (entry.itemType === "todo_list") return "todo";
+  const item = entry.projectedItem?.item ?? entry.structuredPayload;
+  switch (item?.type) {
+    case "dynamic_tool":
+      return item.toolName;
+    case "command_execution":
+      return "bash";
+    case "file_change":
+      return "edit";
+    case "file_search":
+      return "find";
+    case "web_search":
+      return "web_search";
+    case "subagent":
+      return "task";
+    default:
+      return null;
+  }
+}
+
 export function toolGroupSummaryIconName(
   kind: Extract<TimelineRow, { kind: "work-toggle" }>["summaryKind"],
 ): WorkEntryIconName {
@@ -210,8 +232,8 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
 // Look past the visible label so long destinations and inline delimiters can close.
 // This is bounded lookahead, not document-wide Markdown parity: a closing delimiter
 // or reference definition beyond this prefix remains unresolved by the parser.
-export const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
-export const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
+const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
+const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
 
 export function sliceThoughtPreviewSource(text: string): string {
   return text.slice(

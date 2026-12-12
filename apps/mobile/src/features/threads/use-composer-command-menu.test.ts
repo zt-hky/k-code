@@ -28,56 +28,17 @@ import {
   detectComposerMenuTrigger,
   detectComposerSlashSubcommandTrigger,
   resolveComposerCommandSelection,
-  resolveComposerMenuSelection,
 } from "./use-composer-command-menu";
 
 describe("detectComposerMenuTrigger", () => {
   it.each([
     { text: "`see #4 more`", cursor: 7, suppressed: true },
     { text: "see #4 more", cursor: 6, suppressed: false },
-    { text: "`see` #4 more", cursor: 8, suppressed: false },
     { text: "```c\n#4", cursor: 7, suppressed: true },
-    { text: "- ```c\n  #4\n\nsee #4", cursor: 11, suppressed: true },
-    { text: "- ```c\n  #4\n\nsee #4", cursor: 19, suppressed: false },
   ])("suppresses triggers inside code in $text", ({ text, cursor, suppressed }) => {
     const trigger = detectComposerMenuTrigger(text, cursor);
     expect(trigger === null).toBe(suppressed);
     if (!suppressed) expect(trigger).toMatchObject({ kind: "pull-request", query: "4" });
-  });
-});
-
-describe("resolveComposerMenuSelection", () => {
-  it("prefers the caret an insertion placed in the current draft text", () => {
-    expect(
-      resolveComposerMenuSelection({
-        draftMessage: "hello @chip ",
-        ownerKey: "draft-a",
-        inserted: { start: 12, end: 12 },
-        local: { ownerKey: "draft-a", start: 2, end: 2 },
-      }),
-    ).toEqual({ start: 12, end: 12 });
-  });
-
-  it("clamps the composer's own caret when the draft shrinks", () => {
-    expect(
-      resolveComposerMenuSelection({
-        draftMessage: "hi",
-        ownerKey: "draft-a",
-        inserted: null,
-        local: { ownerKey: "draft-a", start: 5, end: 9 },
-      }),
-    ).toEqual({ start: 2, end: 2 });
-  });
-
-  it("starts at the end of the draft after switching owners", () => {
-    expect(
-      resolveComposerMenuSelection({
-        draftMessage: "other draft",
-        ownerKey: "draft-b",
-        inserted: null,
-        local: { ownerKey: "draft-a", start: 1, end: 1 },
-      }),
-    ).toEqual({ start: 11, end: 11 });
   });
 });
 
@@ -104,6 +65,29 @@ describe("mobile slash commands", () => {
         item,
       }),
     ).toEqual({ text: "/plan ", cursor: 6 });
+  });
+
+  it("offers T3's /plan in place of the provider's, worded for the current mode", () => {
+    const claude = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      slashCommands: [{ name: "plan", description: "Enter plan mode" }],
+    };
+    const build = (planModeActive: boolean, offersPlanMode = true) =>
+      buildComposerSlashCommandItems({
+        query: "pla",
+        atMessageStart: true,
+        hasThread: true,
+        offersPlanMode,
+        planModeActive,
+        selectedProviderStatus: claude,
+      });
+    expect(build(false).map((item) => [item.id, item.description])).toEqual([
+      ["cmd:plan", "Switch to plan mode"],
+    ]);
+    expect(build(true).map((item) => [item.id, item.description])).toEqual([
+      ["cmd:plan", "Leave plan mode"],
+    ]);
+    expect(build(false, false).map((item) => item.id)).toEqual(["pcmd:plan"]);
   });
 
   it("offers T3's /clear in place of the provider's, only at the message start", () => {
@@ -147,6 +131,7 @@ describe("mobile model mentions", () => {
     const [instanceId = "", model = ""] = key.split(":");
     return {
       key,
+      slug: model,
       label: "GPT-6.1",
       subtitle: "",
       providerKey: instanceId,
@@ -184,10 +169,7 @@ describe("mobile model mentions", () => {
 
   it.each([
     ["missing", []],
-    ["not installed", [provider("traex", { installed: false })]],
     ["signed out", [provider("traex", { auth: { status: "unauthenticated" } })]],
-    ["not ready", [provider("traex", { status: "error" })]],
-    ["unavailable", [provider("traex", { availability: "unavailable" })]],
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
   });

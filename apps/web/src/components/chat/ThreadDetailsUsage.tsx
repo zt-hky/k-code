@@ -14,7 +14,8 @@ import {
   type SessionPin,
   sessionPinCommandText,
 } from "@t3tools/client-runtime/sessionPin";
-import { ChevronDownIcon } from "lucide-react";
+import { useAtom } from "@effect/atom-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import {
   collectProviderUsageLimits,
   type LimitPace,
@@ -22,6 +23,7 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
@@ -32,9 +34,10 @@ import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatRelativeTimeLabel, formatUpcomingTimestamp } from "../../timestampFormat";
 import { redactedPlaceholder, RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import {
@@ -49,6 +52,10 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { ContextBreakdownBar, ContextBreakdownList } from "./ContextBreakdownView";
+import { contextBreakdownExpandedAtom } from "../contextWindowDialogState";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { deriveContextBreakdown } from "./contextBreakdown.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -140,6 +147,7 @@ export function ThreadDetailsUsage({
       headingId="thread-details-usage-heading"
       title={gt`Usage limits`}
       showHeading={false}
+      data-thread-details-compact-rows
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         {onPinAccount && pinnableAccounts.length > 0 ? (
@@ -247,7 +255,13 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  onOpenDetails,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly onOpenDetails: () => void;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -261,12 +275,18 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const usedTokens = formatContextWindowTokens(usage.usedTokens);
+  const formattingLocale = useFormattingLocale();
+  const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  const breakdown = usage.contextBreakdown != null ? deriveContextBreakdown(usage) : null;
+  const nowMinute = useNowMinute();
+  const when = formatRelativeTimeLabel(usage.updatedAt, Date.parse(`${nowMinute}:00Z`), m);
+  const [breakdownExpanded, setBreakdownExpanded] = useAtom(contextBreakdownExpandedAtom);
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
       title={gt`Context window`}
       showHeading={false}
+      data-thread-details-compact-rows
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         <UsageRow
@@ -275,9 +295,15 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
           tick={tick}
           muted
+          bar={
+            breakdown !== null ? (
+              <ContextBreakdownBar rows={breakdown.rows} className="h-1" />
+            ) : undefined
+          }
+          onActivate={onOpenDetails}
           value={
             maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens)}`
+              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, formattingLocale)}`
               : usedTokens
           }
           ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
@@ -302,6 +328,30 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
         />
       </div>
+      <Collapsible
+        open={breakdown !== null && breakdownExpanded}
+        onOpenChange={setBreakdownExpanded}
+      >
+        <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-1 text-xs">
+          {breakdown !== null ? (
+            <CollapsibleTrigger className="group flex items-center gap-1 text-muted-foreground hover:text-foreground">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3.5 transition-transform rtl:-scale-x-100 group-data-panel-open:rotate-90 motion-reduce:transition-none"
+              />
+              {gt({ context: "toggle for what fills the context window" })`Breakdown`}
+            </CollapsibleTrigger>
+          ) : (
+            <span />
+          )}
+          <span className="text-muted-foreground">{gt`Updated ${{ when }}`}</span>
+        </div>
+        {breakdown !== null ? (
+          <CollapsiblePanel>
+            <ContextBreakdownList rows={breakdown.rows} className="px-2.5 pb-1.5" />
+          </CollapsiblePanel>
+        ) : null}
+      </Collapsible>
     </ThreadDetailsSection>
   );
 }
@@ -315,10 +365,12 @@ function LimitRow({
   readonly now: number;
   readonly accountLabel?: string;
 }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = remainingPercent(window);
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
   const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
@@ -334,17 +386,19 @@ function LimitRow({
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={displayed}
       tone={limitTone(left)}
-      tick={timeLeft}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed)}
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -451,10 +505,12 @@ function PinnedAccountRow({
 }
 
 function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly now: number }) {
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const left = window.remainingPercent;
+  const displayed = usageLimitDisplayPercent(left, showUsed);
   const accounts = window.members.length;
   const from = poolSources(window);
   const sourceLabels = [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])];
@@ -479,19 +535,27 @@ function PoolRow({ window, now }: { readonly window: LimitPoolWindow; readonly n
   return (
     <UsageRow
       label={window.label}
-      fill={left}
+      fill={displayed}
       tone={limitTone(left)}
-      tick={window.paceRemainingPercent}
-      value={`${left}%`}
-      ariaValue={gt`${{ left }}% left`}
+      tick={
+        window.paceRemainingPercent === null
+          ? null
+          : usageLimitDisplayPercent(window.paceRemainingPercent, showUsed)
+      }
+      value={`${displayed}%`}
+      ariaValue={showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`}
       description={details}
       opensUsage
       tooltip={
         <>
           <span className="text-foreground">
-            {accounts > 1
-              ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-              : gt`${{ label: window.label }}: ${{ left }}% left`}
+            {showUsed
+              ? accounts > 1
+                ? gt`${{ label: window.label }}: ${{ used: displayed }}% used across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+              : accounts > 1
+                ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
+                : gt`${{ label: window.label }}: ${{ left }}% left`}
           </span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
@@ -516,6 +580,8 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  bar,
+  onActivate,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -530,6 +596,10 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  /** Replaces the bar, for rows that draw more than one segment. */
+  readonly bar?: ReactNode;
+  /** Makes the row a button that runs this, such as opening a detail dialog. */
+  readonly onActivate?: () => void;
 }) {
   const gt = useGT();
   const descriptionId = useId();
@@ -538,7 +608,7 @@ export function UsageRow({
     "aria-describedby": description.length > 0 ? descriptionId : undefined,
     className: cn(
       "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-      opensUsage
+      opensUsage || onActivate
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
@@ -547,18 +617,27 @@ export function UsageRow({
     <Tooltip>
       <TooltipTrigger
         render={
-          opensUsage ? <Link to="/usage" {...rowProps} /> : <div tabIndex={0} {...rowProps} />
+          opensUsage ? (
+            <Link to="/usage" {...rowProps} />
+          ) : onActivate ? (
+            <button type="button" onClick={onActivate} {...rowProps} />
+          ) : (
+            <div tabIndex={0} {...rowProps} />
+          )
         }
       >
         <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
           {label}
         </span>
-        {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+        {bar !== undefined ? (
+          bar
+        ) : fill !== null ? (
+          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
             {fill > 0 ? (
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 rounded-full",
+                  "forced-colors:bg-[Highlight]",
                   tone === "error"
                     ? "bg-error"
                     : tone === "warning"
@@ -582,7 +661,7 @@ export function UsageRow({
         <span
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium tabular-nums",
+            "text-end font-medium whitespace-nowrap tabular-nums",
             fill === null && "col-span-2",
             tone === "error"
               ? "text-error-foreground"

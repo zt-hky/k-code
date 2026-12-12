@@ -4,10 +4,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { AgentEffectSpeed, ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { onCurrentMessagesChange } from "gt-react";
+import { msg, onCurrentMessagesChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
@@ -22,6 +22,7 @@ import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPro
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
+import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
@@ -56,6 +57,7 @@ import {
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
+import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import {
   syncDocumentElectronPlatformClasses,
   syncDocumentWindowControlsOverlayClass,
@@ -69,12 +71,23 @@ import { environmentShell } from "./state/shell";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { m } from "./i18n/messages";
+import { setAgentLiveTempoEnabled } from "./lib/agentLiveTempo";
 import { startI18n } from "./i18n/runtime";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
+
+const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, string> = {
+  slowest: "2.8",
+  slower: "2",
+  slow: "1.4",
+  normal: "1",
+  fast: "0.7",
+  faster: "0.5",
+  fastest: "0.35",
+};
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
 function startClientAppearance(): void {
@@ -111,6 +124,17 @@ function startClientAppearance(): void {
       } else {
         root.style.removeProperty("--glass-blur");
       }
+    }
+    if (previous?.agentEffects !== settings.agentEffects) {
+      const effects = settings.agentEffects;
+      root.dataset.agentEffects = effects.enabled ? effects.palette : "off";
+      root.dataset.agentThinking = effects.thinking;
+      root.dataset.agentSubagent = effects.subagent;
+      root.style.setProperty("--agent-live-glow", String(effects.glow / 100));
+      root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
+      root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
+      root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);
+      setAgentLiveTempoEnabled(effects.enabled && effects.followActivity);
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
@@ -188,7 +212,7 @@ function startDocumentTitle(router: AppRouter): void {
         }),
         primaryConfig?.instanceName,
       ),
-      projectTitle: project?.title ?? null,
+      projectTitle: project?.isScratch ? m(msg("No project")) : (project?.title ?? null),
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
@@ -281,6 +305,7 @@ export function startAppServices(): AppRouter {
     syncDocumentWindowControlsOverlayClass();
   }
 
+  syncDocumentPinchZoomAttribute();
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();
 
@@ -297,6 +322,7 @@ export function startAppServices(): AppRouter {
   startDefaultThemeAdoption();
   startClientSettingsSync();
   startModelPreferencesMigration();
+  startGitHubStarPromptSync();
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();

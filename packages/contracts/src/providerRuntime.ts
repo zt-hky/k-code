@@ -27,6 +27,29 @@ export function isToolLifecycleItemType(value: string): value is ToolLifecycleIt
   return TOOL_LIFECYCLE_ITEM_TYPES.includes(value as ToolLifecycleItemType);
 }
 
+export const ContextWindowBreakdownEntry = Schema.Struct({
+  /**
+   * Fixed parts: systemPrompt | systemTools | systemContext | instructionFiles | skills.
+   * Conversation parts: user | assistant | thinking | toolCalls | toolResults | summary.
+   * Providers may send others.
+   */
+  id: TrimmedNonEmptyStringSchema,
+  /** The provider's English label; clients translate known ids and fall back to it. */
+  label: TrimmedNonEmptyStringSchema,
+  tokens: NonNegativeInt,
+});
+export type ContextWindowBreakdownEntry = typeof ContextWindowBreakdownEntry.Type;
+
+export const ContextWindowBreakdown = Schema.Struct({
+  /** Parts sent with every request; the rest of `usedTokens` is the conversation. */
+  fixed: Schema.Array(ContextWindowBreakdownEntry).check(Schema.isMaxLength(16)),
+  /** Estimated split of the conversation, scaled by clients to `usedTokens` minus the fixed parts. */
+  conversation: Schema.optional(
+    Schema.Array(ContextWindowBreakdownEntry).check(Schema.isMaxLength(16)),
+  ),
+});
+export type ContextWindowBreakdown = typeof ContextWindowBreakdown.Type;
+
 export const ThreadTokenUsageSnapshot = Schema.Struct({
   usedTokens: NonNegativeInt,
   totalProcessedTokens: Schema.optional(NonNegativeInt),
@@ -44,6 +67,7 @@ export const ThreadTokenUsageSnapshot = Schema.Struct({
   durationMs: Schema.optional(NonNegativeInt),
   compactsAutomatically: Schema.optional(Schema.Boolean),
   autoCompactThreshold: Schema.optional(PositiveInt),
+  contextBreakdown: Schema.optional(ContextWindowBreakdown),
   cost: Schema.optional(
     Schema.Struct({
       amount: Schema.Number.check(Schema.isFinite()),

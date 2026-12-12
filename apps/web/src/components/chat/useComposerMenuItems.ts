@@ -77,7 +77,12 @@ export function useComposerMenuItems({
   sideChatAvailable,
   sideChatDisabledReason,
   freshSessionAvailable,
+  newThreadAvailable,
+  resumeSessionAvailable,
+  contextWindowAvailable,
   compactSlashCommandAvailable,
+  planModeAvailable,
+  planModeActive,
   selectedProvider,
   selectedProviderSkills,
   selectedProviderSlashCommands,
@@ -97,7 +102,12 @@ export function useComposerMenuItems({
   readonly sideChatAvailable: boolean;
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
+  readonly newThreadAvailable: boolean;
+  readonly resumeSessionAvailable: boolean;
+  readonly contextWindowAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
+  readonly planModeAvailable: boolean;
+  readonly planModeActive: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
@@ -281,6 +291,19 @@ export function useComposerMenuItems({
           label: "/loop",
           description: gt`Repeat the next message after each turn`,
         },
+        ...(planModeAvailable
+          ? ([
+              {
+                id: "slash:plan",
+                type: "slash-command",
+                command: "plan",
+                label: "/plan",
+                description: planModeActive
+                  ? gt`Leave plan mode`
+                  : gt`Plan first: the agent drafts a plan before changing code`,
+              },
+            ] as const)
+          : []),
         ...(sideChatAvailable
           ? ([
               {
@@ -296,6 +319,39 @@ export function useComposerMenuItems({
                 command: "btw",
                 label: "/btw",
                 description: sideChatDisabledReason ?? gt`Same as /side`,
+              },
+            ] as const)
+          : []),
+        ...(newThreadAvailable
+          ? ([
+              {
+                id: "slash:new",
+                type: "slash-command",
+                command: "new",
+                label: "/new",
+                description: gt`Start a new thread in this project`,
+              },
+            ] as const)
+          : []),
+        ...(resumeSessionAvailable
+          ? ([
+              {
+                id: "slash:resume",
+                type: "slash-command",
+                command: "resume",
+                label: "/resume",
+                description: gt`Pick up an earlier agent session`,
+              },
+            ] as const)
+          : []),
+        ...(contextWindowAvailable
+          ? ([
+              {
+                id: "slash:context",
+                type: "slash-command",
+                command: "context",
+                label: "/context",
+                description: gt`Show what fills the context window`,
               },
             ] as const)
           : []),
@@ -317,7 +373,7 @@ export function useComposerMenuItems({
       );
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
-        slashMenuSkills,
+        selectedProviderSkills,
       ).map((command) => ({
         id: `provider-slash-command:${selectedProvider}:${command.name}`,
         type: "provider-slash-command" as const,
@@ -338,11 +394,13 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
+      // K-code's `/context` replaces the provider's, which would spend a turn on a report.
       // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
-          (item.command.name !== "clear" || !freshSessionAvailable),
+          (item.command.name !== "clear" || !freshSessionAvailable) &&
+          (item.command.name !== "context" || !contextWindowAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],

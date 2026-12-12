@@ -15,6 +15,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { workLogEntryFromProjectedItem, type WorkLogEntry } from "../../session-logic";
 import { useThreadVisibleTurnItems } from "../../state/entities";
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
@@ -53,6 +54,7 @@ function GridPane(props: {
   const maximizeLabel = props.maximized ? "Restore agent" : "Maximize agent";
   return (
     <section
+      ref={agent.status === "running" ? observeVisibleAnimation : undefined}
       className={cn(
         "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card",
         props.maximized

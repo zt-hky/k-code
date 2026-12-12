@@ -81,8 +81,12 @@ mobile apps.
 
 ## What carries over
 
-- **Plan and Build** follow K-code's toggle; Oh My Pi's plan becomes a plan card you can
-  implement.
+- **Plan**: choose **Modes → Plan mode** in the composer (or type `/plan`) to plan before any
+  code changes; Oh My Pi's plan becomes a plan card you can implement. A banner shows while plan
+  mode is on; untick it, type `/plan` again or dismiss the banner to go back to building.
+- **Slash commands**: Oh My Pi's `/compact`, `/effort`, `/fast`, `/handoff`, `/review`, `/todo`
+  and the rest it offers over ACP appear in the `/` menu. Terminal-only ones are covered by K-code's
+  own `/plan`, `/new` (new thread), `/resume` (earlier sessions), `/clear` and `/btw`.
 - **Questions** Oh My Pi asks appear in the composer, including multiple choice and custom
   answers.
 - **Extensions**: turn Oh My Pi's extension sources on and off in the provider settings.
@@ -109,9 +113,17 @@ mobile apps.
   `/session pin <account>` for another one; while the agent is working, the switch waits for the
   next turn. Emails stay hidden unless **Settings → General → Show account emails** is on. The
   mobile usage panel marks the pinned account.
+- **Context usage**: context usage refreshes about every two seconds while the agent works and
+  shows right after you reopen a thread. Thread details and `/context` split it into system
+  prompt, tools, instruction files, skills, and the conversation; before Oh My Pi 19.4.7 the
+  system prompt is estimated and tools are grouped as **Tools and other**. The pinned account also
+  updates during a turn.
+- **Retries**: when Oh My Pi retries a failed model request on its own, the turn shows the retry
+  with its attempt number and delay.
 - **Auto-compaction**: turn it off in the provider settings to stop Oh My Pi compacting a
-  conversation on its own. This overrides Oh My Pi's own `compaction.enabled` for sessions K-code
-  starts. When it is on, Oh My Pi's config decides.
+  conversation on its own, including idle compaction. This overrides Oh My Pi's own
+  `compaction.enabled` and `compaction.idleEnabled` for sessions K-code starts. When it is on, Oh
+  My Pi's config decides.
 
 Approvals follow the thread's [permission mode](./permission-modes.md), as for other
 [ACP agents](./providers-acp.md#permissions-and-terminals). Oh My Pi can write commit messages,

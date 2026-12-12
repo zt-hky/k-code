@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Tests sign RS256 tokens like Cloudflare does.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Tests sign RS256 tokens like Cloudflare does.
 import * as NodeCrypto from "node:crypto";
 import * as EffectNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
