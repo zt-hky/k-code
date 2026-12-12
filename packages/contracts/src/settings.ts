@@ -192,9 +192,21 @@ export const AgentEffectThinkingStyle = Schema.Literals([
   "sweep",
   "scanner",
   "shimmer",
+  "pulse",
+  "breathe",
+  "still",
   "off",
 ]);
 export type AgentEffectThinkingStyle = typeof AgentEffectThinkingStyle.Type;
+export const AgentEffectSubagentStyle = Schema.Literals([
+  "comet",
+  "orbit",
+  "twin",
+  "ring",
+  "pulse",
+  "off",
+]);
+export type AgentEffectSubagentStyle = typeof AgentEffectSubagentStyle.Type;
 export const AgentEffectPercent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 export const MAX_AGENT_EFFECT_EDGE_WIDTH = 4;
 export const AgentEffectEdgeWidth = Schema.Int.check(
@@ -215,6 +227,10 @@ export const AgentEffectsSettings = Schema.Struct({
   followActivity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   thinking: AgentEffectThinkingStyle.pipe(
     Schema.withDecodingDefault(Effect.succeed("flow" as const)),
+  ),
+  /** How a running subagent's avatar and status spinner move, in threads and the Agent Hub. */
+  subagent: AgentEffectSubagentStyle.pipe(
+    Schema.withDecodingDefault(Effect.succeed("comet" as const)),
   ),
 });
 export type AgentEffectsSettings = typeof AgentEffectsSettings.Type;

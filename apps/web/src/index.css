@@ -976,6 +976,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+@keyframes agent-live-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
 @keyframes agent-live-text-flow {
   to {
     background-position: 18rem 0;
@@ -1193,6 +1203,35 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* Pulse fades the whole label from one palette colour to the next; breathe keeps the label's
+   own colour and fades it softly; still paints the palette across it without moving. */
+:root[data-agent-thinking="pulse"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation: agent-live-icon calc(4s * var(--agent-live-speed, 1)) steps(60) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="breathe"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation: agent-live-breathe calc(2.4s * var(--agent-live-speed, 1)) steps(36) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="still"]:not([data-agent-effects="off"]) .agent-live-label {
+  @media (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c3),
+      var(--agent-live-c5)
+    );
+    background-clip: text;
+  }
+}
+
 /* The tool name chip inside a live label keeps its own colour. */
 .agent-live-label .agent-live-chip {
   -webkit-text-fill-color: currentColor;
@@ -1246,6 +1285,71 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   );
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
 }
+
+/* Subagent styles: orbit is a short bright tail, twin two opposite comets, ring the whole
+   palette turning slowly, pulse a still palette ring that breathes, off a plain muted ring. */
+:root[data-agent-subagent="orbit"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="orbit"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    transparent 0 72%,
+    var(--agent-live-c1),
+    var(--agent-live-c3),
+    var(--agent-live-c5)
+  );
+  animation-duration: calc(1.1s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="twin"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="twin"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    transparent 0 22%,
+    var(--agent-live-c1),
+    var(--agent-live-c2) 50%,
+    transparent 50% 72%,
+    var(--agent-live-c4),
+    var(--agent-live-c5)
+  );
+  animation-duration: calc(2s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="ring"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="ring"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation-duration: calc(3s * var(--agent-live-speed, 1));
+}
+
+:root[data-agent-subagent="pulse"]:not([data-agent-effects="off"]) .agent-live-orb::after,
+:root[data-agent-subagent="pulse"]:not([data-agent-effects="off"]) .agent-live-spinner {
+  background: conic-gradient(
+    in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  animation: agent-live-breathe calc(1.8s * var(--agent-live-speed, 1)) steps(27) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+:root[data-agent-subagent="off"] .agent-live-orb::after,
+:root[data-agent-subagent="off"] .agent-live-spinner {
+  background: var(--muted-foreground);
+  opacity: 0.5;
+  animation: none;
+}
+
 :root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     -webkit-text-fill-color: transparent;

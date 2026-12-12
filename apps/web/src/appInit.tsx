@@ -129,6 +129,7 @@ function startClientAppearance(): void {
       const effects = settings.agentEffects;
       root.dataset.agentEffects = effects.enabled ? effects.palette : "off";
       root.dataset.agentThinking = effects.thinking;
+      root.dataset.agentSubagent = effects.subagent;
       root.style.setProperty("--agent-live-glow", String(effects.glow / 100));
       root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
       root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);

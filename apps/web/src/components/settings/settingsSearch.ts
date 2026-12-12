@@ -451,6 +451,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent effects label icon flow sweep scanner shimmer oh my pi")],
   },
   {
+    id: "agent-effects-subagent",
+    title: msg("Running subagents"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects subagent agent hub spinner avatar comet orbit ring pulse")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

@@ -4,6 +4,7 @@ import { ArrowUpIcon, BotIcon, BrainIcon, TerminalIcon } from "lucide-react";
 import {
   AgentEffectPalette,
   AgentEffectSpeed,
+  AgentEffectSubagentStyle,
   AgentEffectThinkingStyle,
   DEFAULT_UNIFIED_SETTINGS,
   MAX_AGENT_EFFECT_EDGE_WIDTH,
@@ -47,12 +48,25 @@ const THINKING_LABELS: Record<AgentEffectThinkingStyle, string> = {
   sweep: msg("Sweep, like Oh My Pi"),
   scanner: msg("Scanner"),
   shimmer: msg("Shimmer"),
+  pulse: msg("Color pulse"),
+  breathe: msg("Breathe"),
+  still: msg("Still colors"),
+  off: msg("Off"),
+};
+
+const SUBAGENT_LABELS: Record<AgentEffectSubagentStyle, string> = {
+  comet: msg("Comet"),
+  orbit: msg("Orbit"),
+  twin: msg("Twin comets"),
+  ring: msg("Spinning ring"),
+  pulse: msg("Pulse"),
   off: msg("Off"),
 };
 
 const isPalette = Schema.is(AgentEffectPalette);
 const isSpeed = Schema.is(AgentEffectSpeed);
 const isThinkingStyle = Schema.is(AgentEffectThinkingStyle);
+const isSubagentStyle = Schema.is(AgentEffectSubagentStyle);
 
 function PaletteSwatch({ palette }: { palette: AgentEffectPalette }) {
   return <span aria-hidden data-agent-palette={palette} className="agent-live-swatch" />;
@@ -319,6 +333,35 @@ export function AgentEffectsSection() {
                     {AgentEffectThinkingStyle.literals.map((style) => (
                       <SelectItem key={style} value={style}>
                         {m(THINKING_LABELS[style])}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("agent-effects-subagent")}
+            description={gt`How a running subagent's avatar and status spinner move, in threads and the Agent Hub.`}
+            control={
+              <div className="w-full sm:w-52">
+                <Select
+                  value={effects.subagent}
+                  onValueChange={(value) => {
+                    if (isSubagentStyle(value)) update({ subagent: value });
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt`Running subagents`}
+                  >
+                    <SelectValue>{m(SUBAGENT_LABELS[effects.subagent])}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {AgentEffectSubagentStyle.literals.map((style) => (
+                      <SelectItem key={style} value={style}>
+                        {m(SUBAGENT_LABELS[style])}
                       </SelectItem>
                     ))}
                   </SelectPopup>
