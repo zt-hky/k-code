@@ -13,7 +13,7 @@ import {
 describe("T3 device instructions", () => {
   it.each([
     ["device", "## T3 Code devices"],
-    ["browser", "## T3 Code browser"],
+    ["browser", "## K-code browser"],
   ] as const)(
     "reach OpenCode and Cursor only when the session holds %s access",
     (tool, heading) => {

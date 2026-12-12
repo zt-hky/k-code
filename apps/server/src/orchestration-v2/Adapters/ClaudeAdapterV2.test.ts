@@ -791,14 +791,14 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
   it("leaves the device and browser blocks out without that access or without T3 tools", () => {
     const withoutAccess = append({ mcp: true, deviceToolsAvailable: false });
     assert.notInclude(withoutAccess, "## T3 Code devices");
-    assert.notInclude(withoutAccess, "## T3 Code browser");
+    assert.notInclude(withoutAccess, "## K-code browser");
     const withoutMcp = append({
       mcp: false,
       deviceToolsAvailable: true,
       browserToolsAvailable: true,
     });
     assert.notInclude(withoutMcp, "## T3 Code devices");
-    assert.notInclude(withoutMcp, "## T3 Code browser");
+    assert.notInclude(withoutMcp, "## K-code browser");
   });
 
   it("gives native subagents browser and device blocks only with the corresponding access", async () => {

@@ -224,7 +224,8 @@ export const readAloudController = createReadAloudController(
       play: async () => {
         if (pauseInBackground(settings)) return;
         if (settings.backgroundPlayback)
-          player.setActiveForLockScreen(true, { title: "T3 Code", artist: "Read aloud" });
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- the app's brand name on the lock screen
+          player.setActiveForLockScreen(true, { title: "K-code", artist: "Read aloud" });
         if (!(await session.play())) throw new Error("Finish recording before reading aloud.");
       },
       pause: () => session.pause(),
