@@ -11,6 +11,27 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { type TimelineWorkEntry, type TimelineRow } from "./timelineRowContext";
 import { type WorkEntryIconName } from "./TimelineToolActivityIcon";
 
+/** The agent's own name for the tool an entry ran (`bash`, `read`, `todo`…), when it has one. */
+export function workEntryToolName(entry: TimelineWorkEntry): string | null {
+  const item = entry.projectedItem?.item ?? entry.structuredPayload;
+  switch (item?.type) {
+    case "dynamic_tool":
+      return item.toolName;
+    case "command_execution":
+      return "bash";
+    case "file_change":
+      return "edit";
+    case "file_search":
+      return "find";
+    case "web_search":
+      return "web_search";
+    case "subagent":
+      return "task";
+    default:
+      return null;
+  }
+}
+
 export function toolGroupSummaryIconName(
   kind: Extract<TimelineRow, { kind: "work-toggle" }>["summaryKind"],
 ): WorkEntryIconName {

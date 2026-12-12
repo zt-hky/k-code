@@ -64,9 +64,11 @@ import {
   thoughtPreviewMarkdown,
   toolGroupSummaryIconName,
   workEntryIconName,
+  workEntryToolName,
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
@@ -545,6 +547,7 @@ function LiveActivityRow({
   active = false,
   shimmer = false,
   tone = "glass",
+  wrap = false,
 }: {
   label: ReactNode;
   iconName?: WorkEntryIconName;
@@ -555,6 +558,8 @@ function LiveActivityRow({
   active?: boolean;
   shimmer?: boolean;
   tone?: "glass" | "liquid";
+  /** Shows the whole label over up to three lines instead of one truncated line. */
+  wrap?: boolean;
 }) {
   const animated = active && !failed;
   const live = animated && tone === "liquid";
@@ -573,6 +578,7 @@ function LiveActivityRow({
         announceFailure={failed}
         active={animated && !shimmer && !live}
         live={live}
+        wrap={wrap}
       />
       {showShimmer ? (
         <ActivityShimmerOverlay>
@@ -599,6 +605,7 @@ function LiveActivityContent({
   active = false,
   highlighted = false,
   live = false,
+  wrap = false,
 }: {
   label: ReactNode;
   iconName: WorkEntryIconName | undefined;
@@ -609,8 +616,9 @@ function LiveActivityContent({
   /** Glass shine for a running tool. */
   active?: boolean;
   highlighted?: boolean;
-  /** Agent-live colour for the agent's own thinking (see `.agent-live-label` in index.css). */
+  /** Agent-live colour for the agent's own work (see `.agent-live-label` in index.css). */
   live?: boolean;
+  wrap?: boolean;
 }) {
   const gt = useGT();
   const showTrailingFailureMark =
@@ -649,7 +657,7 @@ function LiveActivityContent({
       label={
         <span
           className={cn(
-            "block truncate",
+            wrap ? "line-clamp-3 break-words whitespace-pre-wrap" : "block truncate",
             highlighted && "text-foreground",
             active && "live-tool-shine",
             live && "agent-live-label",
@@ -664,6 +672,55 @@ function LiveActivityContent({
         ) : null
       }
     />
+  );
+}
+
+const MAX_TRAIL_ICONS = 24;
+
+/** Tools the live group already ran, as one row of icons; hover names each one. */
+function CompletedToolTrail({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const m = useMessages();
+  const shown = entries.slice(-MAX_TRAIL_ICONS);
+  const hidden = entries.length - shown.length;
+  return (
+    <div className="flex min-h-6 w-full min-w-0 items-center gap-1 overflow-hidden">
+      {hidden > 0 ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {gt`+${{ hidden }}`}
+        </span>
+      ) : null}
+      {shown.map((entry) => {
+        const failed = workEntryDisplayIndicatesToolFailure(entry);
+        const name = workEntryToolName(entry);
+        const label = liveWorkEntryLabel(entry, ctx.workspaceRoot, false, m, ctx.windowsHost);
+        return (
+          <SharedTooltipTrigger
+            key={entry.id}
+            label={name ? gt`${{ name }}: ${{ label }}` : label}
+            render={
+              <span
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-md bg-muted/70",
+                  failed ? failedToolIconClassName : "text-icon-muted",
+                )}
+              />
+            }
+          >
+            <ToolActivityIconView
+              icon={entry.toolIcon ?? entry.toolSource?.icon}
+              fallbackName={workEntryIconName(entry)}
+              className="block size-3.5 shrink-0 stroke-2"
+              muted={!failed}
+            />
+          </SharedTooltipTrigger>
+        );
+      })}
+      <span className="ms-1 shrink-0 text-xs text-muted-foreground tabular-nums">
+        {gt`${{ count: entries.length }} done`}
+      </span>
+    </div>
   );
 }
 
@@ -695,13 +752,30 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  const doneTools = row.expanded
+    ? []
+    : row.groupedEntries.filter((entry) => entry !== row.entry && entry.itemType !== "reasoning");
+  const isTool = row.entry.itemType !== "reasoning" && !thoughtIsStatus;
+  const toolName = isTool ? workEntryToolName(row.entry) : null;
+  const entryLabel = threadLabel ? (
+    <ThreadReadLabel label={threadLabel} linked={false} />
+  ) : isTool && row.entry.command ? (
+    <span className="font-mono text-xs">{row.entry.command}</span>
+  ) : (
+    label
+  );
+  const output =
+    row.active && item?.type === "command_execution" ? (item.output?.trimEnd() ?? "") : "";
+  const lastOutputLine = output.slice(output.lastIndexOf("\n") + 1).trim();
 
   return (
     <button
       type="button"
       className={cn(
         "group/live-work flex w-full max-w-full cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-        thoughtLine ? "flex-col items-start" : "min-h-6 items-center",
+        thoughtLine || doneTools.length > 0 || lastOutputLine
+          ? "flex-col items-start"
+          : "min-h-6 items-center",
       )}
       aria-label={
         failed
@@ -711,6 +785,7 @@ export function LiveWorkEntryTimelineRow({
       aria-expanded={row.expanded}
       onClick={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
     >
+      {doneTools.length > 0 ? <CompletedToolTrail entries={doneTools} /> : null}
       {thoughtLine ? (
         <WorkLogRow
           icon={
@@ -757,18 +832,29 @@ export function LiveWorkEntryTimelineRow({
                   : thoughtPreviewMarkdown(gt`Thought`)
               }
             />
-          ) : threadLabel ? (
-            <ThreadReadLabel label={threadLabel} linked={false} />
+          ) : toolName ? (
+            <>
+              <span className="agent-live-chip me-1.5 rounded bg-muted px-1 py-px font-mono text-2xs text-muted-foreground">
+                {toolName}
+              </span>
+              {entryLabel}
+            </>
           ) : (
-            label
+            entryLabel
           )
         }
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
-        tone={row.entry.itemType === "reasoning" ? "liquid" : "glass"}
+        tone="liquid"
+        wrap={isTool}
       />
+      {lastOutputLine ? (
+        <span className="w-full truncate ps-6 font-mono text-2xs text-muted-foreground">
+          {lastOutputLine}
+        </span>
+      ) : null}
     </button>
   );
 }

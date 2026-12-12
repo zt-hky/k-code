@@ -1151,6 +1151,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* The tool name chip inside a live label keeps its own colour. */
+.agent-live-label .agent-live-chip {
+  -webkit-text-fill-color: currentColor;
+}
 :root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     -webkit-text-fill-color: transparent;
