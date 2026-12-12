@@ -918,48 +918,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@property --agent-live-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes agent-live-angle {
+@keyframes agent-live-rotate {
   to {
-    --agent-live-angle: 1turn;
-  }
-}
-
-@keyframes agent-live-wash {
-  to {
-    background-position: 100% 0;
-  }
-}
-
-@keyframes agent-live-wash-diagonal {
-  to {
-    background-position: 100% 100%;
-  }
-}
-
-@keyframes agent-live-wash-center {
-  to {
-    background-size: 260% 260%;
-  }
-}
-
-@keyframes agent-live-slide-diagonal {
-  to {
-    transform: translate(-33.333%, -33.333%);
-  }
-}
-
-@keyframes agent-live-pulse {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.8);
+    transform: rotate(1turn);
   }
 }
 
@@ -1250,201 +1211,53 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   -webkit-text-fill-color: currentColor;
 }
 
-/* A running agent's status dot (subagents, the agent hub) cycles through the palette. */
-.agent-live-dot {
+/* Running subagents and agent hub agents: the palette as a comet that circles the avatar
+   (orb) or spins in place of a status icon (spinner), with the rest of the row left alone. */
+.agent-live-orb::after,
+.agent-live-spinner {
   border-radius: 9999px;
-
-  :root:not([data-agent-effects="off"]) & {
-    background-color: var(--agent-live-c1);
-    box-shadow: 0 0 6px color-mix(in srgb, currentColor 70%, transparent);
-    animation: agent-live-fill calc(4s * var(--agent-live-speed, 1)) steps(10) infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-  }
-
-  :root[data-agent-effects="off"] & {
-    background-color: var(--info);
-  }
-
-  @media (forced-colors: active) {
-    background-color: Highlight;
-    box-shadow: none;
-    animation: none;
-  }
-}
-
-/* A running subagent's row, or an agent hub agent (`agent-live-fill-hub`), carries a faint wash
-   of the palette behind its content. Appearance > Agent effects picks how it moves per surface
-   (data-agent-subagent-motion, data-agent-hub-motion): left to right (default), right to left,
-   diagonal, spin, from the center, breathe, or off. */
-.agent-live-fill {
-  position: relative;
-  isolation: isolate;
-}
-
-:root:not([data-agent-effects="off"]) .agent-live-fill::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.16;
-  background: linear-gradient(
-      to right in oklch,
-      var(--agent-live-c1),
-      var(--agent-live-c2),
-      var(--agent-live-c3),
-      var(--agent-live-c4),
-      var(--agent-live-c5),
-      var(--agent-live-c1),
-      var(--agent-live-c2),
-      var(--agent-live-c3),
-      var(--agent-live-c4),
-      var(--agent-live-c5),
-      var(--agent-live-c1)
-    )
-    0 0 / 200% 100%;
-  animation: agent-live-wash calc(6s * var(--agent-live-speed, 1)) steps(90) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-
-  @media (forced-colors: active) {
-    display: none;
-  }
-}
-
-:root.dark:not([data-agent-effects="off"]) .agent-live-fill::before {
-  opacity: 0.22;
-}
-
-:root[data-agent-subagent-motion="rtl"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="rtl"] .agent-live-fill-hub::before {
-  animation-direction: reverse;
-}
-
-:root[data-agent-subagent-motion="diagonal"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="diagonal"] .agent-live-fill-hub::before {
-  background: linear-gradient(
-      135deg in oklch,
-      var(--agent-live-c1),
-      var(--agent-live-c2),
-      var(--agent-live-c3),
-      var(--agent-live-c4),
-      var(--agent-live-c5)
-    )
-    0 0 / 300% 300%;
-  animation-name: agent-live-wash-diagonal;
-  animation-direction: alternate;
-}
-
-:root[data-agent-subagent-motion="spin"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="spin"] .agent-live-fill-hub::before {
-  background: conic-gradient(
-    from var(--agent-live-angle) in oklch,
-    var(--agent-live-c1),
-    var(--agent-live-c2),
-    var(--agent-live-c3),
-    var(--agent-live-c4),
-    var(--agent-live-c5),
-    var(--agent-live-c1)
-  );
-  animation-name: agent-live-angle;
-}
-
-:root[data-agent-subagent-motion="center"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="center"] .agent-live-fill-hub::before {
-  background: radial-gradient(
-      closest-side in oklch,
-      var(--agent-live-c1),
-      var(--agent-live-c2),
-      var(--agent-live-c3),
-      var(--agent-live-c4),
-      var(--agent-live-c5)
-    )
-    center / 100% 100% no-repeat;
-  background-color: var(--agent-live-c5);
-  animation-name: agent-live-wash-center;
-  animation-direction: alternate;
-}
-
-:root[data-agent-subagent-motion="breathe"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="breathe"] .agent-live-fill-hub::before {
-  background: var(--agent-live-c1);
-  animation-name: agent-live-fill;
-}
-
-:root[data-agent-subagent-motion="off"] .agent-live-fill:not(.agent-live-fill-hub)::before,
-:root[data-agent-hub-motion="off"] .agent-live-fill-hub::before {
-  display: none;
-}
-
-/* The composer glow moves the same ways (data-agent-composer-motion). */
-:root[data-agent-composer-motion="rtl"] .agent-live-composer-aura > span {
-  animation-direction: reverse;
-}
-
-:root[data-agent-composer-motion="diagonal"] .agent-live-composer-aura > span {
-  inset: auto;
-  top: 0;
-  left: 0;
-  width: 300%;
-  height: 300%;
-  background: linear-gradient(
-    135deg in oklch,
-    var(--agent-live-c1),
-    var(--agent-live-c2),
-    var(--agent-live-c3),
-    var(--agent-live-c4),
-    var(--agent-live-c5),
-    var(--agent-live-c1),
-    var(--agent-live-c2)
-  );
-  animation-name: agent-live-slide-diagonal;
-  animation-direction: alternate;
-}
-
-:root[data-agent-composer-motion="spin"] .agent-live-composer-aura > span {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  width: 200%;
-  height: auto;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
   background: conic-gradient(
     in oklch,
-    var(--agent-live-c1),
-    var(--agent-live-c2),
-    var(--agent-live-c3),
-    var(--agent-live-c4),
-    var(--agent-live-c5),
-    var(--agent-live-c1)
-  );
-  animation-name: agent-live-flow;
-}
-
-:root[data-agent-composer-motion="center"] .agent-live-composer-aura > span {
-  width: 100%;
-  background: radial-gradient(
-    closest-side in oklch,
+    transparent 0 30%,
     var(--agent-live-c1),
     var(--agent-live-c2),
     var(--agent-live-c3),
     var(--agent-live-c4),
     var(--agent-live-c5)
   );
-  background-color: var(--agent-live-c5);
-  animation-name: agent-live-pulse;
-  animation-direction: alternate;
+  animation: agent-live-rotate calc(1.4s * var(--agent-live-speed, 1)) steps(42) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
 }
 
-:root[data-agent-composer-motion="breathe"] .agent-live-composer-aura > span {
-  width: 100%;
-  background: var(--agent-live-c1);
-  animation-name: agent-live-fill;
+:root[data-agent-effects="off"] .agent-live-orb::after,
+:root[data-agent-effects="off"] .agent-live-spinner {
+  background: conic-gradient(transparent 0 30%, var(--muted-foreground));
 }
 
-:root[data-agent-composer-motion="off"] .agent-live-composer-aura > span {
-  animation: none;
+.agent-live-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  padding: 2px;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.agent-live-spinner {
+  display: inline-block;
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.5px)
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
 }
 :root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

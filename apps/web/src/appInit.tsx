@@ -134,9 +134,6 @@ function startClientAppearance(): void {
       root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
       root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);
       setAgentLiveTempoEnabled(effects.enabled && effects.followActivity);
-      root.dataset.agentComposerMotion = effects.composerMotion;
-      root.dataset.agentSubagentMotion = effects.subagentMotion;
-      root.dataset.agentHubMotion = effects.hubMotion;
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||

@@ -57,7 +57,6 @@ function GridPane(props: {
       ref={agent.status === "running" ? observeVisibleAnimation : undefined}
       className={cn(
         "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card",
-        agent.status === "running" && "agent-live-fill agent-live-fill-hub",
         props.maximized
           ? props.fill
             ? "h-full"

@@ -132,10 +132,7 @@ export function AgentHubRow(props: {
       ref={running ? observeVisibleAnimation : undefined}
       data-subagent-id={agent.id}
       data-subagent-status={agent.status}
-      className={cn(
-        "flex items-start",
-        running && "agent-live-fill agent-live-fill-hub rounded-md",
-      )}
+      className="flex items-start"
     >
       <button
         type="button"

@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
-  AgentEffectMotion,
   AgentEffectPalette,
   AgentEffectSpeed,
   AgentEffectThinkingStyle,
@@ -48,49 +47,9 @@ const THINKING_LABELS: Record<AgentEffectThinkingStyle, string> = {
   off: msg("Off"),
 };
 
-const MOTION_LABELS: Record<AgentEffectMotion, string> = {
-  ltr: msg("Left to right"),
-  rtl: msg("Right to left"),
-  diagonal: msg("Diagonal"),
-  spin: msg("Spin"),
-  center: msg("From the center"),
-  breathe: msg("Breathe"),
-  off: msg("Off"),
-};
-
 const isPalette = Schema.is(AgentEffectPalette);
 const isSpeed = Schema.is(AgentEffectSpeed);
 const isThinkingStyle = Schema.is(AgentEffectThinkingStyle);
-const isMotion = Schema.is(AgentEffectMotion);
-
-function MotionSelect(props: {
-  label: string;
-  value: AgentEffectMotion;
-  onChange: (motion: AgentEffectMotion) => void;
-}) {
-  const m = useMessages();
-  return (
-    <div className="w-full sm:w-44">
-      <Select
-        value={props.value}
-        onValueChange={(value) => {
-          if (isMotion(value)) props.onChange(value);
-        }}
-      >
-        <SelectTrigger size="sm" className="w-full min-w-0" aria-label={props.label}>
-          <SelectValue>{m(MOTION_LABELS[props.value])}</SelectValue>
-        </SelectTrigger>
-        <SelectPopup align="end" alignItemWithTrigger={false}>
-          {AgentEffectMotion.literals.map((motion) => (
-            <SelectItem key={motion} value={motion}>
-              {m(MOTION_LABELS[motion])}
-            </SelectItem>
-          ))}
-        </SelectPopup>
-      </Select>
-    </div>
-  );
-}
 
 function PaletteSwatch({ palette }: { palette: AgentEffectPalette }) {
   return <span aria-hidden data-agent-palette={palette} className="agent-live-swatch" />;
@@ -320,39 +279,6 @@ export function AgentEffectsSection() {
                   </SelectPopup>
                 </Select>
               </div>
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("agent-effects-composer-motion")}
-            description={gt`How the colors move in the composer's glow.`}
-            control={
-              <MotionSelect
-                label={gt`Composer motion`}
-                value={effects.composerMotion}
-                onChange={(composerMotion) => update({ composerMotion })}
-              />
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("agent-effects-subagent-motion")}
-            description={gt`How a faint wash of the colors moves behind each running subagent.`}
-            control={
-              <MotionSelect
-                label={gt`Subagent motion`}
-                value={effects.subagentMotion}
-                onChange={(subagentMotion) => update({ subagentMotion })}
-              />
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("agent-effects-hub-motion")}
-            description={gt`How a faint wash of the colors moves behind each running agent in the agent hub.`}
-            control={
-              <MotionSelect
-                label={gt`Agent hub motion`}
-                value={effects.hubMotion}
-                onChange={(hubMotion) => update({ hubMotion })}
-              />
             }
           />
         </>

@@ -451,24 +451,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent effects label icon flow sweep scanner shimmer oh my pi")],
   },
   {
-    id: "agent-effects-composer-motion",
-    title: msg("Composer motion"),
-    to: "/settings/appearance",
-    searchTerms: [msg("agent effects glow direction spin diagonal center breathe")],
-  },
-  {
-    id: "agent-effects-subagent-motion",
-    title: msg("Subagent motion"),
-    to: "/settings/appearance",
-    searchTerms: [msg("agent effects subagents running direction spin diagonal center breathe")],
-  },
-  {
-    id: "agent-effects-hub-motion",
-    title: msg("Agent hub motion"),
-    to: "/settings/appearance",
-    searchTerms: [msg("agent effects agent hub running direction spin diagonal center breathe")],
-  },
-  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

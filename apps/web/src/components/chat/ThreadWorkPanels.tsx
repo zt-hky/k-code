@@ -181,7 +181,7 @@ export function SubagentStatusIcon({
 }) {
   switch (status) {
     case "running":
-      return <CircleDashedIcon ref={observeVisibleAnimation} className="agent-live-icon" />;
+      return <span ref={observeVisibleAnimation} className="agent-live-spinner size-4 shrink-0" />;
     case "waiting":
       return <CircleDashedIcon className="text-primary" />;
     case "completed":
@@ -265,7 +265,6 @@ function SubagentRow(props: {
       ref={running ? observeVisibleAnimation : undefined}
       data-subagent-id={subagent.id}
       data-subagent-status={subagent.status}
-      className={cn(running && "agent-live-fill rounded-md")}
     >
       {childThreadId === null ? (
         <ComposerBanner.Row>{content}</ComposerBanner.Row>

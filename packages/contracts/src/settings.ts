@@ -195,17 +195,6 @@ export const AgentEffectThinkingStyle = Schema.Literals([
   "off",
 ]);
 export type AgentEffectThinkingStyle = typeof AgentEffectThinkingStyle.Type;
-/** How the colours move on one surface (composer glow, subagent rows, agent hub). */
-export const AgentEffectMotion = Schema.Literals([
-  "ltr",
-  "rtl",
-  "diagonal",
-  "spin",
-  "center",
-  "breathe",
-  "off",
-]);
-export type AgentEffectMotion = typeof AgentEffectMotion.Type;
 export const AgentEffectPercent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 export const MAX_AGENT_EFFECT_EDGE_WIDTH = 4;
 export const AgentEffectEdgeWidth = Schema.Int.check(
@@ -227,13 +216,6 @@ export const AgentEffectsSettings = Schema.Struct({
   thinking: AgentEffectThinkingStyle.pipe(
     Schema.withDecodingDefault(Effect.succeed("flow" as const)),
   ),
-  composerMotion: AgentEffectMotion.pipe(
-    Schema.withDecodingDefault(Effect.succeed("ltr" as const)),
-  ),
-  subagentMotion: AgentEffectMotion.pipe(
-    Schema.withDecodingDefault(Effect.succeed("ltr" as const)),
-  ),
-  hubMotion: AgentEffectMotion.pipe(Schema.withDecodingDefault(Effect.succeed("ltr" as const))),
 });
 export type AgentEffectsSettings = typeof AgentEffectsSettings.Type;
 

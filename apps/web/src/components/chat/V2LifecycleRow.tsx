@@ -275,11 +275,14 @@ function SubagentAvatar({
   status?: OrchestrationV2TurnItem["status"] | undefined;
   className?: string;
 }) {
+  const running = status === "running";
   return (
     <span
       aria-hidden
+      ref={running ? observeVisibleAnimation : undefined}
       className={cn(
         "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background",
+        running && "agent-live-orb",
         className,
       )}
     >
@@ -297,13 +300,12 @@ function SubagentAvatar({
       ) : (
         <BotIcon className="size-3.5 text-muted-foreground" />
       )}
-      {status ? (
+      {status && !running ? (
         <span
-          ref={status === "running" ? observeVisibleAnimation : undefined}
           className={cn(
             "absolute -right-px size-2 rounded-full ring-2 ring-background",
             anyInstanceBadge ? "-top-px" : "-bottom-px",
-            status === "running" ? "agent-live-dot" : subagentStatusVisual(status).dotClass,
+            subagentStatusVisual(status).dotClass,
           )}
         />
       ) : null}
@@ -584,10 +586,8 @@ function SubagentTimelineLink(props: {
       ) : null}
     </>
   );
-  const className = cn(
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left",
-    running && "agent-live-fill",
-  );
+  const className =
+    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
   const rowRef = running ? observeVisibleAnimation : undefined;
   return (
     <div className="flex min-w-0 items-center">

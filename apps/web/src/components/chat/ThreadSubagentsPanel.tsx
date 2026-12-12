@@ -287,7 +287,7 @@ function SubagentRowLayout(props: {
     <div
       ref={props.running ? observeVisibleAnimation : undefined}
       data-subagent-panel-row={props.rowId}
-      className={cn(ROW_CLASS, props.running && "agent-live-fill")}
+      className={ROW_CLASS}
       style={{ paddingLeft: `${0.5 + clampedDepth * 1.25}rem` }}
     >
       {props.rail ? (

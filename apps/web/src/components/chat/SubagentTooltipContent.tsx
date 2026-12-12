@@ -179,10 +179,11 @@ export function SubagentTooltipContent(props: {
                   : "text-muted-foreground",
           )}
         >
-          <StatusIcon
-            aria-hidden
-            className={cn("size-3 shrink-0", props.status === "running" && "agent-live-icon")}
-          />
+          {props.status === "running" ? (
+            <span aria-hidden className="agent-live-spinner size-3 shrink-0" />
+          ) : (
+            <StatusIcon aria-hidden className="size-3 shrink-0" />
+          )}
           {props.status === "idle"
             ? gt({ context: "subagent status" })`idle`
             : props.status === "pending"
