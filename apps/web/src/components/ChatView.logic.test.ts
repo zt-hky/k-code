@@ -17,6 +17,7 @@ import {
   deriveThreadPendingBackgroundTasks,
   snapshotComposerSend,
   resolveProactiveSubagentsOfferRevision,
+  resolveComposerInteractionMode,
 } from "./ChatView.logic";
 import {
   deriveProactiveSubagentsKey,
@@ -380,6 +381,29 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry).toBeUndefined();
     expect(selection.unavailableProviderInstanceId).toBe(missingInstanceId);
+  });
+});
+
+describe("resolveComposerInteractionMode", () => {
+  it("prefers the draft over the thread and ignores plan where the provider has no toggle", () => {
+    const offered = { showInteractionModeToggle: true };
+    expect(
+      resolveComposerInteractionMode({ provider: offered, draftMode: null, threadMode: "plan" }),
+    ).toEqual({ available: true, interactionMode: "plan" });
+    expect(
+      resolveComposerInteractionMode({
+        provider: offered,
+        draftMode: "default",
+        threadMode: "plan",
+      }),
+    ).toEqual({ available: true, interactionMode: "default" });
+    expect(
+      resolveComposerInteractionMode({
+        provider: { showInteractionModeToggle: false },
+        draftMode: "plan",
+        threadMode: "plan",
+      }),
+    ).toEqual({ available: false, interactionMode: "default" });
   });
 });
 

@@ -32,7 +32,15 @@ export type ComposerTriggerKind =
   | "slash-command"
   | "slash-argument"
   | "skill";
-export type ComposerSlashCommand = "model" | "loop" | "side" | "btw" | "clear";
+export type ComposerSlashCommand =
+  | "model"
+  | "loop"
+  | "plan"
+  | "side"
+  | "btw"
+  | "clear"
+  | "new"
+  | "resume";
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export interface ComposerTrigger {

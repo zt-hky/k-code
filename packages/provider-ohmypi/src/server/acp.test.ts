@@ -5,12 +5,14 @@ import type * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   extractOmpPlanApprovalElicitation,
   extractOmpProposedPlanMarkdown,
   extractOmpSubagentUpdate,
   makeOmpSubagentStopper,
+  makeOmpLiveContextTokensReader,
   makeOmpSessionMetadataReader,
   makeOmpSubagentTranscriptReader,
   registerOmpAcpExtensions,
@@ -495,6 +497,48 @@ describe("omp session metadata", () => {
           "openai-codex": { hash: "c2", recordedAt: "2026-11-01T03:00:05.000Z" },
         },
       });
+      expect(yield* read("missing")).toBeUndefined();
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+});
+
+describe("omp live context tokens", () => {
+  it.effect("reads the newest assistant request total once a second", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-omp-live-" });
+      const agentDir = path.join(root, "agent");
+      const projectDir = path.join(agentDir, "sessions", "-repo");
+      yield* fileSystem.makeDirectory(projectDir, { recursive: true });
+      const file = path.join(projectDir, "2026-01-01T00-00-00-000Z_s1.jsonl");
+      const assistant = (totalTokens: number, stopReason = "toolUse") =>
+        `${JSON.stringify({
+          type: "message",
+          message: { role: "assistant", stopReason, usage: { totalTokens } },
+        })}\n`;
+      yield* fileSystem.writeFileString(file, `{"type":"session"}\n${assistant(900)}`);
+
+      const read = makeOmpLiveContextTokensReader({ fileSystem, path, agentDir });
+      // The first read only marks the end of the file: earlier requests are not this turn's.
+      expect(yield* read("s1")).toBeUndefined();
+
+      yield* fileSystem.writeFileString(
+        file,
+        `${assistant(1_000)}${assistant(1_200)}${assistant(50, "error")}{"type":"message","message":{"role":"assistant","usage":{"tot`,
+        { flag: "a" },
+      );
+      expect(yield* read("s1")).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+      expect(yield* read("s1")).toBe(1_200);
+
+      yield* TestClock.adjust("1 second");
+      expect(yield* read("s1")).toBeUndefined();
+      yield* fileSystem.writeFileString(file, `alTokens":3000}}}\n${assistant(1_500)}`, {
+        flag: "a",
+      });
+      yield* TestClock.adjust("1 second");
+      expect(yield* read("s1")).toBe(1_500);
       expect(yield* read("missing")).toBeUndefined();
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );

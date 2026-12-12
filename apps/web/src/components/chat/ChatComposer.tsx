@@ -67,7 +67,11 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
@@ -109,7 +113,11 @@ import {
   replaceTextRange,
 } from "../../composer-logic";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
-import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
+import {
+  deriveComposerSendState,
+  getAntigravitySendBlockReason,
+  resolveComposerInteractionMode,
+} from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import {
   dataTransferHasComposerMention,
@@ -287,7 +295,9 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { readEnvironmentSupportsSessionResume } from "../../hooks/useAcpNativeSessions";
+import { openResumeSessionDialog } from "../resumeSessionDialogState";
+import { ArrowRightIcon, BuildingIcon, ClipboardListIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
@@ -500,6 +510,7 @@ export interface ChatComposerProps {
   sideChatDisabledReason?: string | null;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   onFreshSession?: (() => void) | undefined;
+  onNewThread?: (() => void) | undefined;
   environmentUnavailable: {
     readonly label: string;
     readonly connection: EnvironmentConnectionPresentation;
@@ -1101,6 +1112,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
   const setComposerDraftReplyTo = useComposerDraftStore((store) => store.setReplyTo);
+  const setComposerDraftInteractionMode = useComposerDraftStore(
+    (store) => store.setInteractionMode,
+  );
   const navigate = useNavigate();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts or releases server attachment uploads as upload capability, limits and draft attachments change
@@ -1244,6 +1258,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         (multipleModelSelections === null ? providerSendBlockReason : null)));
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  const { available: planModeAvailable, interactionMode } = resolveComposerInteractionMode({
+    provider: selectedProviderStatus,
+    draftMode: composerDraft.interactionMode,
+    threadMode: props.activeThread?.interactionMode,
+  });
+  const planModeActive = interactionMode === "plan";
+  const resumeSessionAvailable =
+    activeProjectId !== null && readEnvironmentSupportsSessionResume(environmentId);
   const selectedProviderSkills = selectedProviderStatus
     ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd)
     : NO_PROVIDER_SKILLS;
@@ -1447,7 +1469,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChatAvailable: props.sideChatAvailable === true,
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
     freshSessionAvailable: props.onFreshSession !== undefined,
+    newThreadAvailable: props.onNewThread !== undefined,
+    resumeSessionAvailable,
     compactSlashCommandAvailable,
+    planModeAvailable,
+    planModeActive,
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
@@ -2495,6 +2521,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
+      if (item.command === "plan") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          setComposerDraftInteractionMode(composerDraftTarget, planModeActive ? "default" : "plan");
+        }
+        return;
+      }
+      if (item.command === "new" || item.command === "resume") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          if (item.command === "new") props.onNewThread?.();
+          else if (activeProjectId !== null) {
+            openResumeSessionDialog(scopeProjectRef(environmentId, activeProjectId));
+          }
+        }
+        return;
+      }
       if (item.command === "clear") {
         const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
           expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
@@ -3284,12 +3333,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         },
       ]
     : [];
+  const planBannerItems: readonly ComposerBannerStackItem[] = planModeActive
+    ? [
+        {
+          id: "plan-mode",
+          variant: "default",
+          icon: <ClipboardListIcon />,
+          title: gt`Plan mode`,
+          description: gt`The agent plans before changing code. Type /plan to switch back.`,
+          dismissLabel: gt`Leave plan mode`,
+          onDismiss: () => setComposerDraftInteractionMode(composerDraftTarget, "default"),
+        },
+      ]
+    : [];
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? [...props.bannerItems, ...replyBannerItems]
+      ? [...props.bannerItems, ...replyBannerItems, ...planBannerItems]
       : [
           ...props.bannerItems,
           ...replyBannerItems,
+          ...planBannerItems,
           {
             id: "managed-runtime-mode",
             variant: "warning",

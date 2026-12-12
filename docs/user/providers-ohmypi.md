@@ -81,8 +81,12 @@ mobile apps.
 
 ## What carries over
 
-- **Plan and Build** follow K-code's toggle; Oh My Pi's plan becomes a plan card you can
-  implement.
+- **Plan**: type `/plan` in the composer to plan before any code changes; Oh My Pi's plan
+  becomes a plan card you can implement. A banner shows while plan mode is on; type `/plan`
+  again or dismiss the banner to go back to building.
+- **Slash commands**: Oh My Pi's `/compact`, `/effort`, `/fast`, `/handoff`, `/review`, `/todo`
+  and the rest it offers over ACP appear in the `/` menu. Terminal-only ones are covered by K-code's
+  own `/plan`, `/new` (new thread), `/resume` (earlier sessions), `/clear` and `/btw`.
 - **Questions** Oh My Pi asks appear in the composer, including multiple choice and custom
   answers.
 - **Extensions**: turn Oh My Pi's extension sources on and off in the provider settings.

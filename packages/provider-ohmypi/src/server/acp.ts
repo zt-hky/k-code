@@ -3,6 +3,7 @@ import type {
   AcpAdapterV2Flavor,
   AcpChildTranscriptEntry,
 } from "@t3tools/provider-acp/server/adapter";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as FileSystem from "effect/FileSystem";
@@ -554,6 +555,72 @@ export function makeOmpSessionMetadataReader(
       }
       progress.set(sessionId, { offset: end, pins });
       return Object.keys(pins).length === 0 ? undefined : { accountPins: pins };
+    }).pipe(Effect.orElseSucceed(() => undefined));
+}
+
+const OMP_LIVE_CONTEXT_POLL_MS = 1_000;
+
+// An aborted or failed request carries no usable context size.
+const ompAssistantContextTokens = (line: string): number | undefined => {
+  if (!line.includes('"role":"assistant"') || !line.includes('"totalTokens"')) return undefined;
+  try {
+    const message = asRecord(asRecord(JSON.parse(line))?.message);
+    if (message?.role !== "assistant") return undefined;
+    if (message.stopReason === "aborted" || message.stopReason === "error") return undefined;
+    return finiteNumber(asRecord(message.usage)?.totalTokens);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * omp sends its context size over ACP only when a whole prompt ends. It appends every assistant
+ * message, with the request's token total, to the session file as it finishes, so this reads the
+ * appended lines at most once a second. The first read of a session only marks the file's end.
+ */
+export function makeOmpLiveContextTokensReader(
+  input: OmpSessionDirectoryInput,
+): NonNullable<AcpAdapterV2Flavor["readLiveContextTokens"]> {
+  const { fileSystem } = input;
+  const findSessionFile = makeOmpSessionPathFinder(
+    input,
+    (sessionId) => `_${sessionId}.jsonl`,
+    "File",
+  );
+  const progress = new Map<string, { readonly offset: number; readonly checkedAt: number }>();
+
+  return (sessionId) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const known = progress.get(sessionId);
+      if (known !== undefined && now - known.checkedAt < OMP_LIVE_CONTEXT_POLL_MS) {
+        return undefined;
+      }
+      progress.set(sessionId, { offset: known?.offset ?? 0, checkedAt: now });
+      const file = yield* findSessionFile(sessionId);
+      if (file === undefined) return undefined;
+      const size = Number((yield* fileSystem.stat(file)).size);
+      if (known === undefined || size <= known.offset) {
+        progress.set(sessionId, { offset: size, checkedAt: now });
+        return undefined;
+      }
+      const bytes = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const handle = yield* fileSystem.open(file, { flag: "r" });
+          return Option.getOrUndefined(
+            yield* handle.readAlloc(size - known.offset, { position: BigInt(known.offset) }),
+          );
+        }),
+      );
+      // A trailing line without its newline is still being written; read it next time.
+      const end = bytes === undefined ? -1 : bytes.lastIndexOf(NEWLINE);
+      if (bytes === undefined || end < 0) return undefined;
+      progress.set(sessionId, { offset: known.offset + end + 1, checkedAt: now });
+      let tokens: number | undefined;
+      for (const line of textDecoder.decode(bytes.subarray(0, end)).split("\n")) {
+        tokens = ompAssistantContextTokens(line) ?? tokens;
+      }
+      return tokens;
     }).pipe(Effect.orElseSucceed(() => undefined));
 }
 

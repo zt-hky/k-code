@@ -48,6 +48,7 @@ import {
   type ModelSelection,
   type OrchestrationMessageContext,
   type PreviewAnnotationPayload,
+  type ProviderInteractionMode,
   ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderThreadId,
@@ -601,6 +602,19 @@ export function resolveComposerProviderSelection(input: {
     requestedDriverKind,
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
+  };
+}
+
+/** Plan applies only where the provider offers it; a thread's saved mode is the fallback. */
+export function resolveComposerInteractionMode(input: {
+  provider: Pick<ServerProvider, "showInteractionModeToggle"> | null | undefined;
+  draftMode: ProviderInteractionMode | null | undefined;
+  threadMode: ProviderInteractionMode | null | undefined;
+}): { available: boolean; interactionMode: ProviderInteractionMode } {
+  const available = input.provider != null && input.provider.showInteractionModeToggle !== false;
+  return {
+    available,
+    interactionMode: available ? (input.draftMode ?? input.threadMode ?? "default") : "default",
   };
 }
 

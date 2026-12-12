@@ -809,6 +809,12 @@ export interface AcpAdapterV2Flavor {
     sessionId: string,
   ) => Effect.Effect<Partial<OrchestrationV2ProviderThreadNativeMetadata> | undefined>;
   /**
+   * Reads the context size an agent has recorded in its own session file while a turn runs, for
+   * agents that report it over ACP only when the prompt ends. Called on every update of the
+   * active turn, so it must throttle itself. Undefined means nothing new.
+   */
+  readonly readLiveContextTokens?: (sessionId: string) => Effect.Effect<number | undefined>;
+  /**
    * Stops one running child agent without ending the parent turn. `sessionId` is the parent's
    * native session; `agentIds` are the child's `transcriptAgentIds`.
    */
@@ -2316,6 +2322,8 @@ interface ActiveAcpTurn {
   promptSequence: number;
   /** The turn already resent a prompt after a resumable outcome failure. */
   outcomeResumed: boolean;
+  /** When mid-turn context usage last reached the running turn; null if it has not. */
+  liveUsageAt: DateTime.Utc | null;
   /** Clock millis just before `session/prompt` was handed to the runtime. */
   promptSentAt: number | null;
   /** Completed when an update after dispatch matches `cancelAfterPromptStarts.isStart`. */
@@ -8240,6 +8248,20 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
         });
 
+        const applyContextUsage = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn | null,
+          sessionId: string,
+          usage: ThreadTokenUsageSnapshot,
+        ) {
+          yield* Ref.update(contextUsageBySessionId, (current) =>
+            new Map(current).set(sessionId, usage),
+          );
+          if (context?.nativeThreadId === sessionId) {
+            context.contextUsage = usage;
+            yield* publishLiveTurnUsage(context);
+          }
+        });
+
         const handleSessionUpdate = Effect.fnUntraced(function* (
           notification: EffectAcpSchema.SessionNotification,
         ) {
@@ -8302,6 +8324,23 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }
           }
           if (
+            flavor.readLiveContextTokens !== undefined &&
+            context !== null &&
+            !context.finalized &&
+            !context.promptSettled &&
+            notification.sessionId === context.nativeThreadId &&
+            update.sessionUpdate !== "usage_update"
+          ) {
+            const usedTokens = yield* flavor.readLiveContextTokens(notification.sessionId);
+            if (usedTokens !== undefined && usedTokens !== context.contextUsage?.usedTokens) {
+              yield* applyContextUsage(context, notification.sessionId, {
+                ...context.contextUsage,
+                usedTokens,
+              });
+              yield* publishProviderThreadState(notification.sessionId, context);
+            }
+          }
+          if (
             update.sessionUpdate === "usage_update" ||
             update.sessionUpdate === "session_info_update"
           ) {
@@ -8317,12 +8356,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             );
             if (stateEvent === undefined) return;
             if (stateEvent._tag === "UsageUpdated") {
-              yield* Ref.update(contextUsageBySessionId, (current) =>
-                new Map(current).set(notification.sessionId, stateEvent.usage),
-              );
-              if (context?.nativeThreadId === notification.sessionId) {
-                context.contextUsage = stateEvent.usage;
-              }
+              yield* applyContextUsage(context, notification.sessionId, stateEvent.usage);
             } else {
               const metadata = yield* Ref.modify(nativeMetadataBySessionId, (current) => {
                 const merged = {
@@ -11147,15 +11181,25 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           status,
           startedAt: context.startedAt,
           completedAt,
-          ...(context.turnUsage === null
-            ? {}
-            : {
+          ...(context.turnUsage !== null
+            ? {
                 tokenUsage: acpProviderTurnTokenUsage(
                   context.turnUsage,
                   context.contextUsage ?? undefined,
                   DateTime.formatIso(completedAt ?? context.startedAt),
                 ),
-              }),
+              }
+            : context.liveUsageAt !== null && context.contextUsage !== null
+              ? {
+                  tokenUsage: {
+                    usedTokens: Math.max(0, Math.round(context.contextUsage.usedTokens)),
+                    ...(context.contextUsage.maxTokens == null
+                      ? {}
+                      : { maxTokens: Math.round(context.contextUsage.maxTokens) }),
+                    updatedAt: DateTime.formatIso(context.liveUsageAt),
+                  },
+                }
+              : {}),
           ...(status === "running" || status === "pending"
             ? {}
             : {
@@ -11168,6 +11212,20 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   flavor.geminiPromptUsage,
                 ),
               }),
+        });
+
+        // Usage that arrives mid-turn rides the running turn: clients prefer the newest turn's
+        // usage over the thread's, so a thread-only update would not show until the turn ends.
+        const publishLiveTurnUsage = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          if (context.finalized || context.promptSettled) return;
+          context.liveUsageAt = yield* DateTime.now;
+          const turn = providerTurnPayload(context, "running", null);
+          yield* emitProviderEvent({
+            type: "provider_turn.updated",
+            driver,
+            threadId: context.input.threadId,
+            providerTurn: turn,
+          });
         });
 
         const terminalizeOpenSubagents = Effect.fnUntraced(function* (
@@ -12774,6 +12832,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               workAccepted: false,
               planApprovalCaptured: false,
               turnUsage: null,
+              liveUsageAt: null,
               promptWireSettled,
               promptDispatched,
               foregroundIdle: yield* Deferred.make<void>(),

@@ -45,6 +45,7 @@ import {
   extractOmpProposedPlanMarkdown,
   extractOmpSubagentUpdate,
   makeOmpSubagentStopper,
+  makeOmpLiveContextTokensReader,
   makeOmpSessionMetadataReader,
   makeOmpSubagentTranscriptReader,
   OMP_MODE_OPTION_ID,
@@ -193,6 +194,10 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     fileSystem === undefined || path === undefined || agentDir === undefined
       ? undefined
       : makeOmpSessionMetadataReader({ fileSystem, path, agentDir });
+  const readLiveContextTokens =
+    fileSystem === undefined || path === undefined || agentDir === undefined
+      ? undefined
+      : makeOmpLiveContextTokensReader({ fileSystem, path, agentDir });
   const stopSubagent =
     fileSystem === undefined ||
     path === undefined ||
@@ -229,6 +234,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     extractSubagentUpdate: extractOmpSubagentUpdate,
     ...(readChildAgentTranscript === undefined ? {} : { readChildAgentTranscript }),
     ...(readSessionMetadata === undefined ? {} : { readSessionMetadata }),
+    ...(readLiveContextTokens === undefined ? {} : { readLiveContextTokens }),
     ...(stopSubagent === undefined ? {} : { stopSubagent }),
     rewriteUserText: (text: string) => Effect.succeed(rewriteOmpSkillMentions(text, skillNames)),
     normalizeSessionUpdate: (notification) => {
