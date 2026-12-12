@@ -10,6 +10,7 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server
 import {
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
+  PI_T3_CONTEXT_BREAKDOWN_STATUS,
   PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
@@ -727,7 +728,10 @@ describe("Pi service tier", () => {
 
 describe("Pi background compaction", () => {
   type Handler = (event: unknown, ctx: unknown) => unknown;
-  const load = async (settings?: Record<string, unknown>) => {
+  const load = async (
+    settings?: Record<string, unknown>,
+    tools?: { readonly all: ReadonlyArray<unknown>; readonly active: ReadonlyArray<string> },
+  ) => {
     const handlers = new Map<string, Handler>();
     const commands = new Map<string, CommandHandler>();
     const source = NodeModule.stripTypeScriptTypes(
@@ -744,6 +748,9 @@ describe("Pi background compaction", () => {
         registerCommand: (name: string, options: { handler: CommandHandler }) =>
           commands.set(name, options.handler),
         ...(settings === undefined ? {} : { getSettings: () => settings }),
+        ...(tools === undefined
+          ? {}
+          : { getAllTools: () => tools.all, getActiveTools: () => tools.active }),
       },
     });
     return { handlers, commands };
@@ -812,6 +819,56 @@ describe("Pi background compaction", () => {
     handlers.get("agent_start")!({}, ctx);
     assert.deepEqual(statuses.at(-1), [PI_T3_COMPACTION_POINT_STATUS, undefined]);
     assert.equal(statuses.length, 2);
+  });
+
+  it("reports the fixed parts of the context once per change, with where Pi compacts", async () => {
+    const tool = (name: string, description: string) => ({
+      name,
+      description,
+      parameters: { type: "object", properties: {} },
+    });
+    const read = tool("read", "x".repeat(88));
+    const mcp = tool("mcp__t3-code__browse", "y".repeat(88));
+    const inactive = tool("unused", "z".repeat(4_000));
+    const { handlers } = await load({}, { all: [read, mcp, inactive], active: ["read", mcp.name] });
+    const statuses: Array<[string, string | undefined]> = [];
+    const ctx = {
+      model: { provider: "openai", id: "big", contextWindow: 500_000 },
+      getSystemPrompt: () => "p".repeat(400),
+      ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) },
+    };
+    handlers.get("agent_start")!({}, ctx);
+    handlers.get("agent_start")!({}, ctx);
+    // A tool counts its name, description and JSON schema: ceil((4 + 88 + 33) / 4) tokens for read.
+    assert.deepEqual(
+      statuses.map(([key, text]) => [key, JSON.parse(text!)]),
+      [
+        [
+          PI_T3_CONTEXT_BREAKDOWN_STATUS,
+          {
+            model: "openai/big",
+            fixed: [
+              { id: "systemPrompt", label: "System prompt", tokens: 100 },
+              { id: "systemTools", label: "System tools", tokens: 32 },
+              { id: "mcpTools", label: "MCP tools", tokens: 36 },
+            ],
+            compactionTokens: 500_000 - 16_384,
+          },
+        ],
+      ],
+    );
+
+    // Pi without these APIs reports nothing rather than guessing.
+    const bare = await load({});
+    const bareStatuses: Array<[string, string | undefined]> = [];
+    bare.handlers.get("agent_start")!(
+      {},
+      {
+        ...ctx,
+        ui: { setStatus: (key: string, text?: string) => bareStatuses.push([key, text]) },
+      },
+    );
+    assert.deepEqual(bareStatuses, []);
   });
 
   it("uses a prepared compaction only while its cut is still current", async () => {

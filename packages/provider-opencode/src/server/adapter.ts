@@ -273,6 +273,7 @@ function accumulateOpenCodeStepUsage(
 function openCodeContextUsage(
   lastStep: OpenCodeStepUsage | null,
   contextWindow: number | undefined,
+  autoCompactThreshold: number | undefined,
   completedAt: DateTime.Utc,
 ): Pick<OrchestrationV2ProviderTurn, "tokenUsage"> {
   if (lastStep === null) return {};
@@ -282,6 +283,7 @@ function openCodeContextUsage(
     tokenUsage: {
       usedTokens: inputTokens + tokens.output,
       maxTokens: contextWindow ?? null,
+      ...(autoCompactThreshold === undefined ? {} : { autoCompactThreshold }),
       inputTokens,
       cachedInputTokens: tokens.cache.read,
       outputTokens: tokens.output,
@@ -1584,10 +1586,16 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           runningUsageAt: DateTime.Utc | null = null,
         ) {
           const contextWindow = variantCache.get(turn.modelSelection.model.trim())?.contextWindow;
+          const autoCompactThreshold = autoCompactThresholdFor(turn.modelSelection.model);
           const providerTurn: OrchestrationV2ProviderTurn = {
             ...turn.providerTurn,
             ...(completedAt === null && runningUsageAt !== null
-              ? openCodeContextUsage(turn.usage.lastStep, contextWindow, runningUsageAt)
+              ? openCodeContextUsage(
+                  turn.usage.lastStep,
+                  contextWindow,
+                  autoCompactThreshold,
+                  runningUsageAt,
+                )
               : {}),
             nativeTurnRef:
               turn.nativeUserMessageId === null
@@ -1621,7 +1629,12 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                           reasoningTokens: turn.usage.reasoningTokens,
                           hasSubagents: turn.usage.hasSubagents,
                         },
-                  ...openCodeContextUsage(turn.usage.lastStep, contextWindow, completedAt),
+                  ...openCodeContextUsage(
+                    turn.usage.lastStep,
+                    contextWindow,
+                    autoCompactThreshold,
+                    completedAt,
+                  ),
                 }),
           };
           state.providerTurns.set(String(providerTurn.id), providerTurn);
@@ -2628,15 +2641,22 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                   yield* resolveRuntimeRequest(pending.nativeRequestId, "cancelled");
                 }
               }
-              // Prompts read the catalog only for variants; a completed turn needs its context window.
+              // Prompts read the catalog only for variants; a completed turn needs its context window and
+              // the compaction settings that say where OpenCode compacts.
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(turn.modelSelection.model);
               if (status === "completed" && turn.usage.lastStep !== null && parsedModel !== null) {
                 yield* restore(
-                  OpenCodeRuntime.readOpenCodeCatalogModel(
-                    client,
-                    parsedModel,
-                    undefined,
-                    variantCache,
+                  Effect.all(
+                    [
+                      OpenCodeRuntime.readOpenCodeCatalogModel(
+                        client,
+                        parsedModel,
+                        undefined,
+                        variantCache,
+                      ),
+                      readCompactionConfig(),
+                    ],
+                    { concurrency: "unbounded" },
                   ),
                 ).pipe(Effect.exit);
               }

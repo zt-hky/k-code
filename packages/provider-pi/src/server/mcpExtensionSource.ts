@@ -20,6 +20,8 @@ export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
 export const PI_T3_COMPACTION_POINT_STATUS = "t3-compaction-point";
+// The extension reports the fixed parts of the context window under this status key at every turn start.
+export const PI_T3_CONTEXT_BREAKDOWN_STATUS = "t3-context-breakdown";
 // Turns that status on; T3 sends it before each turn while background compaction is on.
 export const PI_T3_COMPACTION_POINT_COMMAND = "t3-compaction-point";
 // Pi's built-in compaction.reserveTokens.
@@ -55,6 +57,8 @@ const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
 const PREPARED_COMPACTION_COMMAND = ${JSON.stringify(PI_T3_PREPARED_COMPACTION_COMMAND)};
 const COMPACTION_POINT_STATUS = ${JSON.stringify(PI_T3_COMPACTION_POINT_STATUS)};
 const COMPACTION_POINT_COMMAND = ${JSON.stringify(PI_T3_COMPACTION_POINT_COMMAND)};
+const CONTEXT_BREAKDOWN_STATUS = ${JSON.stringify(PI_T3_CONTEXT_BREAKDOWN_STATUS)};
+const CHARS_PER_TOKEN = 4;
 const DEFAULT_COMPACTION_RESERVE_TOKENS = ${PI_DEFAULT_COMPACTION_RESERVE_TOKENS};
 const ANTHROPIC_FAST_MODE_MODELS = new Set(${JSON.stringify(PI_ANTHROPIC_FAST_MODE_MODELS)});
 const PI_SKILL_MENTION_PATTERN = new RegExp(${JSON.stringify(String.raw`(?<=(?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}((?:(?!${SCRIPT_PUNCTUATION.source})\S)+)`)}, "gu");
@@ -409,10 +413,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     },
   });
 
-  // Off until T3 asks, so the status exists only while background compaction is on.
-  let reportsCompactionPoint = false;
-  const reportCompactionPoint = (model, ctx, cleared = false) => {
-    if (!reportsCompactionPoint) return;
+  // Where Pi compacts the model's context by itself: its window minus the reserve. 0 when it never does or cannot say.
+  const compactionTokensFor = (model) => {
     const settings = typeof pi.getSettings === "function" ? pi.getSettings() : undefined;
     const compaction = settings?.compaction ?? {};
     const key = model === undefined ? undefined : model.provider + "/" + model.id;
@@ -420,13 +422,61 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       ? undefined
       : compaction.modelOverrides?.[key]?.reserveTokens ??
         compaction.reserveTokens ?? DEFAULT_COMPACTION_RESERVE_TOKENS;
-    const tokens = reserve === undefined ? 0 : (model.contextWindow ?? 0) - reserve;
+    return { key, tokens: reserve === undefined ? 0 : (model.contextWindow ?? 0) - reserve };
+  };
+
+  // Off until T3 asks, so the status exists only while background compaction is on.
+  let reportsCompactionPoint = false;
+  const reportCompactionPoint = (model, ctx, cleared = false) => {
+    if (!reportsCompactionPoint) return;
+    const { key, tokens } = compactionTokensFor(model);
     ctx.ui.setStatus(
       COMPACTION_POINT_STATUS,
       tokens > 0 || cleared ? JSON.stringify({ model: key, tokens, cleared: cleared || undefined }) : undefined,
     );
   };
-  pi.on("agent_start", (_event, ctx) => reportCompactionPoint(ctx.model, ctx));
+
+  // What every request carries besides the conversation, estimated from the prompt and the active tools'
+  // definitions (about four characters per token). Pi reports no per-part usage, so T3 treats the rest of
+  // the context as conversation.
+  let lastContextBreakdown;
+  const toolDefinitionChars = (tool) => {
+    let chars = (tool.name?.length ?? 0) + (tool.description?.length ?? 0);
+    try {
+      chars += JSON.stringify(tool.parameters ?? {}).length;
+    } catch {}
+    return chars;
+  };
+  const reportContextBreakdown = (ctx) => {
+    if (typeof ctx.getSystemPrompt !== "function" || typeof pi.getAllTools !== "function" || typeof pi.getActiveTools !== "function") return;
+    try {
+      const prompt = ctx.getSystemPrompt();
+      const active = new Set(pi.getActiveTools());
+      let toolChars = 0;
+      let mcpChars = 0;
+      for (const tool of pi.getAllTools()) {
+        if (!active.has(tool.name)) continue;
+        if (tool.name.startsWith("mcp__")) mcpChars += toolDefinitionChars(tool);
+        else toolChars += toolDefinitionChars(tool);
+      }
+      const fixed = [];
+      const add = (id, label, chars) => {
+        if (chars > 0) fixed.push({ id, label, tokens: Math.ceil(chars / CHARS_PER_TOKEN) });
+      };
+      add("systemPrompt", "System prompt", typeof prompt === "string" ? prompt.length : 0);
+      add("systemTools", "System tools", toolChars);
+      add("mcpTools", "MCP tools", mcpChars);
+      const { key, tokens } = compactionTokensFor(ctx.model);
+      const encoded = JSON.stringify({ model: key, fixed, compactionTokens: tokens > 0 ? tokens : undefined });
+      if (encoded === lastContextBreakdown) return;
+      lastContextBreakdown = encoded;
+      ctx.ui.setStatus(CONTEXT_BREAKDOWN_STATUS, encoded);
+    } catch {}
+  };
+  pi.on("agent_start", (_event, ctx) => {
+    reportCompactionPoint(ctx.model, ctx);
+    reportContextBreakdown(ctx);
+  });
   const invalidateCompaction = (model, ctx) => {
     const cleared = preparedCompaction !== undefined;
     preparedCompaction = undefined;

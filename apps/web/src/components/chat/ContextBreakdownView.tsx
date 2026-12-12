@@ -7,6 +7,10 @@ import { contextRowLabelMessage, type ContextBreakdownRow } from "./contextBreak
 const SEGMENT_CLASS: Readonly<Record<string, string>> = {
   systemPrompt: "bg-info",
   systemTools: "bg-success",
+  toolsAndOther: "bg-success",
+  mcpTools: "bg-success/60",
+  mcpInstructions: "bg-warning/60",
+  customAgents: "bg-info/60",
   systemContext: "bg-warning",
   instructionFiles: "bg-primary",
   skills: "bg-accent-foreground",

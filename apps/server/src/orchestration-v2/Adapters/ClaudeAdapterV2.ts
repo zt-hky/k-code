@@ -51,6 +51,10 @@ import {
   type ClaudeLedgerUsage,
   type ClaudeModelLedger,
 } from "../../provider/ClaudeTurnTokenUsage.ts";
+import {
+  claudeContextUsageReading,
+  type ClaudeContextUsageReading,
+} from "../../provider/ClaudeContextBreakdown.ts";
 import { toMcpElicitationResponse } from "../../provider/CodexMcpElicitation.ts";
 import {
   type CanUseTool,
@@ -312,6 +316,9 @@ const CLAUDE_AUTO_COMPACT_RESERVE_TOKENS = 33_000;
 
 // A /compact of a large session takes minutes; one still running after this is stuck.
 const CLAUDE_BACKGROUND_COMPACTION_TIMEOUT = "20 minutes";
+
+// Mid-turn breakdown reads, at most this often.
+const CLAUDE_CONTEXT_BREAKDOWN_REFRESH_MS = 5_000;
 
 // Claude Code's isEnvTruthy.
 function isClaudeEnvTruthy(value: string | undefined): boolean {
@@ -996,6 +1003,13 @@ export interface ClaudeAgentSdkQuerySession {
   }) => Effect.Effect<unknown, ClaudeAgentSdkQueryRunnerError>;
   /** Where Claude auto-compacts this session, or undefined with auto-compaction off. */
   readonly autoCompactThreshold?: Effect.Effect<number | undefined, ClaudeAgentSdkQueryRunnerError>;
+  /**
+   * Reads the per-category context window usage. `summary` answers locally; `full` counts each
+   * category with the token-count API. Fails on a CLI that predates `get_context_usage`.
+   */
+  readonly contextUsage?: (
+    detail: "summary" | "full",
+  ) => Effect.Effect<ClaudeContextUsageReading | undefined, ClaudeAgentSdkQueryRunnerError>;
   readonly listPermissionRules: Effect.Effect<
     ReadonlyArray<ClaudePermissionRule>,
     ClaudeAgentSdkQueryRunnerError
@@ -2449,6 +2463,11 @@ export const layerQueryRunner: Layer.Layer<
             usage.isAutoCompactEnabled ? usage.autoCompactThreshold : undefined,
           ),
         ),
+        contextUsage: (detail) =>
+          Effect.tryPromise({
+            try: () => queryRuntime.getContextUsage({ detail }),
+            catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+          }).pipe(Effect.map(claudeContextUsageReading)),
         listPermissionRules: Effect.tryPromise({
           try: () => sendClaudeControlRequest(queryRuntime, { subtype: "list_permission_rules" }),
           catch: (cause) => queryRunnerError(cause, "listPermissionRules"),
@@ -7213,6 +7232,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // session once per turn. Only background compaction uses it: token usage leaves it out.
         const autoCompactThresholds = new Map<string, number>();
         const autoCompactThresholdReads = new WeakSet<ActiveClaudeTurnContext>();
+        // Per-category context breakdown last read from each live session (Claude's `/context`).
+        const contextReadings = new Map<string, ClaudeContextUsageReading>();
+        const lastTokenUsages = new WeakMap<
+          ActiveClaudeTurnContext,
+          NonNullable<OrchestrationV2ProviderTurn["tokenUsage"]>
+        >();
+        const contextUsageRefreshes = new WeakMap<
+          ActiveClaudeTurnContext,
+          { inFlight: boolean; at: number }
+        >();
+        // Queries whose CLI predates get_context_usage.
+        const unsupportedContextUsage = new WeakSet<object>();
         const goalCheckedTurns = new Set<string>();
         // Background subagents can finish after root settlement; retain their registry for wake evidence and hydration.
         const sessionSubagentsByTaskId = yield* Ref.make(new Map<string, ActiveClaudeSubagent>());
@@ -7786,6 +7817,90 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           });
         });
 
+        // The cached reading rides every usage update of its session's turns.
+        const publishTokenUsage = Effect.fnUntraced(function* (
+          context: ActiveClaudeTurnContext,
+          usage: NonNullable<OrchestrationV2ProviderTurn["tokenUsage"]>,
+        ) {
+          lastTokenUsages.set(context, usage);
+          const reading = contextReadings.get(context.nativeThreadId);
+          const tokenUsage =
+            reading === undefined
+              ? usage
+              : {
+                  ...usage,
+                  contextBreakdown: reading.breakdown,
+                  ...(usage.autoCompactThreshold === undefined &&
+                  reading.autoCompactThreshold !== undefined
+                    ? { autoCompactThreshold: reading.autoCompactThreshold }
+                    : {}),
+                };
+          yield* emitProviderEvent({
+            type: "provider_turn.updated",
+            driver: CLAUDE_PROVIDER,
+            threadId: context.input.threadId,
+            providerTurn: {
+              id: context.providerTurnId,
+              providerThreadId: context.input.providerThread.id,
+              nodeId: context.input.rootNodeId,
+              runAttemptId: context.input.attemptId,
+              nativeTurnRef: {
+                driver: CLAUDE_PROVIDER,
+                nativeId: context.nativeTurnId,
+                strength: "strong",
+              },
+              ordinal: context.providerTurnOrdinal,
+              status: "running",
+              startedAt: context.startedAt,
+              completedAt: null,
+              tokenUsage,
+              ...(context.executedModel === undefined ? {} : { model: context.executedModel }),
+            },
+          });
+        });
+
+        // Reads the live session's per-category breakdown into the cache and, while the turn runs,
+        // republishes its usage with it. A CLI without get_context_usage is not asked again.
+        const refreshContextUsage = Effect.fnUntraced(function* (
+          context: ActiveClaudeTurnContext,
+          detail: "summary" | "full",
+        ) {
+          const live = yield* Ref.get(queryContext);
+          const read = live?.query.contextUsage;
+          if (
+            live === null ||
+            read === undefined ||
+            live.nativeThreadId !== context.nativeThreadId ||
+            unsupportedContextUsage.has(live.query)
+          ) {
+            return;
+          }
+          const reading = yield* read(detail).pipe(
+            Effect.timeoutOption("15 seconds"),
+            Effect.map(Option.getOrUndefined),
+            Effect.catch(() =>
+              Effect.sync(() => {
+                unsupportedContextUsage.add(live.query);
+                return undefined;
+              }),
+            ),
+          );
+          if (reading === undefined) return;
+          // A selection applied meanwhile makes the answer stale.
+          const current = yield* Ref.get(queryContext);
+          if (current?.query !== live.query) return;
+          contextReadings.set(context.nativeThreadId, reading);
+          if ((yield* Ref.get(activeTurn)) !== context) return;
+          yield* publishTokenUsage(
+            context,
+            lastTokenUsages.get(context) ?? {
+              usedTokens: reading.usedTokens,
+              maxTokens: reading.maxTokens,
+              updatedAt: DateTime.formatIso(yield* DateTime.now),
+            },
+          );
+        });
+
         // Usage without input is a placeholder, not a context measurement.
         const emitContextUsage = Effect.fnUntraced(function* (
           context: ActiveClaudeTurnContext,
@@ -7852,28 +7967,23 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               );
             }
           }
-          yield* emitProviderEvent({
-            type: "provider_turn.updated",
-            driver: CLAUDE_PROVIDER,
-            threadId: context.input.threadId,
-            providerTurn: {
-              id: context.providerTurnId,
-              providerThreadId: context.input.providerThread.id,
-              nodeId: context.input.rootNodeId,
-              runAttemptId: context.input.attemptId,
-              nativeTurnRef: {
-                driver: CLAUDE_PROVIDER,
-                nativeId: context.nativeTurnId,
-                strength: "strong",
-              },
-              ordinal: context.providerTurnOrdinal,
-              status: "running",
-              startedAt: context.startedAt,
-              completedAt: null,
-              tokenUsage,
-              ...(context.executedModel === undefined ? {} : { model: context.executedModel }),
-            },
-          });
+          yield* publishTokenUsage(context, tokenUsage);
+          // Throttled; the summary answers locally, without API calls.
+          const refresh = contextUsageRefreshes.get(context) ?? { inFlight: false, at: 0 };
+          contextUsageRefreshes.set(context, refresh);
+          const nowMs = DateTime.toEpochMillis(now);
+          if (!refresh.inFlight && nowMs - refresh.at >= CLAUDE_CONTEXT_BREAKDOWN_REFRESH_MS) {
+            refresh.inFlight = true;
+            refresh.at = nowMs;
+            yield* refreshContextUsage(context, "summary").pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  refresh.inFlight = false;
+                }),
+              ),
+              Effect.forkIn(sessionScope),
+            );
+          }
         });
 
         // Claude has no recovered frame; the next assistant message proves recovery.
@@ -13971,6 +14081,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             if (context === (yield* Ref.get(activeTurn))) {
               yield* announceMcpSignIns(liveQuery, context);
             }
+            // The turn has settled: read the breakdown before its last usage is published.
+            yield* refreshContextUsage(context, "summary").pipe(
+              Effect.timeoutOption("5 seconds"),
+              Effect.ignore,
+            );
             const contextUsage = context.streamUsage?.usage ?? context.compactionTokens;
             if (resultsReportingNewContextWindow.has(message) && contextUsage !== undefined) {
               yield* emitContextUsage(context, contextUsage);

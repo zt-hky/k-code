@@ -172,8 +172,8 @@ Type `/` for commands or `$` for skills from the selected environment and provid
 - `/compact` reduces context usage when supported by the provider.
 - `/clear` starts a fresh provider session in the same thread (earlier messages and diffs stay visible above a **New session** divider).
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
-- `/context` (or **Context window** in the command palette) shows how full the thread's context window is and, where the provider reports it, what fills it: system prompt, tools, instruction files, skills, and the conversation. To keep the meter in thread details, turn on **Settings → Appearance → Thread details → Context window**; clicking it opens the same details. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
-- `/plan` switches the next messages to plan mode where the provider supports it; `/new` starts a new thread and `/resume` picks up an earlier agent session.
+- `/context` (or **Context window** in the command palette) shows how full the thread's context window is and, where the provider reports it, what fills it: system prompt, tools, instruction files, skills, and the conversation. Thread details shows the same split with when it last updated; hide it under **Settings → Appearance → Thread details → Context window**. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
+- **Modes** in the composer controls gathers per-thread options: **Plan mode** (where the provider supports it; `/plan` does the same), **Loop**, **Context window**, **Resume an earlier session** and **Start a fresh session**. Its label shows what is on, such as **Plan** or **Loop ×3**. `/new` starts a new thread and `/resume` picks up an earlier agent session.
 
 ## Goals
 
@@ -186,8 +186,8 @@ With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `
 
 ## Loop
 
-Loop repeats a message after each turn, with any provider. Choose **Loop** in the
-composer controls and pick how many runs, or send `/loop` for until stopped or
+Loop repeats a message after each turn, with any provider. Open **Modes** in the
+composer controls, choose **Loop** and pick how many runs, or send `/loop` for until stopped or
 `/loop 5` for five runs. The next message you send becomes the loop prompt, and
 it is sent again each time the thread's turn completes. A line at the end of the
 thread shows the run count with **Stop loop**.

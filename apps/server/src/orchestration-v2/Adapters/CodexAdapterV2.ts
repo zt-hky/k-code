@@ -322,10 +322,16 @@ function canReuseCodexContextUsage(previous: ModelSelection, next: ModelSelectio
 export function codexProviderTurnTokenUsage(
   tokenUsage: CodexSchema.V2ThreadTokenUsageUpdatedNotification["tokenUsage"],
   updatedAt: string,
+  /** The config's `model_auto_compact_token_limit`; Codex states no default over the protocol. */
+  autoCompactThreshold?: number,
 ) {
   return {
     usedTokens: Math.max(0, tokenUsage.last.totalTokens),
     maxTokens: tokenUsage.modelContextWindow ?? null,
+    ...(autoCompactThreshold === undefined ||
+    autoCompactThreshold >= (tokenUsage.modelContextWindow ?? Number.POSITIVE_INFINITY)
+      ? {}
+      : { autoCompactThreshold }),
     inputTokens: Math.max(0, tokenUsage.last.inputTokens),
     cachedInputTokens: Math.max(0, tokenUsage.last.cachedInputTokens),
     outputTokens: Math.max(0, tokenUsage.last.outputTokens),
@@ -2632,6 +2638,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         // By server name: the shared app-server signs a server in for every thread at once.
         const mcpSignIns = new Map<string, CodexMcpSignIn>();
         const turnTokenUsageByThread = new Map<string, CodexTurnTokenUsageState>();
+        // Where a thread's config says Codex compacts, by native thread id; absent when it sets no limit.
+        const autoCompactLimitByThread = new Map<string, number>();
         const usageStateForThread = (nativeThreadId: string) => {
           let state = turnTokenUsageByThread.get(nativeThreadId);
           if (!state) {
@@ -5926,6 +5934,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 tokenUsage: codexProviderTurnTokenUsage(
                   payload.tokenUsage,
                   DateTime.formatIso(now),
+                  autoCompactLimitByThread.get(payload.threadId),
                 ),
               },
             });
@@ -8791,6 +8800,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 withAppServerDeadline("config/read"),
               );
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
+            const configuredCompactLimit = config?.model_auto_compact_token_limit;
+            // The limit counts the whole context only under the default scope; the other scope
+            // excludes a prefix, so it cannot be compared with the context fill.
+            if (config !== undefined) {
+              if (
+                configuredCompactLimit != null &&
+                configuredCompactLimit > 0 &&
+                config.model_auto_compact_token_limit_scope !== "body_after_prefix"
+              ) {
+                autoCompactLimitByThread.set(threadId, Math.trunc(configuredCompactLimit));
+              } else {
+                autoCompactLimitByThread.delete(threadId);
+              }
+            }
             const mcpServerNames =
               config === undefined ? undefined : codexMcpServerNames(config.mcp_servers);
             const pinned = loadedConfig.get(threadId);
@@ -10734,6 +10757,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               );
               turnTokenUsageByThread.delete(threadId);
+              autoCompactLimitByThread.delete(threadId);
               return {
                 providerThread: {
                   ...threadInput.providerThread,

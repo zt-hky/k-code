@@ -5010,7 +5010,7 @@ describe("AcpAdapterV2", () => {
           Array.from({ length: noticed }, () => ({
             message:
               "MCP servers skipped: linear, sentry\n\n" +
-              "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. " +
+              "This agent does not accept MCP servers that connect over HTTP, so K-code left them out of this session. " +
               "Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
             level: "warning",
           })),
@@ -5095,6 +5095,7 @@ describe("AcpAdapterV2", () => {
     const openUsageSession = (
       name: string,
       readLiveSessionState: NonNullable<AcpAdapterV2Flavor["readLiveSessionState"]>,
+      environment: Record<string, string> = { T3_ACP_EMIT_USAGE: "1" },
     ) =>
       Effect.gen(function* () {
         const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -5113,7 +5114,7 @@ describe("AcpAdapterV2", () => {
             makeRuntime: makeMockRuntime({
               childProcessSpawner,
               mockAgentPath,
-              environment: { T3_ACP_EMIT_USAGE: "1" },
+              environment,
             }),
           },
           selfInvocation,
@@ -5154,7 +5155,23 @@ describe("AcpAdapterV2", () => {
             ),
           );
         });
-        return { providerThread, runTurn };
+        return {
+          providerThread,
+          runTurn,
+          runtime,
+          startTurn: Effect.gen(function* () {
+            yield* runtime.startTurn(
+              makeTurnInput({
+                threadId,
+                providerThread,
+                instanceId,
+                runtimePolicy,
+                now: yield* DateTime.now,
+                ordinal: 1,
+              }),
+            );
+          }),
+        };
       });
 
     it.effect("shows the context and serving account of an idle session before any turn", () =>
@@ -5266,6 +5283,36 @@ describe("AcpAdapterV2", () => {
             { usedTokens: 2_600, maxTokens: 10_000, contextBreakdown: breakdown },
           ],
         );
+      }).pipe(Effect.provide(layerTest), Effect.scoped),
+    );
+
+    it.effect("refreshes the live context on a timer while the agent sends nothing", () =>
+      Effect.gen(function* () {
+        let liveTokens: number | undefined;
+        const { runtime, startTurn } = yield* openUsageSession(
+          "live-timer",
+          (_sessionId, options) =>
+            Effect.sync(() =>
+              options?.force === true || liveTokens === undefined
+                ? undefined
+                : { contextUsage: { usedTokens: liveTokens } },
+            ),
+          { T3_ACP_HANG_PROMPT_FOREVER: "1" },
+        );
+        const refreshed = yield* runtime.events.pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "provider_thread.updated" &&
+              event.providerThread.contextUsage?.usedTokens === 4_200,
+          ),
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.forkScoped,
+        );
+        yield* startTurn;
+        liveTokens = 4_200;
+        yield* TestClock.adjust("2 seconds");
+        assert.lengthOf(Array.from(yield* Fiber.join(refreshed)), 1);
       }).pipe(Effect.provide(layerTest), Effect.scoped),
     );
   });

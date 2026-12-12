@@ -123,6 +123,30 @@ describe("CodexAdapterV2 context usage", () => {
       updatedAt: "2026-08-29T00:00:00.000Z",
     });
   });
+
+  it("carries the configured auto-compact limit only while it fits inside the window", () => {
+    const tokens = {
+      totalTokens: 10,
+      inputTokens: 8,
+      cachedInputTokens: 0,
+      outputTokens: 2,
+      reasoningOutputTokens: 0,
+    };
+    const usage = { total: tokens, last: tokens, modelContextWindow: 200_000 };
+    const at = "2026-08-29T00:00:00.000Z";
+    assert.equal(
+      CodexAdapterV2.codexProviderTurnTokenUsage(usage, at, 150_000).autoCompactThreshold,
+      150_000,
+    );
+    assert.notProperty(
+      CodexAdapterV2.codexProviderTurnTokenUsage(usage, at),
+      "autoCompactThreshold",
+    );
+    assert.notProperty(
+      CodexAdapterV2.codexProviderTurnTokenUsage(usage, at, 200_000),
+      "autoCompactThreshold",
+    );
+  });
 });
 
 describe("CodexAdapterV2 assistant message streaming", () => {

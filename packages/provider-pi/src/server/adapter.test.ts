@@ -62,6 +62,7 @@ import { loadMcpBridge } from "./mcpBridge.testkit.ts";
 import {
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
+  PI_T3_CONTEXT_BREAKDOWN_STATUS,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
@@ -3666,6 +3667,67 @@ describe("PiAdapterV2", () => {
         { inputTokens: 50_668, cachedInputTokens: 40_101 },
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "carries the extension's fixed-context estimate and compaction point on token usage",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        fake.queueState({
+          sessionFile: FAKE_SESSION_FILE,
+          model: { provider: "anthropic", id: "large", contextWindow: 1_000_000 },
+        });
+        const { runtime, takeEvent } = yield* openRuntime(fake);
+        const providerThread = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        yield* startTurn(runtime, providerThread);
+        yield* fake.takeRequest("prompt");
+        yield* fake.emit({ type: "response", command: "prompt", success: true });
+        yield* fake.emit({ type: "agent_start" });
+        const report = (statusText: string) =>
+          fake.emit({
+            type: "extension_ui_request",
+            method: "setStatus",
+            statusKey: PI_T3_CONTEXT_BREAKDOWN_STATUS,
+            statusText,
+          });
+        // A report that does not decode is dropped, never shown wrong.
+        yield* report("not json");
+        yield* report(
+          JSON.stringify({
+            model: "anthropic/large",
+            fixed: [
+              { id: "systemPrompt", label: "System prompt", tokens: 4_000 },
+              { id: "mcpTools", label: "MCP tools", tokens: 1_500 },
+            ],
+            compactionTokens: 983_616,
+          }),
+        );
+        yield* fake.emit({ type: "message_start", message: { role: "assistant" } });
+        yield* fake.emit({
+          type: "message_update",
+          usage: { input: 20_000, totalTokens: 20_000 },
+          assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "ok" },
+        });
+        const live = yield* takeEvent(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.tokenUsage !== undefined,
+        );
+        const tokenUsage =
+          live.type === "provider_turn.updated" ? live.providerTurn.tokenUsage : undefined;
+        assert.equal(tokenUsage?.usedTokens, 20_000);
+        assert.equal(tokenUsage?.autoCompactThreshold, 983_616);
+        assert.deepEqual(tokenUsage?.contextBreakdown, {
+          fixed: [
+            { id: "systemPrompt", label: "System prompt", tokens: 4_000 },
+            { id: "mcpTools", label: "MCP tools", tokens: 1_500 },
+          ],
+        });
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.effect("does not reconcile a replacement session tree as a native rewind", () =>

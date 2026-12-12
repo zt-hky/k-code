@@ -14,7 +14,8 @@ import {
   type SessionPin,
   sessionPinCommandText,
 } from "@t3tools/client-runtime/sessionPin";
-import { ChevronDownIcon } from "lucide-react";
+import { useAtom } from "@effect/atom-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import {
   collectProviderUsageLimits,
   type LimitPace,
@@ -36,7 +37,7 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatRelativeTimeLabel, formatUpcomingTimestamp } from "../../timestampFormat";
 import { redactedPlaceholder, RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import {
@@ -52,6 +53,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ContextBreakdownBar, ContextBreakdownList } from "./ContextBreakdownView";
+import { contextBreakdownExpandedAtom } from "../contextWindowDialogState";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { deriveContextBreakdown } from "./contextBreakdown.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
@@ -275,6 +278,9 @@ export function ThreadDetailsContext({
   const formattingLocale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
   const breakdown = usage.contextBreakdown != null ? deriveContextBreakdown(usage) : null;
+  const nowMinute = useNowMinute();
+  const when = formatRelativeTimeLabel(usage.updatedAt, Date.parse(`${nowMinute}:00Z`), m);
+  const [breakdownExpanded, setBreakdownExpanded] = useAtom(contextBreakdownExpandedAtom);
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -322,9 +328,30 @@ export function ThreadDetailsContext({
           }
         />
       </div>
-      {breakdown !== null ? (
-        <ContextBreakdownList rows={breakdown.rows} className="px-2.5 pt-1.5 pb-1" />
-      ) : null}
+      <Collapsible
+        open={breakdown !== null && breakdownExpanded}
+        onOpenChange={setBreakdownExpanded}
+      >
+        <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-1 text-xs">
+          {breakdown !== null ? (
+            <CollapsibleTrigger className="group flex items-center gap-1 text-muted-foreground hover:text-foreground">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3.5 transition-transform rtl:-scale-x-100 group-data-panel-open:rotate-90 motion-reduce:transition-none"
+              />
+              {gt({ context: "toggle for what fills the context window" })`Breakdown`}
+            </CollapsibleTrigger>
+          ) : (
+            <span />
+          )}
+          <span className="text-muted-foreground">{gt`Updated ${{ when }}`}</span>
+        </div>
+        {breakdown !== null ? (
+          <CollapsiblePanel>
+            <ContextBreakdownList rows={breakdown.rows} className="px-2.5 pb-1.5" />
+          </CollapsiblePanel>
+        ) : null}
+      </Collapsible>
     </ThreadDetailsSection>
   );
 }

@@ -3986,6 +3986,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       "mcpServerStatus" | "readMcpResource" | "callMcpTool"
     > &
       Partial<Pick<ClaudeAdapterV2.ClaudeAgentSdkQuerySession, "listPermissionRules">>;
+    readonly contextUsage?: ClaudeAdapterV2.ClaudeAgentSdkQuerySession["contextUsage"];
     readonly environment?: NodeJS.ProcessEnv;
     readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
     readonly subagentLaunchToolUseId?: string;
@@ -4175,6 +4176,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
                 reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
                 listPermissionRules: options?.mcp?.listPermissionRules ?? Effect.succeed([]),
+                ...(options?.contextUsage === undefined
+                  ? {}
+                  : { contextUsage: options.contextUsage }),
                 stopTask: options?.stopTask ?? (() => Effect.void),
                 interrupt: options?.interrupt ?? Effect.void,
                 close: options?.close?.(sdkMessages) ?? Effect.void,
@@ -9574,6 +9578,115 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         ),
         [117_000, 117_000, 117_000, 117_000],
       );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("publishes Claude's context breakdown with the turn's token usage", () =>
+    Effect.gen(function* () {
+      const requestedDetails: Array<"summary" | "full"> = [];
+      const harness = yield* makeWakeHarnessWithOptions({
+        contextUsage: (detail) =>
+          Effect.sync(() => {
+            requestedDetails.push(detail);
+            return {
+              breakdown: {
+                fixed: [
+                  { id: "systemPrompt", label: "System prompt", tokens: 300 },
+                  { id: "mcpTools", label: "MCP tools", tokens: 200 },
+                ],
+              },
+              usedTokens: 1_211,
+              maxTokens: 200_000,
+              autoCompactThreshold: 167_000,
+            };
+          }),
+      });
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-context-breakdown"),
+          text: "Continue.",
+          attachments: [],
+        }),
+      );
+      const startUsage = {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_creation_input_tokens: 200,
+        cache_read_input_tokens: 1_000,
+      };
+      for (const frame of [
+        usageStreamFrame({
+          type: "message_start",
+          message: { id: "msg_native", usage: startUsage },
+        }),
+        usageSnapshotFrame("msg_native", "00000000-0000-4000-8000-000000000690", startUsage),
+        makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000691", result: "Done." }),
+      ]) {
+        yield* Queue.offer(harness.sdkMessages, frame);
+      }
+      const terminal = yield* Queue.take(harness.terminalReceipts);
+      assert.equal(terminal.status, "completed");
+      const usages = harness.events.flatMap((event) =>
+        event.type === "provider_turn.updated" && event.providerTurn.tokenUsage
+          ? [event.providerTurn.tokenUsage]
+          : [],
+      );
+      const last = usages.at(-1);
+      assert.deepEqual(last?.contextBreakdown, {
+        fixed: [
+          { id: "systemPrompt", label: "System prompt", tokens: 300 },
+          { id: "mcpTools", label: "MCP tools", tokens: 200 },
+        ],
+      });
+      assert.equal(last?.autoCompactThreshold, 167_000);
+      assert.equal(last?.usedTokens, 1_211);
+      assert.isTrue(requestedDetails.length > 0 && requestedDetails.every((d) => d === "summary"));
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps reporting usage without a breakdown when the CLI lacks get_context_usage", () =>
+    Effect.gen(function* () {
+      let requests = 0;
+      const harness = yield* makeWakeHarnessWithOptions({
+        contextUsage: () =>
+          Effect.suspend(() => {
+            requests += 1;
+            return Effect.fail(
+              new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
+                method: "getContextUsage",
+                cause: "unsupported control request",
+              }),
+            );
+          }),
+      });
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-context-breakdown-unsupported"),
+          text: "Continue.",
+          attachments: [],
+        }),
+      );
+      const startUsage = { input_tokens: 10, output_tokens: 1 };
+      for (const frame of [
+        usageStreamFrame({
+          type: "message_start",
+          message: { id: "msg_native", usage: startUsage },
+        }),
+        usageSnapshotFrame("msg_native", "00000000-0000-4000-8000-000000000692", startUsage),
+        makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000693", result: "Done." }),
+      ]) {
+        yield* Queue.offer(harness.sdkMessages, frame);
+      }
+      const terminal = yield* Queue.take(harness.terminalReceipts);
+      assert.equal(terminal.status, "completed");
+      assert.deepEqual(reportedContextTokens(harness.events), [11]);
+      assert.equal(requests, 1);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

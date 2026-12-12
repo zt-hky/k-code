@@ -81,9 +81,9 @@ mobile apps.
 
 ## What carries over
 
-- **Plan**: type `/plan` in the composer to plan before any code changes; Oh My Pi's plan
-  becomes a plan card you can implement. A banner shows while plan mode is on; type `/plan`
-  again or dismiss the banner to go back to building.
+- **Plan**: choose **Modes → Plan mode** in the composer (or type `/plan`) to plan before any
+  code changes; Oh My Pi's plan becomes a plan card you can implement. A banner shows while plan
+  mode is on; untick it, type `/plan` again or dismiss the banner to go back to building.
 - **Slash commands**: Oh My Pi's `/compact`, `/effort`, `/fast`, `/handoff`, `/review`, `/todo`
   and the rest it offers over ACP appear in the `/` menu. Terminal-only ones are covered by K-code's
   own `/plan`, `/new` (new thread), `/resume` (earlier sessions), `/clear` and `/btw`.
@@ -113,10 +113,11 @@ mobile apps.
   `/session pin <account>` for another one; while the agent is working, the switch waits for the
   next turn. Emails stay hidden unless **Settings → General → Show account emails** is on. The
   mobile usage panel marks the pinned account.
-- **Context usage**: the context ring updates while the agent works and shows right after you
-  reopen a thread, and the context details split it into system prompt, tools, instruction files,
-  skills, and the conversation. The split of the fixed parts needs Oh My Pi 19.4.7 or later. The
-  pinned account also updates during a turn.
+- **Context usage**: context usage refreshes about every two seconds while the agent works and
+  shows right after you reopen a thread. Thread details and `/context` split it into system
+  prompt, tools, instruction files, skills, and the conversation; before Oh My Pi 19.4.7 the
+  system prompt is estimated and tools are grouped as **Tools and other**. The pinned account also
+  updates during a turn.
 - **Retries**: when Oh My Pi retries a failed model request on its own, the turn shows the retry
   with its attempt number and delay.
 - **Auto-compaction**: turn it off in the provider settings to stop Oh My Pi compacting a

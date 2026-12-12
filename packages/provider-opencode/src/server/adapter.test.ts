@@ -1101,6 +1101,7 @@ describe("OpenCodeAdapterV2", () => {
         let promptId = "";
         const harness = yield* makeOpenCodeRuntimeHarness(`usage-${ending}`, "root", {
           event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+          config: { get: async () => ({ data: {} }) },
           provider: {
             list: async () => ({
               data: {
@@ -1237,6 +1238,8 @@ describe("OpenCodeAdapterV2", () => {
         if (ending === "completed") {
           assert.equal(completed?.providerTurn.tokenUsage?.usedTokens, 22);
           assert.equal(completed?.providerTurn.tokenUsage?.maxTokens, 200_000);
+          // OpenCode compacts once the context passes the window minus its output reserve (8k here).
+          assert.equal(completed?.providerTurn.tokenUsage?.autoCompactThreshold, 192_000);
         }
       }).pipe(Effect.provide(layerSession)),
   );

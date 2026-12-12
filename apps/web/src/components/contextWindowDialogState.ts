@@ -14,6 +14,12 @@ export const contextWindowDialogThreadKeyAtom = Atom.make<string | null>(null).p
   Atom.withLabel("context-window:dialog-thread"),
 );
 
+/** Whether thread details shows the context breakdown; it stays as set across threads. */
+export const contextBreakdownExpandedAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("context-window:breakdown-expanded"),
+);
+
 export function openContextWindowDialog(threadRef: ScopedThreadRef): void {
   appAtomRegistry.set(contextWindowDialogThreadKeyAtom, scopedThreadKey(threadRef));
 }

@@ -189,6 +189,7 @@ const ACP_BUSY_PROMPT_RETRY_INTERVAL: Duration.Input = "1 second";
 const ACP_LOADED_COMMANDS_WAIT: Duration.Input = "2 seconds";
 const ACP_PROMPT_INACTIVITY_SLICE_MILLIS = 60_000;
 const ACP_HOST_SLEEP_TOLERANCE_MILLIS = 10_000;
+const ACP_LIVE_SESSION_STATE_POLL_MILLIS = 2_000;
 
 // pi-agent-core agents (oh-my-pi) end a turn while background work runs and reject
 // prompts until it finishes; the prompt is resent rather than failing the turn.
@@ -2354,6 +2355,8 @@ interface ActiveAcpTurn {
   lastProgressAt: number;
   lastBackgroundProgressTokens: ReadonlyArray<string> | undefined;
   inactivityWatchdog: Fiber.Fiber<void> | undefined;
+  /** Refreshes the flavor's live session state on a timer while the turn runs. */
+  liveStateFiber: Fiber.Fiber<void> | undefined;
   inactivityOutcomeCheck: AcpPromptOutcomeCheck | undefined;
   /** The outcome check of the turn's first prompt, which later prompt-steers build on. */
   turnOutcomeCheck: AcpPromptOutcomeCheck | undefined;
@@ -8331,6 +8334,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           return changed;
         });
 
+        // Agents write live state between ACP updates (a long tool call sends none), so a running
+        // turn also refreshes on a timer. Spans per tick would flood traces, hence fnUntraced.
+        const pollLiveSessionState = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          while (!context.finalized) {
+            yield* Effect.sleep(ACP_LIVE_SESSION_STATE_POLL_MILLIS);
+            if (context.finalized || context.promptSettled) continue;
+            if (yield* applyLiveSessionState(context, context.nativeThreadId, false)) {
+              yield* publishProviderThreadState(context.nativeThreadId, context);
+            }
+          }
+        });
+
         /** Lets a thread that is not running show the context and account its session file records. */
         const withLiveSessionState = Effect.fnUntraced(function* (
           sessionId: string,
@@ -11468,6 +11483,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           if (watchdog !== undefined) {
             yield* Fiber.interrupt(watchdog).pipe(Effect.forkDetach, Effect.asVoid);
           }
+          const liveStateFiber = context.liveStateFiber;
+          context.liveStateFiber = undefined;
+          if (liveStateFiber !== undefined) {
+            yield* Fiber.interrupt(liveStateFiber).pipe(Effect.forkDetach, Effect.asVoid);
+          }
           const directStopQuarantine = yield* Ref.get(stoppedRunQuarantine);
           if (flavor.subagentsIdleOnTurnCompletion === true) {
             for (const subagent of context.subagents.values()) {
@@ -12925,6 +12945,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               lastProgressAt: 0,
               lastBackgroundProgressTokens: undefined,
               inactivityWatchdog: undefined,
+              liveStateFiber: undefined,
               inactivityOutcomeCheck: undefined,
               turnOutcomeCheck: undefined,
               steerBoundary: flavor.promptSteerBoundary?.(),
@@ -13130,6 +13151,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 promptInactivityTimeoutMillis,
                 promptDispatched,
               ).pipe(Effect.forkIn(sessionScope));
+            }
+            if (flavor.readLiveSessionState !== undefined && context.liveStateFiber === undefined) {
+              context.liveStateFiber = yield* pollLiveSessionState(context).pipe(
+                Effect.forkIn(sessionScope),
+              );
             }
             const compactSession = isCompactionMessage(turnInput.message)
               ? flavor.compactSession

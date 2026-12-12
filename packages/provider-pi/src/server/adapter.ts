@@ -1,3 +1,4 @@
+import { parsePiContextBreakdownStatus, type PiContextBreakdown } from "./contextBreakdown.ts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
@@ -84,6 +85,7 @@ import {
   PI_FILE_CHANGE_TOOLS,
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
+  PI_T3_CONTEXT_BREAKDOWN_STATUS,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
@@ -748,6 +750,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
       // Where Pi compacts for its current model; null while unreported or auto-compaction is off.
       // Only background compaction reads it, so usage and the context meter stay as before.
       let compactionPoint: { readonly model: string; readonly tokens: number } | null = null;
+      // What every request carries and where Pi compacts, as the extension last reported them at a turn start.
+      let contextBreakdown: PiContextBreakdown | null = null;
       // Models a copy without extensions cannot load, such as ones an extension registers.
       const copyUnsupportedModels = new Set<string>();
       const modelContextWindows = new Map<string, number>();
@@ -1113,6 +1117,22 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           ),
       );
 
+      // Pi compacts by itself at the reported point. Models a background-compaction copy cannot load are left
+      // out so the scheduler never prepares a compaction for a session it cannot copy.
+      const piContextReport = () =>
+        contextBreakdown === null
+          ? {}
+          : {
+              ...(contextBreakdown.compactionTokens === undefined ||
+              (contextBreakdown.model !== undefined &&
+                copyUnsupportedModels.has(contextBreakdown.model))
+                ? {}
+                : { autoCompactThreshold: contextBreakdown.compactionTokens }),
+              ...(contextBreakdown.fixed.length === 0
+                ? {}
+                : { contextBreakdown: { fixed: contextBreakdown.fixed } }),
+            };
+
       const tokenUsageFromStats = (
         stats: unknown,
         fallbackUsedTokens: number | null,
@@ -1126,7 +1146,13 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         if (usedTokens === undefined || maxTokens === undefined || maxTokens === 0)
           return undefined;
         // Stats `tokens` are whole-session totals; the breakdown comes from the turn's last message.
-        return { usedTokens, maxTokens, ...messageUsage, updatedAt: DateTime.formatIso(updatedAt) };
+        return {
+          usedTokens,
+          maxTokens,
+          ...messageUsage,
+          ...piContextReport(),
+          updatedAt: DateTime.formatIso(updatedAt),
+        };
       };
 
       const readTokenUsage = (turn: ActivePiTurn, updatedAt: DateTime.Utc) =>
@@ -1173,6 +1199,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 usedTokens,
                 maxTokens: contextWindow,
                 ...turn.lastMessageUsage,
+                ...piContextReport(),
                 updatedAt: DateTime.formatIso(updatedAt),
               },
             },
@@ -2398,6 +2425,12 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         }
         // A native wake may wait for a turn owner; status belongs to the live session immediately.
         if (event["type"] === "extension_ui_request" && event["method"] === "setStatus") {
+          if (recordString(event, "statusKey") === PI_T3_CONTEXT_BREAKDOWN_STATUS) {
+            const text = recordString(event, "statusText");
+            contextBreakdown =
+              text === undefined ? null : (parsePiContextBreakdownStatus(text) ?? null);
+            return;
+          }
           if (recordString(event, "statusKey") === PI_T3_COMPACTION_POINT_STATUS) {
             const point = Option.getOrUndefined(
               decodePiJson(recordString(event, "statusText") ?? ""),
@@ -3581,6 +3614,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             baselineThinking = null;
             contextWindow = null;
             compactionPoint = null;
+            contextBreakdown = null;
             const lifecycle =
               resumeId != null && existing !== undefined
                 ? reportingResume(
