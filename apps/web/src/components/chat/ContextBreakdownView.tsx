@@ -29,7 +29,7 @@ function segmentClass(row: ContextBreakdownRow): string {
   return SEGMENT_CLASS[row.id] ?? "bg-muted-foreground";
 }
 
-export function useContextRowLabel(): (row: Pick<ContextBreakdownRow, "id" | "label">) => string {
+function useContextRowLabel(): (row: Pick<ContextBreakdownRow, "id" | "label">) => string {
   const m = useMessages();
   return (row) => {
     const message = contextRowLabelMessage(row.id);
