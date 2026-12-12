@@ -1042,54 +1042,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* One unbroken band of the palette (two cycles, so sliding half its width loops seamlessly)
-   slides under the card and spills past its edge as the glow; Glow sets how far it spills
-   (0 keeps it inside the card). Every point only moves from one palette colour to the next. */
+   slides under the card; blurring the card-shaped band diffuses it past the edge as the glow,
+   so Glow sets how far the light spreads and it fades out with no cut edge. */
 .agent-live-composer-aura {
-  --agent-live-spread: calc(32px * var(--agent-live-glow, 0.7));
   z-index: -1;
-  inset: calc(-1 * var(--agent-live-spread));
   overflow: hidden;
-  border-radius: calc(1rem + var(--agent-live-spread));
-  -webkit-mask:
-    linear-gradient(
-      to right,
-      transparent,
-      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
-      #000 var(--agent-live-spread),
-      #000 calc(100% - var(--agent-live-spread)),
-      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
-      transparent
-    ),
-    linear-gradient(
-      to bottom,
-      transparent,
-      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
-      #000 var(--agent-live-spread),
-      #000 calc(100% - var(--agent-live-spread)),
-      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
-      transparent
-    );
-  -webkit-mask-composite: source-in;
-  mask:
-    linear-gradient(
-      to right,
-      transparent,
-      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
-      #000 var(--agent-live-spread),
-      #000 calc(100% - var(--agent-live-spread)),
-      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
-      transparent
-    ),
-    linear-gradient(
-      to bottom,
-      transparent,
-      rgb(0 0 0 / 0.3) calc(var(--agent-live-spread) * 0.55),
-      #000 var(--agent-live-spread),
-      #000 calc(100% - var(--agent-live-spread)),
-      rgb(0 0 0 / 0.3) calc(100% - var(--agent-live-spread) * 0.55),
-      transparent
-    );
-  mask-composite: intersect;
+  filter: blur(calc(18px * var(--agent-live-glow, 0.7)));
 
   & > span {
     position: absolute;
