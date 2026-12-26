@@ -574,11 +574,11 @@ export function usePendingThreadRequests(input: {
   };
 
   const onShowActivePendingForm = useStableCallback((show: boolean) => {
-    setPendingUserInputQuestionIndexByRequestId(
-      ({ [activePendingRequestKey]: _, ...others }) =>
-        show ? others : { ...others, [activePendingRequestKey]: 0 },
-      true,
-    );
+    setPendingUserInputQuestionIndexByRequestId((existing) => {
+      const next = { ...existing, [activePendingRequestKey]: 0 };
+      if (show) delete next[activePendingRequestKey];
+      return next;
+    }, true);
   });
   const onActivePendingFormState = useStableCallback((state: HtmlRenderUiState) => {
     if (!activePendingUserInput) return;
