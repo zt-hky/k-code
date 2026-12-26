@@ -64,6 +64,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
     case "files":
     case "pull-requests":
     case "agent-hub":
+    case "mods":
     case "subagents":
       return surface.id === surface.kind;
     case "preview":

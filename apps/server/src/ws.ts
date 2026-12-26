@@ -192,6 +192,7 @@ import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
+import { listMods } from "./mods/Mods.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
@@ -4703,6 +4704,7 @@ const layerWsRpc = (
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
           [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
           [WS_METHODS.mcpServerIcons]: () => mcpSignIn.serverIcons,
+          [WS_METHODS.modsList]: () => listMods(),
           [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
           [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
           [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
@@ -5278,6 +5280,7 @@ const layerWsRpc = (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
                 input.resource._tag === "environment-theme-background" ||
+                input.resource._tag === "mod" ||
                 input.resource._tag === "tool-output-image" ||
                 input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
                 // A network path is served only from the thread's project, looked up below.

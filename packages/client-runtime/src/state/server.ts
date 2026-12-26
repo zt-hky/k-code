@@ -1621,6 +1621,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.mcpServerIcons,
       refreshTrigger: ({ environmentId }) => mcpServerIconInputs(environmentId),
     }),
+    /** Built-in mods and the ones in the environment's mods folder. */
+    modsList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:mods-list",
+      tag: WS_METHODS.modsList,
+    }),
     /** Servers the environment's agents load from their own configs. */
     agentMcpServers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:agent-mcp-servers",

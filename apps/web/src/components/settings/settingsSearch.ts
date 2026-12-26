@@ -40,6 +40,7 @@ export type SettingsPath =
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
+  | "/settings/mods"
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
@@ -124,6 +125,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
+  "/settings/mods": msg("Mods"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
@@ -158,6 +160,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
+      "/settings/mods",
     ],
   },
   {
@@ -657,6 +660,18 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Working section"),
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
+  },
+  {
+    id: "mods",
+    title: msg("Mods"),
+    to: "/settings/mods",
+    searchTerms: [msg("plugin extension pet game sounds agent stage")],
+  },
+  {
+    id: "mods-paused",
+    title: msg("Pause all mods"),
+    to: "/settings/mods",
+    searchTerms: [msg("safe mode disable")],
   },
   {
     id: "boring-sidebar",
@@ -1989,6 +2004,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/scheduled-tasks": null,
   "/settings/tools": null,
   "/settings/maintenance": null,
+  "/settings/mods": null,
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",

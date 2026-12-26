@@ -32,6 +32,7 @@ import {
 import { IssueGlyph } from "../issue/issuePresentation";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
+import { ModsPanel } from "../mods/ModsPanel";
 import { AgentHubPanel } from "../agentHub/AgentHubPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -354,6 +355,8 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
     }
     case "agent-hub":
       return <AgentHubPanel threadRef={threadRef} surface={surface} />;
+    case "mods":
+      return <ModsPanel threadRef={threadRef} />;
     case "issue":
       if (!props.pullRequest.capabilityKnown) return <PullRequestDetailGhost />;
       if (!props.issuesSupported) {
