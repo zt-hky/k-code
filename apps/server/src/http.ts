@@ -882,6 +882,10 @@ export const layerAssetRoute = HttpRouter.add(
         "cache-control": "private, max-age=3600",
         "x-content-type-options": "nosniff",
         etag,
+        // A mod's page opened outside its frame must not run as K-code either.
+        ...(asset.mimeType.startsWith("text/html")
+          ? { "content-security-policy": "sandbox allow-scripts" }
+          : {}),
       };
       if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {
         return HttpServerResponse.empty({

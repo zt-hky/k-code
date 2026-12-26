@@ -52,6 +52,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.providerMcpSignInComplete]: "provider",
   [WS_METHODS.mcpGatewayServers]: "provider",
   [WS_METHODS.mcpServerIcons]: "provider",
+  [WS_METHODS.modsList]: "server",
   [WS_METHODS.mcpGatewaySignInStart]: "provider",
   [WS_METHODS.mcpGatewaySignInComplete]: "provider",
   [WS_METHODS.mcpGatewaySignOut]: "provider",

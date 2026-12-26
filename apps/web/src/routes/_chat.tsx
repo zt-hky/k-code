@@ -8,6 +8,7 @@ import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+import { ModLayer } from "../components/mods/ModLayer";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
@@ -25,6 +26,9 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
+      {shownTarget?.kind === "server" ? (
+        <ModLayer threadRef={shownTarget.threadRef} hidden={modalOpen} />
+      ) : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>
   );

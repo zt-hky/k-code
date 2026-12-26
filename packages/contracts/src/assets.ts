@@ -10,6 +10,7 @@ import {
 import { ProjectFaviconPath } from "./project.ts";
 import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
 import { EnvironmentThemeId } from "./server.ts";
+import { ModId } from "./mods.ts";
 
 const ASSET_PATH_MAX_LENGTH = 4096;
 
@@ -72,6 +73,11 @@ export const AssetResource = Schema.Union([
   // names the change request's repository, which can differ from the checkout at `cwd`.
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
+  }),
+  Schema.TaggedStruct("mod", {
+    modId: ModId,
+    /** Not read by the server: a changed page gets a new URL, so an open mod reloads. */
+    revision: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
   }),
   Schema.TaggedStruct(SOURCE_CONTROL_MEDIA_ASSET, {
     cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),

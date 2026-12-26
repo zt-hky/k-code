@@ -242,6 +242,7 @@ import {
   ReviewDiffPreviewResult,
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
+import { ModsListResult } from "./mods.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
   ProviderMcpSignInCompleteInput,
@@ -627,6 +628,7 @@ export const WS_METHODS = {
   providerMcpSignInStart: "provider.mcpSignIn.start",
   mcpGatewayServers: "mcpGateway.servers",
   mcpServerIcons: "mcpGateway.serverIcons",
+  modsList: "mods.list",
   mcpGatewaySignInStart: "mcpGateway.signIn.start",
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
@@ -2439,6 +2441,12 @@ const WsMcpGatewayServersRpc = Rpc.make(WS_METHODS.mcpGatewayServers, {
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
+const WsModsListRpc = Rpc.make(WS_METHODS.modsList, {
+  payload: Schema.Struct({}),
+  success: ModsListResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsMcpServerIconsRpc = Rpc.make(WS_METHODS.mcpServerIcons, {
   payload: Schema.Struct({}),
   success: McpServerIcons,
@@ -3448,6 +3456,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderMcpSignInCompleteRpc,
   WsMcpGatewayServersRpc,
   WsMcpServerIconsRpc,
+  WsModsListRpc,
   WsMcpGatewaySignInStartRpc,
   WsMcpGatewaySignInCompleteRpc,
   WsMcpGatewaySignOutRpc,

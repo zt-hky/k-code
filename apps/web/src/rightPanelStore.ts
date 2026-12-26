@@ -30,6 +30,7 @@ const RIGHT_PANEL_KINDS = [
   "pull-request",
   "pull-requests",
   "agent-hub",
+  "mods",
   "subagents",
   "issue",
   "thread",
@@ -102,6 +103,7 @@ export type RightPanelSurface =
       focusedSubagentId?: string;
     }
   | { id: "subagents"; kind: "subagents" }
+  | { id: "mods"; kind: "mods" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
    * the reference lives in the id so several issues can stay open as peer tabs.
@@ -379,6 +381,8 @@ const singletonSurface = (
       return { id: "pull-requests", kind };
     case "agent-hub":
       return { id: "agent-hub", kind };
+    case "mods":
+      return { id: "mods", kind };
     case "subagents":
       return { id: "subagents", kind };
     case "device":

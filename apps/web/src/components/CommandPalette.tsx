@@ -94,6 +94,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  PuzzleIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -1900,6 +1901,21 @@ function OpenCommandPaletteDialog(props: {
       useRightPanelStore
         .getState()
         .open(scopeThreadRef(activeThread.environmentId, activeThread.id), "agent-hub");
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:open-mods",
+    searchTerms: ["mods", "agent stage", "game", "pet", "plugin", "extension"],
+    title: gt`Open mods`,
+    disabled: activeThread === null,
+    icon: <PuzzleIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      if (activeThread === null) return;
+      useRightPanelStore
+        .getState()
+        .open(scopeThreadRef(activeThread.environmentId, activeThread.id), "mods");
     },
   });
 

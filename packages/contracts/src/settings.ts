@@ -1,4 +1,5 @@
 import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
+import { DEFAULT_ENABLED_MODS, EnabledMods } from "./mods.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -818,6 +819,9 @@ export const ClientSettingsSchema = Schema.Struct({
   agentReplyStyle: AgentReplyStyle.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_REPLY_STYLE)),
   ),
+  enabledMods: EnabledMods.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_ENABLED_MODS))),
+  /** Stops every mod without forgetting which were on. */
+  modsPaused: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   openThreadsAtLastUserMessage: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2957,6 +2961,8 @@ export const ClientSettingsPatch = Schema.Struct({
   threadPopoutWindowsEnabled: Schema.optionalKey(Schema.Boolean),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   agentReplyStyle: Schema.optionalKey(AgentReplyStyle),
+  enabledMods: Schema.optionalKey(EnabledMods),
+  modsPaused: Schema.optionalKey(Schema.Boolean),
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
   screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),

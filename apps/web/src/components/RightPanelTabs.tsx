@@ -55,6 +55,7 @@ import {
   Volume2Icon,
   VolumeOffIcon,
   WorkflowIcon,
+  PuzzleIcon,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -678,6 +679,8 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "agent-hub":
       return resolve(msg("Agent Hub"));
+    case "mods":
+      return resolve(msg("Mods"));
     case "pull-requests":
       return resolve(msg("Linked items"));
     case "subagents":
@@ -784,6 +787,8 @@ function SurfaceIcon({
       );
     case "agent-hub":
       return <BotIcon className="size-3 shrink-0" />;
+    case "mods":
+      return <PuzzleIcon className="size-3 shrink-0" />;
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
     case "subagents":
