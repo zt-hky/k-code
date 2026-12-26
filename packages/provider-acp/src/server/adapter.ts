@@ -14082,13 +14082,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               const steering = flavor.steering;
               if (steering === undefined) {
                 // `_session/steering` agents (omp) answer whether they injected the message.
-                const context = yield* Ref.get(activeTurn);
-                if (context === null || context.providerTurnId !== turnInput.providerTurnId) {
-                  return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver,
-                    detail: `ACP turn ${turnInput.providerTurnId} is not active`,
-                  });
-                }
                 const setup = yield* Ref.get(activeSessionSetup);
                 if (
                   flavor.supportsSessionSteering !== true ||
@@ -14098,6 +14091,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   return yield* new ProviderAdapter.ProviderAdapterSteerRunUnsupportedError({
                     driver,
                     providerThreadId: turnInput.providerThread.id,
+                  });
+                }
+                const context = yield* Ref.get(activeTurn);
+                if (context === null || context.providerTurnId !== turnInput.providerTurnId) {
+                  return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver,
+                    detail: `ACP turn ${turnInput.providerTurnId} is not active`,
                   });
                 }
                 const rewrittenText =

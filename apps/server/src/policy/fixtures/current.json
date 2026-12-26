@@ -74,6 +74,8 @@
     "providerModelPreferences": { "value": null, "locked": true },
     "pullRequestMergeMethod": { "value": "squash", "locked": true },
     "removeAgentCreditsOnMerge": { "value": false, "locked": true },
+    "remoteOpenSshHost": { "value": "", "locked": true },
+    "remoteOpenSshUser": { "value": "", "locked": true },
     "requireConnectDeviceApproval": { "value": true, "locked": true },
     "responseStreamingMode": { "value": "paragraph", "locked": true },
     "reviewGuideInstructions": { "value": "", "locked": true },
@@ -142,6 +144,7 @@
       "locked": true
     },
     "usagePriceOverrides": { "value": {}, "locked": true },
+    "vscodeWebUrl": { "value": "", "locked": true },
     "workflowSkippedRunsKept": { "value": 500, "locked": true },
     "workflowsEnabled": { "value": false, "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
@@ -170,6 +173,7 @@
         "kiro",
         "pi",
         "muse",
+        "ohmypi",
         "githubCopilot",
         "acpRegistry"
       ],

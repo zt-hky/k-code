@@ -62,16 +62,16 @@ describe("environment themes", () => {
     );
     expect(partial?.colors).toEqual({
       ...getStandardThemeColors("dark"),
-      canvas: "#000000",
-      chrome: "#000000",
-      toolbar: "#000000",
-      terminalBackground: "#000000",
-      messageSurface: "#1e1e1e",
+      canvas: "#05080d",
+      chrome: "#05080d",
+      toolbar: "#05080d",
+      terminalBackground: "#05080d",
+      messageSurface: "#0e1a30",
       text: toCanonicalThemeColor("#ffffff"),
     });
     expect(lightVariant?.variants?.light).toEqual({
       ...getStandardThemeColors("light"),
-      messageSurface: "#ebebed",
+      messageSurface: "#dce8f6",
       canvas: toCanonicalThemeColor("#eff1f5"),
     });
   });
