@@ -33,7 +33,15 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation, commandNotificationLabel } from "@t3tools/shared/toolActivity";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
-import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  memo,
+  use,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useFullTranscript } from "~/hooks/useFullTranscript";
 import {
   workEntryDisplayIndicatesToolFailure,
@@ -337,6 +345,8 @@ type WorkEntryRowProps = {
   workspaceRoot: string | undefined;
   displayLabel?: string | undefined;
   groupAnchorKey?: string;
+  /** Replaces the hover timestamp at the end of the row. */
+  meta?: ReactNode;
 };
 
 /** The threads a row names: what a notice is about, who answered, or what a tool call acted on. */
@@ -408,7 +418,7 @@ export function ViewedImagesTimelineRow({
 }
 
 function WorkEntryLogRow(props: WorkEntryRowProps) {
-  const { workEntry, workspaceRoot, displayLabel, groupAnchorKey } = props;
+  const { workEntry, workspaceRoot, displayLabel, groupAnchorKey, meta } = props;
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const gt = useGT();
@@ -871,7 +881,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       trailing={
         <>
           {/* Notices skip the timestamp so hovering never moves Sign in. */}
-          {item?.type !== "system_notice" ? (
+          {meta !== undefined ? (
+            meta
+          ) : item?.type !== "system_notice" ? (
             <TimelineRowTimestamp
               createdAt={workEntry.createdAt}
               timestampFormat={timestampFormat}

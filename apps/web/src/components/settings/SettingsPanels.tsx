@@ -26,6 +26,7 @@ import {
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
+  AgentReplyStyle,
   ToolCallVisibility,
   type IdleCompactionMode,
   type SidebarProjectGroupingMode,
@@ -616,6 +617,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.fileLinkOpenTarget !== DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget
       ? [gt`Open file links in`]
       : []),
+    ...(settings.agentReplyStyle !== DEFAULT_UNIFIED_SETTINGS.agentReplyStyle
+      ? [gt`Reply style`]
+      : []),
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
       : []),
@@ -772,6 +776,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
       fileLinkOpenTarget: DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget,
+      agentReplyStyle: DEFAULT_UNIFIED_SETTINGS.agentReplyStyle,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
       openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
@@ -1710,6 +1715,7 @@ export function ChatSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="activity" title={gt`Activity`}>
+        <AgentReplyStyleRow />
         <ToolCallVisibilityRow />
       </SettingsSection>
 
@@ -1729,6 +1735,60 @@ const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string | Msg> = {
 };
 
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
+
+const AGENT_REPLY_STYLE_LABELS: Record<AgentReplyStyle, string | Msg> = {
+  timeline: msg({ context: "agent reply style" })`Timeline`,
+  cards: msg({ context: "agent reply style" })`Cards`,
+  trace: msg({ context: "agent reply style" })`Trace`,
+  classic: msg({ context: "agent reply style" })`Classic`,
+};
+
+const isAgentReplyStyle = Schema.is(AgentReplyStyle);
+
+function AgentReplyStyleRow() {
+  const messages = useMessages();
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...setting("agent-reply-style")}
+      description={gt`How chat shows what an agent did. Timeline groups steps by phase. Cards frames each edit and failure. Trace adds a time bar to each step. Classic folds steps behind one line. Applies when tool calls in chat are set to Show all.`}
+      resetAction={
+        settings.agentReplyStyle !== DEFAULT_UNIFIED_SETTINGS.agentReplyStyle ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset reply style to default`}
+            onClick={() =>
+              updateSettings({ agentReplyStyle: DEFAULT_UNIFIED_SETTINGS.agentReplyStyle })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Select
+          value={settings.agentReplyStyle}
+          onValueChange={(value) => {
+            if (isAgentReplyStyle(value)) updateSettings({ agentReplyStyle: value });
+          }}
+        >
+          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Reply style`}>
+            <SelectValue>
+              {messages(AGENT_REPLY_STYLE_LABELS[settings.agentReplyStyle])}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {AgentReplyStyle.literals.map((value) => (
+              <SelectItem key={value} value={value}>
+                {messages(AGENT_REPLY_STYLE_LABELS[value])}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
 
 function ToolCallVisibilityRow() {
   const messages = useMessages();

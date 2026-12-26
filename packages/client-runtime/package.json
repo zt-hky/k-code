@@ -248,6 +248,7 @@
     "./work-log/embedded-scripts": "./src/work-log/embeddedScripts.ts",
     "./work-log/syntax-tokens": "./src/work-log/syntaxTokens.ts",
     "./work-log/scroll-anchor": "./src/work-log/scrollAnchor.ts",
+    "./work-log/work-trace": "./src/work-log/workTrace.ts",
     "./pull-request-link-input": "./src/pullRequestLinkInput.ts",
     "./change-request-links": "./src/changeRequestLinks.ts",
     "./thread-link-picker": "./src/threadLinkPicker.ts",

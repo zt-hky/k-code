@@ -8,6 +8,15 @@ The activity log shows what an agent is doing during a turn—shell commands, fi
 - Expand an individual tool call to view its output. Running commands stream live, showing the most recent output for long logs.
 - Select **Open diff** on a file change to review the edit.
 
+## Choose a reply style
+
+Chat draws what an agent did under the time each turn took: what the agent said it was doing, then the steps it ran, each with its duration. Click a step for its details, or the time for the full log. **Settings → Chat → Reply style** (web and desktop) or **Settings → Appearance → Reply style** (mobile) changes the look:
+
+- **Timeline** joins the phases of the work with a line.
+- **Cards** frames each edit, subagent, and failure.
+- **Trace** adds a bar that shows when in the turn each step ran and for how long.
+- **Classic** folds the steps behind one line.
+
 ## Hide tool calls
 
 Configure **Settings → Chat → Tool calls in chat** (web and desktop) or **Settings → Appearance → Tool calls in chat** (mobile) to reduce noise in the conversation. This setting applies per device or browser.
