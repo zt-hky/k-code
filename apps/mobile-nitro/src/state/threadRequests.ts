@@ -92,6 +92,18 @@ function updateDraft(
   });
 }
 
+/** Replaces the request's drafts with what its question page shows. */
+export function setUserInputDrafts(
+  ref: ThreadRef,
+  request: ThreadPendingUserInput,
+  drafts: Record<string, PendingUserInputDraftAnswer>,
+) {
+  appAtomRegistry.set(userInputDraftsAtom, {
+    ...appAtomRegistry.get(userInputDraftsAtom),
+    [userInputDraftKey(ref.environmentId, ref.threadId, request.requestId)]: drafts,
+  });
+}
+
 export function selectUserInputOption(
   ref: ThreadRef,
   request: ThreadPendingUserInput,

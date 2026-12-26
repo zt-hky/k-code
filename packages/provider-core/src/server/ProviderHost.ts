@@ -1,6 +1,7 @@
 import type { BackgroundScope } from "@t3tools/contracts/background";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment, ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2UserInputForm } from "@t3tools/contracts/orchestrationV2";
 import type { ServerSettings, ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -63,6 +64,21 @@ export class ProviderHost extends Context.Service<
       readonly mimeType: string;
       readonly base64: string;
     }) => Effect.Effect<ChatImageAttachment | null>;
+    /**
+     * Keeps the HTML form an agent wrote for its questions as a page the clients show; null when it
+     * cannot be shown, and the questions are then asked as a list.
+     */
+    readonly publishQuestionForm?: (input: {
+      readonly threadId: ThreadId;
+      readonly html: string;
+      readonly title: string;
+      /** Where relative image paths start. */
+      readonly cwd: string;
+      /** Whether the agent may read local files without asking, so its page may show them. */
+      readonly localImages: boolean;
+      /** Questions that also take a typed answer. */
+      readonly otherAnswers: ReadonlyArray<string>;
+    }) => Effect.Effect<OrchestrationV2UserInputForm | null>;
     /**
      * Counts a running agent for local server discovery, so listeners carrying its
      * T3CODE_THREAD_ID show under its thread. Call the returned function when it stops.

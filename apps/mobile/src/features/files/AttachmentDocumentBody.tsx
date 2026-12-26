@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import type { useAttachmentDocument } from "../../lib/attachmentDocument";
-import { HtmlRenderWebView } from "../threads/HtmlRenderWebView";
+import { HtmlRenderWebView, type HtmlRenderUiHost } from "../threads/HtmlRenderWebView";
 import { AudioFilePreview } from "./AudioFilePreview";
 import { DelimitedFilePreview } from "./DelimitedFilePreview";
 import { EpubFilePreview } from "./EpubFilePreview";
@@ -39,6 +39,8 @@ export function AttachmentDocumentBody(props: {
   readonly environmentId: EnvironmentId | null;
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly htmlRender: boolean;
+  readonly pageKey?: string | undefined;
+  readonly ui?: HtmlRenderUiHost | undefined;
   readonly nativeViewer: "pending" | "open" | "unavailable" | null;
   readonly nativeError: string | null;
   readonly onOpenNative: () => void;
@@ -119,6 +121,8 @@ export function AttachmentDocumentBody(props: {
         uri={document.uri}
         title={props.name}
         nested={false}
+        pageKey={props.pageKey}
+        ui={props.ui}
         {...document.loadEvents}
       />
     ) : (

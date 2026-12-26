@@ -6,8 +6,10 @@ import {
   HOST_CONTEXT_CHANGED_METHOD,
   INERT_LINKS_FRAGMENT_KEY,
   OPEN_LINK_METHOD,
+  SEEN_FRAGMENT_KEY,
   SIZE_CHANGED_METHOD,
   THEME_FRAGMENT_KEY,
+  UI_STYLE_FRAGMENT_KEY,
 } from "./protocol.ts";
 
 function applyTheme(sheet, theme) {
@@ -19,6 +21,7 @@ function applyTheme(sheet, theme) {
       css += name + ":" + String(value).replace(/[;{}<>]/g, "") + ";";
   }
   sheet.textContent = css + "}";
+  document.documentElement.dataset.appearance = scheme;
 }
 
 function installTheme(sheet) {
@@ -120,6 +123,11 @@ function reportSize() {
 
 const sheet = document.getElementById("t3-theme");
 if (sheet) {
+  if (new RegExp(`[#&]${SEEN_FRAGMENT_KEY}(?:&|$)`).test(location.hash)) {
+    document.documentElement.dataset.still = "";
+  }
+  const style = new RegExp(`[#&]${UI_STYLE_FRAGMENT_KEY}=([a-z.]*)`).exec(location.hash);
+  if (style) document.documentElement.dataset.uiStyle = style[1];
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   const inertLinks = new RegExp(`[#&]${INERT_LINKS_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   installTheme(sheet);

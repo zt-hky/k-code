@@ -36,6 +36,8 @@ import {
 
 interface PendingActionState {
   questionIndex: number;
+  /** Every question is shown at once, so there is none to go back to. */
+  showsForm?: boolean;
   isLastQuestion: boolean;
   canAdvance: boolean;
   isResponding: boolean;
@@ -382,7 +384,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   if (pendingAction) {
     return (
       <div className={cn("flex items-center justify-end", compact ? "gap-1.5" : "gap-2")}>
-        {pendingAction.questionIndex > 0 ? (
+        {pendingAction.questionIndex > 0 && !pendingAction.showsForm ? (
           compact ? (
             <Button
               size="icon-sm"

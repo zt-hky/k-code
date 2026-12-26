@@ -20,6 +20,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
@@ -30,6 +31,7 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadLaunchInput,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
@@ -39,6 +41,8 @@ import {
   decodeComposerContextFragment,
 } from "@t3tools/shared/composerContextClipboard";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
+import { uiDocument } from "@t3tools/shared/htmlRenderUi";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -1994,4 +1998,154 @@ it("shows input, output and cached tokens for the run and for each agent", async
   await userEvent.click(context);
   const dialog = page.getByRole("dialog", { name: "Context window" });
   await expect.element(dialog.getByRole("heading", { name: "Compaction" })).toBeVisible();
+});
+
+/** Serves kit pages by attachment id, as the server signs a URL for each. */
+function serveUiPages(pages: Readonly<Record<string, string>>): Disposable {
+  return answerRpc(
+    WS_METHODS.assetsCreateUrl,
+    ({ resource }: { readonly resource: { readonly attachmentId: string } }) =>
+      Effect.succeed({
+        // The app adds query parameters, which a blob URL cannot carry.
+        relativeUrl: `data:text/html;charset=utf-8,${encodeURIComponent(injectHtmlRenderBootstrap(pages[resource.attachmentId]!))}`,
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      }),
+  );
+}
+
+it("a kit page's button sends its answer to the thread once", async () => {
+  const thread = threadWithHistory("kit-page", 1);
+  using _environment = installFakeEnvironment(
+    [
+      {
+        ...thread,
+        items: [
+          ...thread.items,
+          {
+            ...thread.items[1]!,
+            id: TurnItemId.make("kit-page-render"),
+            ordinal: 2,
+            type: "dynamic_tool",
+            toolName: "mcp__t3-code__html_render",
+            input: {},
+            output: {
+              htmlRender: { attachmentId: "plan", title: "Plan", height: 200, interactive: true },
+            },
+          } as OrchestrationV2TurnItem,
+        ],
+      },
+    ],
+    { acceptCommands: true },
+  );
+  using _pages = serveUiPages({
+    plan: await uiDocument({
+      title: "Plan",
+      markup:
+        '<form><h3>Plan</h3><label>Seats <input type="number" name="seats" value="3"></label><button>Use this plan</button></form>',
+    }),
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const plan = page.frameLocator(page.getByTitle("Plan"));
+  await plan.getByLabelText("Seats").fill("8");
+  await plan.getByRole("button", { name: "Use this plan" }).click();
+
+  const sent = () => dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  await vi.waitFor(() => expect(sent()).toHaveLength(1));
+  expect(sent()[0]).toMatchObject({ text: expect.stringMatching(/Plan[^]*Seats: 8/) });
+  await plan.getByRole("button", { name: /Use this plan/ }).click({ force: true });
+  await plan.getByLabelText("Seats").fill("9");
+  expect(sent()).toHaveLength(1);
+});
+
+it("a question's form answers every question, and shares its answers with the list", async () => {
+  const thread = threadWithHistory("question-form", 1);
+  const requestId = RuntimeRequestId.make("question-form-request");
+  const nodeId = NodeId.make("question-form-node");
+  const item = thread.items[1]!;
+  using _environment = installFakeEnvironment(
+    [
+      {
+        ...thread,
+        runtimeRequests: [
+          {
+            id: requestId,
+            nodeId,
+            providerTurnId: null,
+            nativeRequestRef: null,
+            kind: "user_input",
+            status: "pending",
+            responseCapability: { type: "message" },
+            createdAt: item.updatedAt,
+            resolvedAt: null,
+          },
+        ],
+        items: [
+          ...thread.items,
+          {
+            ...item,
+            id: TurnItemId.make("question-form-item"),
+            ordinal: 2,
+            nodeId,
+            type: "user_input_request",
+            requestId,
+            form: { attachmentId: "layout", title: "Dashboard", height: 200 },
+            questions: [
+              {
+                id: "layout",
+                header: "Layout",
+                question: "Which layout?",
+                options: [
+                  { label: "Grid", value: "grid", description: "Two rows" },
+                  { label: "List", value: "list", description: "One item a row" },
+                ],
+              },
+              {
+                id: "parts",
+                header: "Include",
+                question: "Which parts?",
+                multiSelect: true,
+                options: [
+                  { label: "Charts", value: "chart", description: "" },
+                  { label: "Table", value: "table", description: "" },
+                ],
+              },
+            ],
+          } as OrchestrationV2TurnItem,
+        ],
+      },
+    ],
+    { acceptCommands: true },
+  );
+  using _pages = serveUiPages({
+    layout: await uiDocument({
+      title: "Dashboard",
+      ask: { otherAnswers: ["layout", "parts"] },
+      markup:
+        '<form><fieldset><legend>Layout</legend><label><input type="radio" name="layout" value="grid" checked> Grid</label><label><input type="radio" name="layout" value="list"> List</label></fieldset><fieldset><legend>Include</legend><label><input type="checkbox" name="parts" value="chart" checked> Charts</label><label><input type="checkbox" name="parts" value="table"> Table</label></fieldset></form>',
+    }),
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const form = page.frameLocator(page.getByTitle("Dashboard", { exact: true }));
+  await form.getByText("Table").click();
+  await page.getByRole("button", { name: "Show as list" }).click();
+
+  // The option the page preselected is an answer, and so is the one picked in it.
+  await expect
+    .element(page.getByRole("button", { name: /Grid/ }))
+    .toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^List/ }).click();
+  await page.getByRole("button", { name: "Show as page" }).click();
+
+  // The page reports every field, so a choice it had lost would come back as its default.
+  await form.getByText("Charts").click();
+  await page
+    .getByRole("button", { name: /^Submit/ })
+    .first()
+    .click();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().at(-1)).toMatchObject({
+      requestId,
+      answers: { layout: "list", parts: ["table"] },
+    }),
+  );
 });

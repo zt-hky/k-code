@@ -10556,6 +10556,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       WHERE item.thread_id = ${threadId}
         AND item.type = 'user_input_request'
         AND ${runOrdinalBetween("item.run_id", from, through)}
+      UNION
+      SELECT json_extract(item.payload_json, '$.form.attachmentId') AS id
+      FROM orchestration_v2_projection_turn_items AS item
+      WHERE item.thread_id = ${threadId}
+        AND item.type = 'user_input_request'
+        AND json_type(item.payload_json, '$.form.attachmentId') = 'text'
+        AND ${runOrdinalBetween("item.run_id", from, through)}
     `,
       ]);
       // Any output that quotes a marker matches, such as source code an agent read, so the

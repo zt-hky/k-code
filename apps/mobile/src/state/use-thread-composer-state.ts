@@ -711,6 +711,23 @@ export function useThreadComposerState(input: {
     scheduleUnusedComposerAttachmentCleanup(draft.attachments);
   };
 
+  /** How a message sent now joins the thread; absent leaves it to the server. */
+  const followUpDispatch = (
+    activeTurnDefault: ActiveTurnComposerAction,
+    followUpOverride?: ActiveTurnComposerAction,
+  ) => {
+    const action = resolveComposerDispatchMode({
+      running: activeThreadBusy && canSteerActiveTurn,
+      alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
+      activeTurnDefault,
+    });
+    const setupRunning = [selectedThreadActivityRun?.status, selectedThreadRuntime?.status].some(
+      (status) => status === "preparing" || status === "starting",
+    );
+    if (setupRunning) return "queue";
+    return action === "auto" ? null : action;
+  };
+
   const onSendMessage = async (
     followUpOverride?: ActiveTurnComposerAction,
     beforeDispatch?: (
@@ -977,19 +994,7 @@ export function useThreadComposerState(input: {
     // Resolve at send time because outbox delivery may be delayed.
     // An approval redirect must steer the waiting turn instead of queueing behind it.
     const activeTurnDefault = beforeDispatch !== undefined ? "steer" : followUpBehavior;
-    const followUpAction = resolveComposerDispatchMode({
-      running: activeThreadBusy && canSteerActiveTurn,
-      alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
-      activeTurnDefault,
-    });
-    const setupRunning = [selectedThreadActivityRun?.status, selectedThreadRuntime?.status].some(
-      (status) => status === "preparing" || status === "starting",
-    );
-    const followUpDispatchMode = setupRunning
-      ? "queue"
-      : followUpAction === "auto"
-        ? null
-        : followUpAction;
+    const followUpDispatchMode = followUpDispatch(activeTurnDefault, followUpOverride);
 
     // A redirect belongs to the approval it answers; the armed session waits for the next message.
     const freshContext = beforeDispatch === undefined && isFreshSessionPending(threadKey);
@@ -1088,8 +1093,11 @@ export function useThreadComposerState(input: {
     return null;
   })();
 
-  /** Queues a standalone text command such as `/goal clear` and leaves the composer draft alone. */
-  const onSendCommand = async (text: string) => {
+  /**
+   * Queues text on its own and leaves the composer draft alone: a command such as `/goal clear`,
+   * or with `asMessage`, a message that runs like a typed one.
+   */
+  const onSendCommand = async (text: string, asMessage = false) => {
     if (
       input.workspaceMissing ||
       !selectedThreadShell ||
@@ -1101,8 +1109,12 @@ export function useThreadComposerState(input: {
     }
     const thread = selectedThreadShell;
     // Goal commands belong to the thread itself, not the model or modes picked in the draft.
+    const draft = asMessage
+      ? getComposerDraftSnapshot(scopedThreadKey(thread.environmentId, thread.id))
+      : null;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
-    const modelSelection = resolveThreadModelSelection(serverConfig, thread);
+    const modelSelection =
+      draft?.modelSelection ?? resolveThreadModelSelection(serverConfig, thread);
     if (
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId)
@@ -1118,20 +1130,50 @@ export function useThreadComposerState(input: {
     }
     const metadata = makeQueuedMessageMetadata();
     const messageId = MessageId.make(metadata.messageId);
+    const dispatchMode = draft ? followUpDispatch(followUpBehavior) : null;
     await enqueueThreadOutboxMessage({
       environmentId: thread.environmentId,
       threadId: thread.id,
       messageId,
       commandId: CommandId.make(metadata.commandId),
       text,
-      restoreToDraft: false,
+      ...(draft
+        ? {
+            runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
+            interactionMode: resolveProviderInteractionMode(
+              serverConfig?.providers.find(
+                (entry) => entry.instanceId === modelSelection.instanceId,
+              ),
+              draft.interactionMode ?? thread.interactionMode,
+            ),
+            ...(dispatchMode === null ? {} : { dispatchMode }),
+          }
+        : {
+            restoreToDraft: false,
+            runtimeMode: thread.runtimeMode,
+            interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+          }),
       attachments: [],
       modelSelection,
-      runtimeMode: thread.runtimeMode,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       createdAt: metadata.createdAt,
     });
     return messageId;
+  };
+
+  /** Sends a UI kit page's message; false when it did not go. */
+  const onSendPageMessage = async (text: string) => {
+    if (!selectedThreadShell) return false;
+    const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
+    clearThreadComposerError(threadKey);
+    try {
+      return (await onSendCommand(text, true)) !== null;
+    } catch (error) {
+      setThreadComposerError(
+        threadKey,
+        errorDisplayMessage(error, resolve) ?? resolve(msg("Failed to save the queued message.")),
+      );
+      return false;
+    }
   };
 
   const onChangeDraftMessage = (value: string) => {
@@ -1223,6 +1265,8 @@ export function useThreadComposerState(input: {
     onRemoveDraftImage,
     onSendMessage,
     onSendCommand,
+    onSendPageMessage:
+      input.workspaceMissing || selectedThreadCreation !== null ? undefined : onSendPageMessage,
     sideChatUnavailableReason,
   };
 }

@@ -37,6 +37,7 @@ import {
   buildPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
+  userInputDraftsFromForm,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
 import {
@@ -67,6 +68,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
 
 import type { ChatComposerHandle } from "./ChatComposer";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
@@ -135,13 +137,19 @@ const selectQuestionPreparations =
 function deriveActivePendingDraft(
   scope: PendingUserInputDraftScope,
   storedPendingAnswerDrafts: Record<string, PendingUserInputDraftAnswer>,
-  activePendingQuestionIndex: number,
+  storedQuestionIndex: number | undefined,
   questionComposerDrafts: Record<string, ComposerThreadDraftState | undefined>,
   questionUploadsBlocked: Record<string, boolean>,
   questionPreparations: Record<string, number>,
 ) {
   const { environmentId, activeThreadId, activePendingUserInput, supportsQuestionAttachments } =
     scope;
+  // A form asks every question at once, so it stands at the last one, whose next step is to submit.
+  // Going through the questions as a list gives them a position.
+  const showsForm = activePendingUserInput?.form !== undefined && storedQuestionIndex === undefined;
+  const questionCount = activePendingUserInput?.questions.length ?? 0;
+  const activePendingQuestionIndex =
+    storedQuestionIndex ?? (showsForm ? Math.max(questionCount - 1, 0) : 0);
   // Suggested answers are shown until the user edits them; only edits are stored.
   const activePendingAnswerDrafts: Record<string, PendingUserInputDraftAnswer> =
     activePendingUserInput
@@ -173,17 +181,27 @@ function deriveActivePendingDraft(
             ];
           }),
         );
-  const activePendingProgress = activePendingUserInput
+  const progress = activePendingUserInput
     ? derivePendingUserInputProgress(
         activePendingUserInput.questions,
         activePendingDraftAnswers,
         activePendingQuestionIndex,
       )
     : null;
+  // The composer's one text box cannot tell a form's questions apart, so it answers only a lone one.
+  const activePendingProgress =
+    progress?.activeQuestion && showsForm && questionCount > 1
+      ? {
+          ...progress,
+          activeQuestion: { ...progress.activeQuestion, allowCustomAnswer: false },
+          customAnswer: "",
+        }
+      : progress;
   const activePendingResolvedAnswers = activePendingUserInput
     ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingDraftAnswers)
     : null;
   return {
+    showsForm,
     activePendingDraftAnswers,
     activePendingQuestionIndex,
     activePendingProgress,
@@ -201,7 +219,7 @@ export function usePendingUserInputDraft(scope: PendingUserInputDraftScope) {
     (state) => state[requestKey] ?? EMPTY_PENDING_USER_INPUT_ANSWERS,
   );
   const activePendingQuestionIndex = usePendingUserInputQuestionIndex(
-    (state) => state[requestKey] ?? 0,
+    (state): number | undefined => state[requestKey],
   );
   const questionComposerDrafts = useComposerDraftStore(
     useShallow(selectQuestionComposerDrafts(keys)),
@@ -231,7 +249,7 @@ function readPendingUserInputDraft(scope: PendingUserInputDraftScope) {
   return deriveActivePendingDraft(
     scope,
     usePendingUserInputAnswers.getState()[requestKey] ?? EMPTY_PENDING_USER_INPUT_ANSWERS,
-    usePendingUserInputQuestionIndex.getState()[requestKey] ?? 0,
+    usePendingUserInputQuestionIndex.getState()[requestKey],
     questionComposerDrafts,
     selectQuestionUploadsBlocked(
       keys,
@@ -555,6 +573,21 @@ export function usePendingThreadRequests(input: {
     }));
   };
 
+  const onShowActivePendingForm = useStableCallback((show: boolean) => {
+    setPendingUserInputQuestionIndexByRequestId(
+      ({ [activePendingRequestKey]: _, ...others }) =>
+        show ? others : { ...others, [activePendingRequestKey]: 0 },
+      true,
+    );
+  });
+  const onActivePendingFormState = useStableCallback((state: HtmlRenderUiState) => {
+    if (!activePendingUserInput) return;
+    setPendingUserInputAnswersByRequestId((existing) => ({
+      ...existing,
+      [activePendingRequestKey]: userInputDraftsFromForm(activePendingUserInput.questions, state),
+    }));
+  });
+
   const onSelectActivePendingUserInputOption = (questionId: string, optionValue: string) => {
     if (!activePendingUserInput) {
       return false;
@@ -762,6 +795,8 @@ export function usePendingThreadRequests(input: {
     respondingRequestIds,
     onRespondToApproval: onRespondToApprovalStable,
     onDismissUserInput: onDismissUserInputStable,
+    onShowActivePendingForm,
+    onActivePendingFormState,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,

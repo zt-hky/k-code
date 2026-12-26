@@ -36,6 +36,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
 import { AttachmentDocumentBody, nativeViewerKind } from "./AttachmentDocumentBody";
+import { fullScreenPageHost } from "../threads/HtmlRenderWebView";
 
 export type AttachmentFileRouteParams = {
   readonly environmentId?: string;
@@ -47,6 +48,8 @@ export type AttachmentFileRouteParams = {
   readonly draftKey?: string;
   readonly htmlRender?: "1";
   readonly citeItemId?: string;
+  /** The page may restore its answers and send a message. */
+  readonly interactive?: "1";
 };
 
 type AttachmentFileScreenProps = StaticScreenProps<AttachmentFileRouteParams>;
@@ -64,6 +67,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   const { pendingSendOwnerKey } = useGlobalVoiceInput();
   const threadId = params.threadId ? ThreadId.make(params.threadId) : null;
   const threadKey = environmentId && threadId ? scopedThreadKey(environmentId, threadId) : null;
+  const pageKey = environmentId ? `${environmentId}:${params.attachmentId}` : undefined;
   const saving = useQueuedRunEditSaving(threadKey);
   const edit = useQueuedRunEdit(threadKey);
   const citeDraft = threadKey && edit ? queuedEditDraftKey(threadKey, edit.runId) : threadKey;
@@ -284,6 +288,8 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         name={params.name}
         environmentId={environmentId}
         htmlRender={params.htmlRender === "1"}
+        pageKey={pageKey}
+        ui={params.interactive === "1" && pageKey ? fullScreenPageHost(pageKey) : undefined}
         onCite={
           environmentId &&
           threadId &&

@@ -34,7 +34,7 @@ const KEPT_HTML_END_LENGTH = 8_000;
 interface KeptHtmlRender {
   readonly path: string | undefined;
   readonly title: string;
-  readonly height: number;
+  readonly height: number | undefined;
   readonly htmlLength: number;
   readonly htmlHash: string;
   readonly htmlEnd: string;
@@ -114,7 +114,7 @@ export class McpProviderSessions extends Context.Service<
         readonly html: string;
         readonly path?: string | undefined;
         readonly title: string;
-        readonly height: number;
+        readonly height?: number | undefined;
       },
       reference: HtmlRenderReference,
     ) => Effect.Effect<void>;
@@ -189,6 +189,7 @@ export class McpProviderSessions extends Context.Service<
 
 interface PageInput {
   readonly html?: unknown;
+  readonly ui?: unknown;
   readonly path?: unknown;
   readonly title?: unknown;
   readonly height?: unknown;
@@ -198,7 +199,7 @@ const matchingPageIndex = (kept: ReadonlyArray<KeptHtmlRender>, input: PageInput
   const height =
     typeof input.height === "string" && input.height.trim() !== ""
       ? Number(input.height)
-      : input.height;
+      : (input.height ?? undefined);
   const sameFrame = (page: KeptHtmlRender) => page.title === input.title && page.height === height;
   const path = input.path;
   // The handler refuses a call with both sources, so it published nothing to recover. Its decoder
@@ -210,7 +211,7 @@ const matchingPageIndex = (kept: ReadonlyArray<KeptHtmlRender>, input: PageInput
     // An edited file is published again under the same path; completions arrive in publish order.
     return kept.findIndex((page) => page.path === path && sameFrame(page));
   }
-  const html = input.html;
+  const html = input.html ?? input.ui;
   if (typeof html !== "string" || html.length === 0) {
     return -1;
   }

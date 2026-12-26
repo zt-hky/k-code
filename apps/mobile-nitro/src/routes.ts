@@ -159,6 +159,9 @@ export type DetailRoutes = AddProjectRoutes & {
   };
   /** An agent's HTML render full screen. */
   HtmlRender: {
+    /** A UI kit page that may send, and whether the thread could take a message on opening. */
+    readonly interactive?: boolean;
+    readonly canSend?: boolean;
     readonly citeItemId?: TurnItemId;
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;

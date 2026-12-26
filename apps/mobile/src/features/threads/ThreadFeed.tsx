@@ -367,8 +367,7 @@ import {
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
-import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
-import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
+import { htmlRenderPageHeight, htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -558,6 +557,7 @@ export interface ThreadFeedProps {
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
+  readonly onSendPageMessage?: ((text: string) => Promise<boolean>) | undefined;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -2364,6 +2364,7 @@ function renderFeedEntry(
     | "onUseArtifactTemplate"
     | "canCiteInThread"
     | "onCiteAssistantText"
+    | "onSendPageMessage"
     | "skills"
     | "dispatchingMessageId"
     | "onEditPendingMessage"
@@ -2371,6 +2372,8 @@ function renderFeedEntry(
     | "workspaceRoot"
     | "worktreeSetup"
   > & {
+    /** Tells the list a row's own content changed its height. */
+    readonly onRowHeight: (rowId: string, height: number) => void;
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
     readonly setupDetailsOpen: boolean;
@@ -2551,6 +2554,8 @@ function renderFeedEntry(
         render={entry.render}
         frameWidth={props.contentWidth}
         iconColor={iconSubtleColor}
+        onSendPageMessage={props.onSendPageMessage}
+        onRowHeight={(height) => props.onRowHeight(entry.id, height)}
       />
     );
   }
@@ -4606,6 +4611,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     disclosureLayout,
     canCiteInThread: props.canCiteInThread,
     onCiteAssistantText: props.onCiteAssistantText,
+    onSendPageMessage: props.onSendPageMessage,
     formatMessageTime,
     worktreeSetup: props.worktreeSetup,
     preparingWorktree: props.preparingWorktree,
@@ -5344,7 +5350,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         : resolveThreadFeedFixedItemSize("run-fold");
     }
     if (entry.type === "html-render") {
-      return htmlRenderRowHeight(htmlRenderFrameHeight(entry.render, contentWidth));
+      return htmlRenderRowHeight(
+        htmlRenderPageHeight(props.environmentId, entry.render, contentWidth),
+      );
     }
     if (fullTranscript) return undefined;
     if (workRowSizing.fixedRowHeight === undefined) {
@@ -5462,6 +5470,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
+  // A fixed-size row is not measured again, so the list is told. It reads `getFixedItemSize`
+  // afresh and keeps the content in view where it is.
+  const handleRowHeight = (rowId: string, height: number) => {
+    if (!gapSeamsByRow.has(rowId)) {
+      listRef.current?.setItemSize(rowId, { height, width: contentWidth });
+    }
+  };
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
       key={info.item.id}
@@ -5513,6 +5528,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             canCiteInThread: props.canCiteInThread === true,
             onCiteAssistantText: props.onCiteAssistantText,
+            onSendPageMessage: props.onSendPageMessage,
+            onRowHeight: handleRowHeight,
             threadId: props.threadId,
             copiedRowId,
             expandedWorkRows,

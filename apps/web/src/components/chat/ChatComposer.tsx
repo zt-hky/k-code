@@ -111,6 +111,7 @@ import {
 import { wslImagePasteReader } from "./composerFocusRedirect";
 import { splitTransferredFiles } from "./workspaceFileDrop";
 import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   lazy,
@@ -672,6 +673,8 @@ export interface ChatComposerProps {
   ) => void;
   onResume: () => void;
   onInterrupt: () => void;
+  onShowActivePendingForm: (show: boolean) => void;
+  onActivePendingFormState: (state: HtmlRenderUiState) => void;
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => boolean;
   onAdvanceActivePendingUserInput: () => void;
   onDismissActivePendingUserInput: (requestId: RuntimeRequestId) => void;
@@ -849,6 +852,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     captureDetachedSend,
     onResume,
     onInterrupt,
+    onShowActivePendingForm,
+    onActivePendingFormState,
     onSelectActivePendingUserInputOption,
     onAdvanceActivePendingUserInput,
     onDismissActivePendingUserInput,
@@ -875,6 +880,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingResolvedAnswers,
     activePendingDraftAnswers,
     activePendingQuestionIndex,
+    showsForm,
   } = usePendingUserInputDraft({
     environmentId,
     activeThreadId,
@@ -2537,6 +2543,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const pendingPrimaryAction = activePendingProgress
     ? {
         questionIndex: activePendingProgress.questionIndex,
+        showsForm,
         isLastQuestion: activePendingProgress.isLastQuestion,
         canAdvance:
           activePendingProgress.canAdvance &&
@@ -5313,6 +5320,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       }
                       answers={activePendingDraftAnswers}
                       questionIndex={activePendingQuestionIndex}
+                      showsForm={showsForm}
+                      onShowForm={onShowActivePendingForm}
+                      onFormState={onActivePendingFormState}
                       onToggleOption={onSelectActivePendingUserInputOption}
                       onAdvance={onAdvanceActivePendingUserInput}
                       onDismiss={onDismissActivePendingUserInput}
@@ -5578,7 +5588,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           : gt`Send a message to decline and redirect the agent`
                         : activePendingProgress
                           ? isChoiceOnlyPendingQuestion
-                            ? gt`Choose an option above`
+                            ? showsForm
+                              ? gt`Answer in the form above`
+                              : gt`Choose an option above`
                             : activePendingProgress.activeQuestion?.options.length === 0
                               ? gt`Type your answer`
                               : gt`Type your own answer, or leave this blank to use the selected option`

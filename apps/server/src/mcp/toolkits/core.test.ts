@@ -312,6 +312,23 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(
       htmlRenderFromToolItem({ toolName: "mcp__t3-code__html_render", output: result.content }),
     ).toEqual(reference);
+    const kit = (ui: string) =>
+      server
+        .callTool({ name: "html_render", arguments: { ui, title: "Kit" } })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const drawn = yield* kit('<stat label="Revenue" value="12"></stat>');
+    // Only a page without the agent's own script may send messages for the reader.
+    expect(reference).not.toHaveProperty("interactive");
+    expect(
+      htmlRenderFromToolItem({
+        toolName: "t3-code.html_render",
+        output: drawn.structuredContent,
+      }),
+    ).toMatchObject({ title: "Kit", interactive: true });
+    expect(JSON.stringify((yield* kit("<script>x()</script>")).content)).toContain("Not shown");
     // Only a full-access thread may have the server read a file for it.
     const byPath = (name: string, caller: McpInvocationContext.McpInvocationScope, html?: string) =>
       server

@@ -1,0 +1,2704 @@
+/*
+ * One set of parts drawn in four looks. A part only says what it is made of (`.ui-panel`, `--panel`,
+ * `--round`, the range's track and thumb); a look says what those are. Colors come from the app or a
+ * color set in themes.ts, so no look names a hue.
+ */
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --brand-1: var(--accent);
+  --brand-2: var(--chart-2);
+  --vivid: var(--primary);
+  --vivid-foreground: var(--primary-foreground);
+  --vivid-pop: var(--primary-foreground);
+}
+
+[data-theme] {
+  --brand-1: var(--primary);
+  --brand-2: var(--set-2);
+  --vivid: var(--set-vivid);
+  --vivid-foreground: var(--set-vivid-foreground);
+  --vivid-pop: var(--set-vivid-pop);
+}
+
+#t3-ui {
+  --snug: -0.018em;
+  --tight: -0.045em;
+  --line: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --soft: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --gap: 14px;
+  --round: 18px;
+  --pad: 18px 20px;
+  --panel: var(--soft);
+  --edge: 0 0 #0000;
+  --chosen: var(--card);
+  --value-size: 32px;
+  --value-weight: 560;
+  --hero-size: clamp(64px, 17vw, 112px);
+  --track: 4px;
+  --thumb: 20px;
+  --thumb-height: 20px;
+  --rail: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --spring: linear(0, 0.31 9%, 0.71 20%, 0.94 30%, 1.04 41%, 1.05 50%, 1.01 68%, 1);
+  position: relative;
+  container-type: inline-size;
+  font-family: "Geist Variable", var(--font-sans);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.008em;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Clear: large type and space, one color, boxes only around what can be picked. */
+:root[data-look="clear"] #t3-ui {
+  --chart-quiet: color-mix(in srgb, var(--brand-1) 17%, var(--card));
+  --gap: 26px;
+  padding: 14px 10px 10px;
+}
+
+[data-look="clear"]
+  .ui-panel:is(
+    .ui-stat,
+    .ui-chart,
+    .ui-sheet,
+    .ui-controls,
+    .ui-slides,
+    .ui-hero,
+    .ui-ring,
+    .ui-meter
+  ) {
+  padding: 0;
+  background: none;
+}
+
+[data-look="clear"] :is(.ui-chart, .ui-diagram, .ui-controls, .ui-slides).ui-panel {
+  margin-block: 26px;
+}
+
+/* ---------- Glass: clear sheets over a wash of the set's colors. */
+:root[data-look="glass"] #t3-ui {
+  --round: 24px;
+  --pad: 20px 22px;
+  --panel: color-mix(in srgb, var(--card) 62%, transparent);
+  --shine: color-mix(in srgb, #fff 70%, transparent);
+  --edge:
+    inset 0 1.5px 0 var(--shine), inset 0 0 0 1px color-mix(in srgb, var(--shine) 45%, transparent),
+    0 18px 36px -24px color-mix(in srgb, var(--brand-1) 70%, #000);
+  --chosen: color-mix(in srgb, var(--card) 88%, transparent);
+  --value-size: 32px;
+  --value-weight: 680;
+  --hero-size: clamp(52px, 14vw, 78px);
+  --track: 30px;
+  --thumb: 30px;
+  --thumb-height: 30px;
+  --rail: color-mix(in srgb, var(--card) 60%, transparent);
+  padding: 18px;
+  border-radius: 30px;
+  background:
+    radial-gradient(
+      70% 420px at 8% 0%,
+      color-mix(in oklab, var(--brand-1) 48%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      60% 380px at 96% 40px,
+      color-mix(in oklab, var(--chart-3) 34%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      80% 460px at 92% 100%,
+      color-mix(in oklab, var(--brand-2) 46%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      70% 420px at 4% 100%,
+      color-mix(in oklab, var(--chart-4) 32%, transparent),
+      transparent
+    ),
+    color-mix(in oklab, var(--brand-1) 14%, var(--card));
+}
+
+[data-look="glass"] .ui-panel {
+  backdrop-filter: blur(26px) saturate(1.6);
+}
+
+:root[data-look="glass"][data-appearance="dark"] #t3-ui {
+  --shine: rgb(255 255 255 / 16%);
+}
+
+/* ---------- Blocks: filled shapes, heavy type, no lines and no shadows. */
+:root[data-look="blocks"] #t3-ui {
+  --gap: 9px;
+  --round: 30px;
+  --pad: 22px 25px;
+  --panel: color-mix(in oklab, var(--brand-1) 15%, var(--card));
+  --chosen: color-mix(in oklab, var(--brand-2) 52%, var(--card));
+  --line: color-mix(in srgb, var(--foreground) 15%, transparent);
+  --value-size: 40px;
+  --value-weight: 740;
+  --hero-size: clamp(76px, 20vw, 128px);
+  --track: 20px;
+  --thumb: 5px;
+  --thumb-height: 34px;
+  --rail: color-mix(in oklab, var(--brand-1) 34%, var(--card));
+  font-family: "Bricolage Grotesque Variable", "Geist Variable", var(--font-sans);
+  --snug: -0.004em;
+  --tight: -0.03em;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+[data-look="blocks"]
+  :is(.ui-grid, .ui-row, .ui-stack)
+  > .ui-panel:nth-child(3n + 2):not([data-tone]) {
+  --panel: color-mix(in oklab, var(--brand-2) 34%, var(--card));
+}
+
+[data-look="blocks"]
+  :is(.ui-grid, .ui-row, .ui-stack)
+  > .ui-panel:nth-child(3n + 3):not([data-tone]) {
+  --panel: color-mix(in oklab, var(--chart-3) 30%, var(--card));
+}
+
+[data-look="blocks"] .ui-grid > .ui-stat:first-child {
+  border-start-start-radius: 72px;
+  padding-inline-start: 34px;
+}
+
+[data-look="blocks"] .ui-hero {
+  --panel: var(--vivid) !important;
+  padding: 28px 34px 32px 42px;
+  border-end-start-radius: 96px;
+  color: var(--vivid-foreground);
+}
+
+[data-look="blocks"] .ui-hero :is(p, b, strong, .ui-hero-label, .ui-hero-unit) {
+  color: inherit;
+}
+
+[data-look="blocks"] .ui-hero-value {
+  color: var(--vivid-pop);
+}
+
+[data-look="blocks"] .ui-hero > .ui-chip {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+}
+
+/* ---------- Night: always dark, with the data itself as the light. */
+:root[data-look="night"] #t3-ui {
+  --ink: color-mix(in oklab, var(--brand-1) 13%, #060918);
+  color-scheme: dark;
+  --foreground: #eef1ff;
+  --muted-foreground: #aab4dc;
+  --card: color-mix(in srgb, #fff 8%, var(--ink));
+  --popover: color-mix(in srgb, #fff 13%, var(--ink));
+  --popover-foreground: #eef1ff;
+  --background: var(--ink);
+  --code-background: rgb(255 255 255 / 8%);
+  --code-foreground: #eef1ff;
+  --info: #7db7ff;
+  --success: #5fe0a8;
+  --warning: #ffc46b;
+  --destructive: #ff8b8b;
+  --line: rgb(255 255 255 / 12%);
+  --soft: rgb(255 255 255 / 7%);
+  --panel: rgb(255 255 255 / 6%);
+  --chosen: rgb(255 255 255 / 16%);
+  --value-size: 34px;
+  --value-weight: 380;
+  --hero-size: clamp(66px, 17vw, 104px);
+  --track: 6px;
+  --thumb: 18px;
+  --thumb-height: 18px;
+  --rail: rgb(255 255 255 / 15%);
+  padding: 20px;
+  border-radius: 28px;
+  background:
+    radial-gradient(
+      85% 420px at 78% 0%,
+      color-mix(in oklab, var(--brand-1) 42%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      60% 380px at 0% 90px,
+      color-mix(in oklab, var(--brand-2) 28%, transparent),
+      transparent
+    ),
+    var(--ink);
+  color: var(--foreground);
+}
+
+[data-look="night"] .ui-panel:is(.ui-chart, .ui-diagram, .ui-hero) {
+  padding: 0;
+  background: none;
+}
+
+[data-look="night"] .ui-chart :is(.ui-line, .ui-bar, .ui-slice) {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--glow, var(--brand-1)) 60%, transparent));
+}
+
+/* ---------- Text */
+:is(h1, h2, h3, h4, h5, h6) {
+  margin: 24px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: var(--snug);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 30px;
+  letter-spacing: var(--tight);
+}
+
+h2 {
+  font-size: 23px;
+  letter-spacing: var(--tight);
+}
+
+h3 {
+  font-size: 18px;
+  letter-spacing: var(--snug);
+}
+
+[data-look="blocks"] :is(h1, h2, h3, .ui-title) {
+  font-weight: 700;
+}
+
+:is(p, ul, ol, dl, blockquote, pre, figure, fieldset, form, details) {
+  margin: 10px 0;
+}
+
+p {
+  max-width: 40em;
+  text-wrap: pretty;
+}
+
+:is(ul, ol):not(.ui-steps, .ui-rank) {
+  padding-inline-start: 20px;
+}
+
+li {
+  margin: 4px 0;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+}
+
+:is(small, figcaption, caption) {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+a {
+  color: var(--accent);
+}
+
+hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+blockquote {
+  margin-inline: 0;
+  font-size: 19px;
+  letter-spacing: var(--snug);
+}
+
+:is(code, kbd, samp) {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--code-background);
+  color: var(--code-foreground);
+  font-size: 0.88em;
+  letter-spacing: 0;
+}
+
+pre {
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: 14px;
+  background: var(--code-background);
+  color: var(--code-foreground);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  line-height: 1.6;
+  overflow-wrap: normal;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+pre > span {
+  display: block;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+
+.ui-added {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+}
+
+.ui-removed {
+  background: color-mix(in srgb, var(--destructive) 18%, transparent);
+}
+
+:is(img, .ui-drawing) {
+  max-width: 100%;
+  height: auto;
+}
+
+img {
+  border-radius: 14px;
+}
+
+.ui-icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+  vertical-align: -0.2em;
+}
+
+:is(button, h2, h3, .ui-badge) > .ui-icon {
+  margin-inline-end: 0.45em;
+}
+
+.ui-chip {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone, var(--brand-1)) 15%, transparent);
+  color: var(--tone, var(--brand-1));
+  font-size: 17px;
+}
+
+/* ---------- Layout */
+.ui-panel {
+  position: relative;
+  min-width: 0;
+  margin: var(--gap) 0;
+  padding: var(--pad);
+  border-radius: var(--round);
+  background: var(--panel);
+  box-shadow: var(--edge);
+  corner-shape: superellipse(1.35);
+}
+
+:is(#t3-ui, .ui-panel, .ui-tab, .ui-slide, #t3-ui > form, .ui-stack) > :first-child {
+  margin-top: 0;
+}
+
+:is(#t3-ui, .ui-panel, .ui-tab, .ui-slide, #t3-ui > form, .ui-stack) > :last-child {
+  margin-bottom: 0;
+}
+
+:is(.ui-stack, .ui-row, .ui-grid) {
+  display: flex;
+  gap: var(--gap);
+  margin: var(--gap) 0;
+}
+
+.ui-stack {
+  flex-direction: column;
+}
+
+.ui-row {
+  gap: min(var(--gap), 12px);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ui-row[data-align="between"] {
+  justify-content: space-between;
+}
+
+.ui-row > .ui-panel {
+  flex: 1 1 150px;
+}
+
+/* As many in a row as asked, while each keeps the width its content needs. What is left over fills
+   the last row, so a grid never shows a hole. */
+.ui-grid {
+  --cols: 2;
+  --between: var(--gap);
+  flex-wrap: wrap;
+  column-gap: var(--between);
+}
+
+.ui-grid > * {
+  --span: 1;
+  --least: 200px;
+  --cell: calc((100% + var(--between)) / var(--cols) * var(--span) - var(--between) - 0.5px);
+  box-sizing: border-box;
+  flex: 1 1 max(min(100%, var(--least)), var(--cell));
+}
+
+.ui-grid[data-cols="4"] > * {
+  --least: 156px;
+}
+
+.ui-grid > :is(.ui-stat, .ui-ring, .ui-meter, .ui-badge, button, label) {
+  --least: 132px;
+}
+
+.ui-grid
+  > :is(
+    .ui-chart,
+    .ui-diagram,
+    .ui-sheet,
+    .ui-tabs,
+    .ui-slides,
+    :has(.ui-chart, .ui-diagram, .ui-sheet)
+  ) {
+  --least: 290px;
+}
+
+.ui-grid[data-cols="1"] {
+  --cols: 1;
+}
+
+.ui-grid[data-cols="3"] {
+  --cols: 3;
+}
+
+.ui-grid[data-cols="4"] {
+  --cols: 4;
+}
+
+.ui-grid > [data-span="2"] {
+  --span: 2;
+}
+
+.ui-grid > [data-span="3"] {
+  --span: 3;
+}
+
+[data-look="clear"] .ui-grid {
+  --between: 26px;
+}
+
+:is(.ui-stack, .ui-row, .ui-grid) > * {
+  min-width: 0;
+  margin-block: 0 !important;
+}
+
+/* A heading stays with what it introduces. */
+.ui-stack > :is(h1, h2, h3, h4) + * {
+  margin-top: calc(min(10px, var(--gap)) - var(--gap)) !important;
+}
+
+:is(.ui-stack, .ui-row, .ui-grid)[data-gap="small"] {
+  --gap: 6px;
+}
+
+.ui-title {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: var(--snug);
+  line-height: 1.3;
+}
+
+.ui-slide > .ui-title {
+  font-size: 23px;
+  letter-spacing: var(--tight);
+}
+
+/* ---------- Hero */
+.ui-hero > .ui-chip {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  font-size: 22px;
+}
+
+.ui-hero-label {
+  color: var(--muted-foreground);
+  font-size: 17px;
+  letter-spacing: var(--snug);
+}
+
+.ui-hero-title {
+  max-width: 17em;
+  margin: 2px 0 10px;
+  font-size: clamp(30px, 8vw, 46px);
+  font-weight: 600;
+  letter-spacing: var(--tight);
+  line-height: 1.05;
+}
+
+[data-look="blocks"] .ui-hero-title {
+  font-weight: 750;
+}
+
+[data-look="night"] .ui-hero-title {
+  font-weight: 420;
+}
+
+.ui-hero-figure {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.1em;
+  align-items: baseline;
+  margin: 2px 0 6px;
+  font-size: var(--hero-size);
+  font-weight: var(--value-weight);
+  letter-spacing: var(--tight);
+  line-height: 1;
+}
+
+.ui-hero-unit {
+  font-size: 0.34em;
+  letter-spacing: var(--tight);
+}
+
+.ui-hero > p {
+  max-width: 32em;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  letter-spacing: var(--snug);
+  line-height: 1.45;
+}
+
+.ui-hero > p :is(b, strong) {
+  color: var(--foreground);
+  font-weight: 580;
+}
+
+/* ---------- Figures */
+.ui-stat-label {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.ui-stat {
+  container-type: inline-size;
+}
+
+.ui-stat-value {
+  font-size: min(var(--value-size), 100cqi / (var(--length, 4) * 0.6));
+  white-space: nowrap;
+  font-weight: var(--value-weight);
+  letter-spacing: var(--tight);
+  line-height: 1.15;
+}
+
+.ui-stat-note {
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+}
+
+.ui-digit {
+  display: inline-block;
+  white-space: pre;
+}
+
+.ui-stat > .ui-chip {
+  float: inline-end;
+}
+
+@container (max-width: 170px) {
+  .ui-stat > .ui-chip {
+    display: none;
+  }
+}
+
+.ui-stat-delta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-inline-end: 8px;
+  color: var(--tone, var(--accent));
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ui-stat-trend {
+  height: 38px;
+  margin-top: 10px;
+  color: var(--tone, var(--brand-1));
+}
+
+.ui-spark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ui-spark .ui-line {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---------- Tones */
+[data-tone="accent"] {
+  --tone: var(--brand-1);
+}
+
+[data-tone="info"] {
+  --tone: var(--info);
+}
+
+[data-tone="success"] {
+  --tone: var(--success);
+}
+
+[data-tone="warning"] {
+  --tone: var(--warning);
+}
+
+[data-tone="danger"] {
+  --tone: var(--destructive);
+}
+
+.ui-callout:not([data-tone]) {
+  --tone: var(--brand-1);
+}
+
+.ui-callout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 13px;
+}
+
+.ui-callout > .ui-icon {
+  width: 21px;
+  height: 21px;
+  margin-top: 1px;
+  color: var(--tone);
+}
+
+.ui-callout-body {
+  grid-column: 2;
+}
+
+.ui-callout-body:first-child {
+  grid-column: 1 / -1;
+}
+
+.ui-callout-body > :first-child {
+  margin-top: 0;
+}
+
+.ui-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.ui-panel:is(.ui-callout, [data-tone]:not(.ui-stat)) {
+  --panel: color-mix(in srgb, var(--tone) 13%, var(--card));
+}
+
+[data-tone] > .ui-stat-value {
+  color: color-mix(in oklab, var(--tone) 72%, var(--foreground));
+}
+
+.ui-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tone, var(--foreground)) 15%, transparent);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+/* ---------- Steps */
+.ui-steps {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.ui-step {
+  position: relative;
+  margin: 0;
+  padding: 3px 0 22px 48px;
+  counter-increment: step;
+}
+
+.ui-step:last-child {
+  padding-bottom: 4px;
+}
+
+.ui-step > .ui-title {
+  margin-bottom: 1px;
+  font-size: 16px;
+}
+
+.ui-step::before,
+.ui-step-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--rail);
+  content: counter(step);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ui-step-mark {
+  z-index: 1;
+  background: none;
+}
+
+.ui-step:has(> .ui-step-mark)::before {
+  color: transparent !important;
+}
+
+.ui-step:not(:last-child)::after {
+  position: absolute;
+  top: 37px;
+  bottom: 5px;
+  left: 15px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--rail);
+  content: "";
+}
+
+.ui-step[data-state="done"]::after {
+  background: var(--primary);
+}
+
+.ui-step:is([data-state="done"], [data-state="active"])::before {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ui-step[data-state="done"]::before {
+  content: "✓";
+}
+
+.ui-step[data-state="active"]::before {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.ui-step:is([data-state="done"], [data-state="active"]) > .ui-step-mark {
+  color: var(--primary-foreground);
+}
+
+/* ---------- Tabs and slides */
+.ui-tabs {
+  margin: var(--gap) 0;
+}
+
+.ui-tablist {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 99px;
+  background: var(--panel);
+  scrollbar-width: none;
+}
+
+.ui-tablist button {
+  z-index: 1;
+  flex: none;
+  min-height: 34px;
+  padding: 4px 17px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 550;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-tablist button[aria-selected="true"] {
+  color: var(--foreground);
+}
+
+.ui-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 99px;
+  background: var(--chosen);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 7%),
+    0 5px 14px -7px rgb(0 0 0 / 28%);
+}
+
+/* Panels change in place, the old one leaving over the new one. */
+.ui-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.ui-stage:has(> .ui-leaving) {
+  overflow: clip;
+  overflow-clip-margin: 10px;
+}
+
+.ui-leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.ui-progress {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.ui-progress button {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--rail);
+  cursor: pointer;
+}
+
+/* The bars are thin, so each takes presses from the space around it. */
+.ui-progress button::before {
+  position: absolute;
+  inset: -14px 0;
+  content: "";
+}
+
+.ui-progress button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--primary);
+  content: "";
+  scale: 0 1;
+  transform-origin: left;
+}
+
+.ui-progress button:is([data-state="done"], [data-state="active"])::after {
+  scale: 1;
+}
+
+.ui-turns {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.ui-turns button {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ui-turns button:last-child {
+  margin-inline-start: auto;
+}
+
+.ui-turns span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-turns .ui-icon {
+  margin: 0;
+}
+
+.ui-off {
+  display: none !important;
+}
+
+/* ---------- Buttons */
+button:not(.ui-tablist button, th button, .ui-legend button, .ui-progress button, .ui-looks *) {
+  position: relative;
+  min-height: 40px;
+  padding: 7px 19px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--panel);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 570;
+  letter-spacing: var(--snug);
+  cursor: pointer;
+}
+
+.ui-panel button:not(.ui-tablist button, th button, .ui-legend button, .ui-progress button) {
+  background: var(--soft);
+}
+
+#t3-ui
+  button:is(
+    :not([type]),
+    [type="submit"],
+    [data-send],
+    [data-kind="primary"],
+    .ui-row > :first-child
+  ):not([data-kind="outline"], [data-kind="ghost"], [data-kind="danger"]) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+#t3-ui button[data-kind="outline"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+#t3-ui button[data-kind="ghost"] {
+  background: none;
+}
+
+#t3-ui button[data-kind="danger"] {
+  background: color-mix(in srgb, var(--destructive) 17%, var(--card));
+  color: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button[data-done]::after,
+[data-sent] button:is([type="submit"], [data-send], :not([type]))::after {
+  content: " ✓";
+}
+
+/* Held, the button fills; only a full one acts. */
+.ui-hold {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--destructive);
+  color: #fff;
+  clip-path: inset(0 100% 0 0);
+}
+
+.ui-press {
+  cursor: pointer;
+}
+
+/* ---------- Forms */
+fieldset {
+  min-width: 0;
+  margin: 22px 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 11px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: var(--snug);
+}
+
+:is(input, select, textarea) {
+  accent-color: var(--primary);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+:is(
+  input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"]),
+  select,
+  textarea
+) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 16px;
+}
+
+::placeholder {
+  color: var(--muted-foreground);
+}
+
+textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+label {
+  position: relative;
+  display: block;
+  margin: 12px 0;
+  font-weight: 500;
+}
+
+label > :is(input, select, textarea):not([type="radio"], [type="checkbox"], [type="range"]) {
+  margin-top: 6px;
+  font-weight: 400;
+}
+
+/* Settings that belong together share a row. */
+.ui-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 30px;
+}
+
+.ui-controls > label {
+  flex: 1 1 min(100%, 180px);
+  margin: 0;
+}
+
+.ui-range {
+  display: block;
+}
+
+.ui-range output {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-weight: 620;
+}
+
+label:has(.ui-range) {
+  color: var(--muted-foreground);
+}
+
+label:has(.ui-range) output {
+  color: var(--foreground);
+}
+
+.ui-range input {
+  --stop: calc(var(--at) * 100% + (0.5 - var(--at)) * var(--thumb));
+  --fill: linear-gradient(to right, var(--primary) var(--stop), var(--rail) var(--stop));
+  --knob: #fff;
+  --knob-edge: 0 0 0 1px rgb(0 0 0 / 11%), 0 3px 9px rgb(0 0 0 / 24%);
+  display: block;
+  width: 100%;
+  height: max(var(--thumb-height), 24px);
+  margin: 7px 0 0;
+  appearance: none;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.ui-range input:active {
+  cursor: grabbing;
+}
+
+.ui-range input::-webkit-slider-runnable-track {
+  height: var(--track);
+  border-radius: 99px;
+  background: var(--fill);
+}
+
+.ui-range input::-moz-range-track {
+  height: var(--track);
+  border-radius: 99px;
+  background: var(--fill);
+}
+
+.ui-range input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb-height);
+  margin-top: calc((var(--track) - var(--thumb-height)) / 2);
+  appearance: none;
+  border-radius: 99px;
+  background: var(--knob);
+  box-shadow: var(--knob-edge);
+}
+
+.ui-range input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb-height);
+  border: 0;
+  border-radius: 99px;
+  background: var(--knob);
+  box-shadow: var(--knob-edge);
+}
+
+/* The knob is the round end of the fill, with a grip on it. */
+[data-look="glass"] .ui-range input {
+  --knob: linear-gradient(var(--primary-foreground), var(--primary-foreground)) 60% / 4px 14px
+    no-repeat var(--primary);
+  --knob-edge: none;
+}
+
+[data-look="blocks"] .ui-range input {
+  --fill: linear-gradient(
+    to right,
+    var(--primary) calc(var(--stop) - 7px),
+    transparent 0 calc(var(--stop) + 7px),
+    var(--rail) 0
+  );
+  --knob: var(--primary);
+  --knob-edge: none;
+}
+
+[data-look="night"] .ui-range input {
+  --fill: linear-gradient(
+    to right,
+    color-mix(in oklab, var(--brand-1) 55%, transparent),
+    var(--brand-1) var(--stop),
+    var(--rail) var(--stop)
+  );
+  --knob-edge:
+    0 0 0 5px color-mix(in srgb, var(--brand-1) 32%, transparent), 0 0 22px var(--brand-1);
+}
+
+/* A choice is a tile: its picture and text are one target, and the mark sits in its corner. */
+label:has(> input:is([type="radio"], [type="checkbox"])) {
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 14px 52px 14px 18px;
+  border-radius: calc(var(--round) - 2px);
+  background: var(--panel);
+  box-shadow: var(--edge);
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: var(--snug);
+  corner-shape: superellipse(1.35);
+}
+
+label:has(> input:is([type="radio"], [type="checkbox"]):checked) {
+  background: var(--chosen);
+  box-shadow:
+    inset 0 0 0 2px var(--primary),
+    0 14px 26px -22px var(--primary);
+}
+
+label:has(> input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px !important;
+}
+
+label > input:is([type="radio"], [type="checkbox"]) {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 23px;
+  height: 23px;
+  margin: 0;
+  appearance: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 24%, transparent);
+  cursor: inherit;
+  outline: none !important;
+}
+
+label > input[type="checkbox"] {
+  border-radius: 7px;
+}
+
+label > input:is([type="radio"], [type="checkbox"]):checked {
+  background: var(--primary);
+  box-shadow: none;
+}
+
+label > input:is([type="radio"], [type="checkbox"])::before {
+  width: 13px;
+  height: 13px;
+  background: var(--primary-foreground);
+  clip-path: polygon(12% 48%, 0 62%, 40% 98%, 100% 20%, 86% 8%, 38% 72%);
+  content: "";
+  scale: 0;
+}
+
+label > input:is([type="radio"], [type="checkbox"]):checked::before {
+  scale: 1;
+}
+
+label > :is(p, small) {
+  display: block;
+  margin: 1px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: var(--snug);
+}
+
+label > :is(ul, ol, pre, .ui-drawing, img, table, .ui-chart, .ui-panel, .ui-diagram) {
+  display: block;
+  width: calc(100% + 34px);
+  max-width: none;
+  margin: 12px 0 6px;
+}
+
+/* The picture belongs to its choice: a click picks it rather than opening the image. */
+label :is(img, svg) {
+  pointer-events: none;
+}
+
+/* Choices share the width, and take a line each once they would get too narrow. */
+fieldset:has(> label > input:is([type="radio"], [type="checkbox"])) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+fieldset > :not(label),
+fieldset > .ui-other {
+  flex: 1 1 100%;
+}
+
+fieldset > legend {
+  float: inline-start;
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+fieldset > label {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+/* ---------- Ordering, comparing, sorting into yes and no */
+.ui-rank {
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+}
+
+.ui-rank > li {
+  position: relative;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  margin: 0 0 8px;
+  padding: 13px 16px;
+  border-radius: calc(var(--round) - 4px);
+  background: var(--panel);
+  box-shadow: var(--edge);
+  counter-increment: rank;
+  cursor: grab;
+  font-weight: 550;
+  touch-action: none;
+  user-select: none;
+}
+
+.ui-rank > li::before {
+  flex: none;
+  width: 1.5em;
+  color: var(--brand-1);
+  content: counter(rank);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.ui-rank > li::after {
+  width: 16px;
+  height: 11px;
+  margin-inline-start: auto;
+  background: linear-gradient(var(--muted-foreground) 2px, transparent 2px) 0 0 / 100% 4.5px;
+  content: "";
+  opacity: 0.55;
+}
+
+.ui-rank > .ui-held {
+  z-index: 2;
+  background: var(--card);
+  box-shadow: 0 18px 40px -14px rgb(0 0 0 / 42%);
+  cursor: grabbing;
+}
+
+.ui-compare {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--round);
+  --at: 0.5;
+}
+
+.ui-compare > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+.ui-compare .ui-panel {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--tone, var(--foreground)) 11%, var(--card));
+}
+
+.ui-compare > :nth-child(2) {
+  background: var(--card);
+  clip-path: inset(0 0 0 calc(var(--at) * 100%));
+}
+
+.ui-compare::after {
+  z-index: 1;
+  grid-area: 1 / 1;
+  place-self: center start;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#111, #111) 41% / 2px 13px no-repeat,
+    linear-gradient(#111, #111) 59% / 2px 13px no-repeat,
+    #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 9%),
+    0 6px 20px rgb(0 0 0 / 30%);
+  content: "";
+  margin-inline-start: calc(var(--at) * 100% - 20px);
+  pointer-events: none;
+}
+
+.ui-compare > input {
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.ui-deck {
+  display: grid;
+  gap: 10px;
+  margin: var(--gap) 0;
+}
+
+.ui-deck > .ui-panel {
+  margin: 0;
+  touch-action: pan-y;
+}
+
+.ui-choice {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+#t3-ui .ui-choice button {
+  flex: 1;
+  background: var(--soft);
+}
+
+#t3-ui .ui-choice button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+details {
+  padding: 0 20px;
+  border-radius: var(--round);
+  background: var(--panel);
+  box-shadow: var(--edge);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  margin: 0 -20px;
+  padding: 14px 20px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::after {
+  width: 8px;
+  height: 8px;
+  margin-inline-start: auto;
+  border: solid var(--muted-foreground);
+  border-width: 0 2px 2px 0;
+  content: "";
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+details[open] > summary::after {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+
+details[open] {
+  padding-bottom: 14px;
+}
+
+/* ---------- Data */
+.ui-scroll {
+  margin: var(--gap) 0;
+  overflow-x: auto;
+}
+
+/* More to the right fades out rather than ending as if it were all. */
+.ui-scroll[data-more] {
+  mask-image: linear-gradient(to left, transparent, #000 44px);
+}
+
+@container (max-width: 420px) {
+  table {
+    font-size: 13.5px;
+  }
+
+  :is(th, td) {
+    padding-inline: 7px;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  overflow-wrap: normal;
+}
+
+:is(th, td) {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+:is(th, td):first-child {
+  min-width: 96px;
+  padding-inline-start: 0;
+}
+
+:is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+tr:last-child > td {
+  border-bottom: 0;
+}
+
+td:first-child {
+  font-weight: 560;
+}
+
+th {
+  padding-top: 0;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+th button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+th[aria-sort]::after {
+  content: " ↑";
+}
+
+th[aria-sort="descending"]::after {
+  content: " ↓";
+}
+
+.ui-number {
+  text-align: end;
+}
+
+.ui-meter {
+  margin: 12px 0;
+}
+
+.ui-meter-text {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  font-weight: 550;
+}
+
+.ui-meter-text span:first-child {
+  color: var(--muted-foreground);
+  font-weight: 450;
+}
+
+.ui-meter-bar {
+  height: max(8px, calc(var(--track) * 0.7));
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--rail);
+}
+
+.ui-meter-bar i {
+  display: block;
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone, var(--brand-1));
+}
+
+.ui-ring {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  margin: 12px 0;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.ui-ring-dial {
+  display: grid;
+  place-items: center;
+  width: 122px;
+  color: var(--foreground);
+  font-size: 29px;
+  font-weight: var(--value-weight);
+  letter-spacing: var(--tight);
+}
+
+.ui-ring-dial > * {
+  grid-area: 1 / 1;
+}
+
+.ui-ring svg {
+  width: 100%;
+  rotate: -90deg;
+}
+
+.ui-ring circle {
+  fill: none;
+  stroke-width: 9;
+}
+
+.ui-ring-back {
+  stroke: var(--rail);
+}
+
+.ui-ring-fill {
+  stroke: var(--tone, var(--brand-1));
+  stroke-dasharray: calc(var(--share) * 100) 100;
+  stroke-linecap: round;
+}
+
+.ui-chart {
+  min-width: 0;
+  margin: var(--gap) 0;
+}
+
+.ui-chart > .ui-plot {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.ui-chart svg {
+  display: block;
+  max-width: none;
+  overflow: visible;
+}
+
+.ui-chart text {
+  fill: var(--muted-foreground);
+  font-size: 12.5px;
+}
+
+.ui-gridline {
+  stroke: var(--line);
+}
+
+.ui-guide {
+  stroke: var(--foreground);
+  stroke-opacity: 0.4;
+}
+
+/* The column under the finger stays, the rest step back. */
+.ui-plot[data-reading] .ui-bar {
+  opacity: 0.38;
+}
+
+.ui-plot[data-reading] .ui-bar.ui-read {
+  opacity: 1;
+}
+
+/* Bars grow from the axis they stand on. */
+.ui-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
+.ui-bar-below {
+  transform-origin: top;
+}
+
+.ui-slice {
+  transform-origin: center;
+}
+
+.ui-dot {
+  stroke: var(--card);
+  stroke-width: 3;
+}
+
+.ui-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.ui-chart-round {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-items: center;
+}
+
+.ui-chart-round > .ui-plot {
+  order: -1;
+}
+
+.ui-donut {
+  width: 190px;
+}
+
+.ui-donut-total {
+  fill: var(--foreground) !important;
+  font-size: 27px !important;
+  font-weight: var(--value-weight);
+  letter-spacing: var(--tight);
+}
+
+.ui-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.ui-chart-round > .ui-legend {
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+}
+
+.ui-legend button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.ui-legend button[aria-pressed="false"] {
+  opacity: 0.4;
+}
+
+.ui-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-inline-end: 8px;
+  border-radius: 4px;
+}
+
+.ui-tip {
+  position: absolute;
+  z-index: 3;
+  max-width: 240px;
+  padding: 9px 14px;
+  border-radius: 13px;
+  background: var(--popover);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 36px -14px rgb(0 0 0 / 45%);
+  color: var(--popover-foreground);
+  font-size: 13.5px;
+  font-weight: 550;
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+.ui-drawing {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.ui-drawing :where(text:not([fill])) {
+  fill: var(--foreground);
+}
+
+.ui-drawing .ui-press:focus-visible {
+  outline: 2px solid var(--ring) !important;
+}
+
+/* ---------- Diagrams */
+.ui-diagram {
+  position: relative;
+  margin: var(--gap) 0;
+}
+
+.ui-mapview {
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.ui-map {
+  position: relative;
+  margin: 0 auto;
+}
+
+[data-zoomed] .ui-mapview {
+  cursor: grab;
+}
+
+.ui-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.ui-group {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed color-mix(in srgb, var(--hue) 50%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--hue) 8%, transparent);
+}
+
+.ui-group-name {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 8px 9px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hue) 13%, var(--label, var(--card)));
+  color: color-mix(in oklab, var(--hue) 62%, var(--foreground));
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: var(--snug);
+  white-space: nowrap;
+}
+
+.ui-box {
+  --hue: var(--group, var(--brand-1));
+  --face: var(--card);
+  position: absolute;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 12px 0 10px;
+  border-radius: 15px;
+  background: var(--face);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent),
+    0 1px 2px rgb(0 0 0 / 5%),
+    0 8px 18px -12px rgb(0 0 0 / 28%);
+  corner-shape: superellipse(1.35);
+}
+
+.ui-box-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hue) 17%, transparent);
+  color: color-mix(in oklab, var(--hue) 88%, var(--foreground));
+  font-size: 17px;
+}
+
+.ui-box-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-box:not(:has(.ui-box-icon)) .ui-box-text {
+  text-align: center;
+}
+
+.ui-box strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 19px;
+}
+
+.ui-diagram[data-tight] :is(.ui-box:not(.ui-entity, .ui-box-decision, .ui-box-dot)) {
+  padding: 0 9px;
+}
+
+.ui-diagram[data-tight] .ui-box-decision {
+  padding: 0 21px;
+}
+
+.ui-diagram[data-tight] .ui-box-icon {
+  display: none;
+}
+
+.ui-diagram[data-tight] .ui-box-text {
+  text-align: center;
+}
+
+.ui-diagram[data-tight] .ui-status {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+}
+
+.ui-box small {
+  display: block;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  line-height: 17px;
+  white-space: pre-line;
+}
+
+.ui-box-round {
+  border-radius: 99px;
+  corner-shape: round;
+}
+
+.ui-box-round .ui-box-icon {
+  border-radius: 50%;
+}
+
+.ui-box-store {
+  border-radius: 15px 15px 22px 22px;
+}
+
+/* A question: pointed at both ends, in the second color. */
+.ui-box-decision {
+  --hue: var(--brand-2);
+  justify-content: center;
+  padding: 0 24px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  corner-shape: round;
+  filter: drop-shadow(0 6px 9px rgb(0 0 0 / 12%));
+}
+
+.ui-box-decision::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in oklab, var(--hue) 26%, var(--card));
+  clip-path: polygon(
+    17px 0,
+    calc(100% - 17px) 0,
+    100% 50%,
+    calc(100% - 17px) 100%,
+    17px 100%,
+    0 50%
+  );
+  content: "";
+}
+
+.ui-box-decision > .ui-box-icon {
+  background: none;
+}
+
+.ui-box-dot {
+  padding: 0;
+  border-radius: 50%;
+  background: var(--foreground);
+  corner-shape: round;
+}
+
+.ui-box-end {
+  background: radial-gradient(var(--foreground) 42%, transparent 46%);
+  box-shadow: inset 0 0 0 2.5px var(--foreground);
+}
+
+.ui-box[role] {
+  cursor: pointer;
+}
+
+.ui-box:focus-visible {
+  outline: 2.5px solid var(--hue) !important;
+  outline-offset: 2px !important;
+}
+
+.ui-box[aria-pressed="true"]:not(.ui-box-decision) {
+  --face: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ui-box[aria-pressed="true"].ui-box-decision::before {
+  background: var(--primary);
+}
+
+.ui-box[aria-pressed="true"] {
+  color: var(--primary-foreground);
+}
+
+.ui-box[aria-pressed="true"] :is(small, .ui-box-icon) {
+  background-color: transparent;
+  color: inherit;
+}
+
+/* How a run stands: done, running now, failed, or not yet. */
+.ui-status {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+
+.ui-box[data-status="done"] {
+  --hue: var(--success);
+}
+
+.ui-box[data-status="failed"] {
+  --hue: var(--destructive);
+}
+
+[data-status="active"] > .ui-status {
+  border: 2.5px solid color-mix(in srgb, var(--hue) 26%, transparent);
+  border-top-color: var(--hue);
+  box-sizing: border-box;
+}
+
+[data-status="done"] > .ui-status {
+  background: var(--hue);
+  clip-path: polygon(14% 50%, 4% 62%, 40% 94%, 100% 24%, 88% 12%, 38% 70%);
+}
+
+[data-status="failed"] > .ui-status {
+  background:
+    linear-gradient(#fff, #fff) center / 2px 9px no-repeat,
+    linear-gradient(#fff, #fff) center / 9px 2px no-repeat,
+    var(--hue);
+  rotate: 45deg;
+}
+
+[data-status="waiting"] > .ui-status {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+
+.ui-box[data-status="waiting"] {
+  --hue: var(--muted-foreground);
+  --face: color-mix(in srgb, var(--card) 72%, transparent);
+}
+
+.ui-box:is([data-status="active"], [data-status="failed"]):not(.ui-box-decision) {
+  box-shadow:
+    0 0 0 2px var(--hue),
+    0 10px 24px -12px var(--hue);
+}
+
+.ui-entity {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ui-entity > strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 42px;
+  margin-bottom: 4px;
+  padding: 0 16px;
+  background: color-mix(in srgb, var(--hue) 13%, transparent);
+  font-size: 15px;
+}
+
+.ui-entity > strong > .ui-icon {
+  color: var(--hue);
+}
+
+.ui-entity > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 28px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ui-entity > div > b {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--hue) 17%, transparent);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+
+.ui-entity > div > small {
+  margin-inline-start: auto;
+}
+
+.ui-edge {
+  fill: none;
+  stroke: color-mix(in oklab, var(--foreground) 34%, var(--card));
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.ui-edge-dashed {
+  stroke-dasharray: 2 6;
+}
+
+.ui-edge-thick {
+  stroke-width: 3.2;
+}
+
+.ui-tiphead {
+  fill: none;
+  stroke: color-mix(in oklab, var(--foreground) 52%, var(--card));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.ui-edge-label {
+  position: absolute;
+  z-index: 1;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--label, var(--card));
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 20px;
+  translate: -50% -50%;
+  white-space: nowrap;
+}
+
+/* Something on its way along a line. */
+.ui-signal {
+  display: none;
+  fill: none;
+  stroke: var(--brand-1);
+  stroke-dasharray: 7 200;
+  stroke-dashoffset: 7;
+  stroke-linecap: round;
+  stroke-width: 3.4;
+}
+
+:is([data-flowing], [data-tracing]) .ui-signal {
+  display: inline;
+}
+
+[data-tracing] .ui-signal:not(.ui-near) {
+  display: none;
+}
+
+/* What the chosen box touches stays; the rest steps back. */
+[data-tracing] :is(.ui-box, .ui-edge, .ui-edge-label):not(.ui-near) {
+  opacity: 0.28 !important;
+}
+
+[data-tracing] .ui-edge.ui-near {
+  stroke: var(--brand-1);
+}
+
+.ui-zoom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 5px;
+}
+
+#t3-ui .ui-zoom button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  background: var(--popover);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+#t3-ui .ui-zoom .ui-icon {
+  margin: 0;
+}
+
+.ui-diagram:not([data-dense], [data-zoomed]) .ui-zoom {
+  display: none;
+}
+
+/* The buttons get their own line, so they never cover a step. */
+.ui-diagram:is([data-dense], [data-zoomed]) > .ui-mapview {
+  margin-bottom: 42px;
+}
+
+[data-crowded] > #t3-ui::before {
+  content: "";
+  display: block;
+  height: 30px;
+}
+
+/* Sequence: a column for each party, a row for each message. */
+.ui-sequence {
+  display: grid;
+  grid-template-columns: repeat(var(--actors), minmax(74px, 1fr));
+  row-gap: 8px;
+  padding-block: 2px 6px;
+}
+
+.ui-actor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: center;
+  max-width: calc(100% - 8px);
+  box-sizing: border-box;
+  padding: 8px 14px 8px 9px;
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent),
+    0 8px 18px -12px rgb(0 0 0 / 28%);
+}
+
+.ui-actor strong {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@container (max-width: 560px) {
+  .ui-actor {
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 7px;
+    text-align: center;
+  }
+
+  .ui-actor strong {
+    font-size: 12.5px;
+  }
+}
+
+.ui-track {
+  position: relative;
+  grid-column: 1 / -1;
+  padding: 8px 0 14px;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(50% / var(--actors) - 1px),
+    var(--line) 0 calc(50% / var(--actors) + 1px),
+    transparent 0 calc(100% / var(--actors))
+  );
+}
+
+.ui-turn {
+  position: relative;
+  min-height: 44px;
+}
+
+.ui-turn-message > span {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  padding: 6px 7px 5px;
+  font-size: 13.5px;
+  font-weight: 520;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ui-turn-message > i {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: 10px;
+  margin-top: -4px;
+  border-top: 2px solid var(--hue);
+}
+
+.ui-turn-message > i.ui-reply {
+  border-top-style: dashed;
+}
+
+.ui-turn-message > i::after {
+  position: absolute;
+  top: -6.5px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--hue);
+  border-width: 2.2px 2.2px 0 0;
+  content: "";
+  rotate: 45deg;
+}
+
+.ui-turn-message > i[data-way="left"]::after {
+  right: auto;
+  left: 1px;
+  rotate: -135deg;
+}
+
+.ui-turn-message > i[data-way="self"] {
+  height: 14px;
+  border: solid var(--hue);
+  border-width: 2px 2px 2px 0;
+  border-radius: 0 9px 9px 0;
+}
+
+.ui-turn-message > i[data-way="self"]::after {
+  top: 6.5px;
+  right: auto;
+  left: 2px;
+  rotate: -135deg;
+}
+
+.ui-turn-note > span {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 7px 13px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--brand-2) 24%, var(--card));
+  font-size: 13px;
+  text-align: center;
+}
+
+.ui-inside {
+  margin-inline: calc((var(--depth) - 1) * 6px);
+  background: color-mix(in srgb, var(--brand-1) 7%, transparent);
+}
+
+.ui-turn-open,
+.ui-turn-else {
+  min-height: 34px;
+  padding: 7px 13px;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.ui-turn-open {
+  margin-top: 8px;
+  border-radius: 14px 14px 0 0;
+}
+
+.ui-turn-else {
+  border-top: 1.5px dashed color-mix(in srgb, var(--brand-1) 40%, transparent);
+}
+
+.ui-turn > span:empty {
+  display: none;
+}
+
+.ui-block-end {
+  height: 10px;
+  margin-bottom: 6px;
+  border-radius: 0 0 14px 14px;
+  background: color-mix(in srgb, var(--brand-1) 7%, transparent);
+}
+
+[data-look="clear"] .ui-diagram.ui-panel {
+  padding: 0;
+  background: none;
+}
+
+[data-look="night"] :is(.ui-box:not(.ui-box-decision, .ui-box-dot), .ui-actor) {
+  --face: color-mix(in oklab, var(--hue) 12%, color-mix(in srgb, #fff 9%, var(--ink)));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hue) 38%, transparent),
+    0 0 26px -10px var(--hue);
+}
+
+[data-look="night"] .ui-signal {
+  filter: drop-shadow(0 0 6px var(--brand-1));
+}
+
+[data-look="night"] .ui-edge-label {
+  --label: var(--ink);
+}
+
+[data-look="blocks"] :is(.ui-box, .ui-actor) {
+  box-shadow: none;
+}
+
+[data-look="blocks"] .ui-group {
+  border: 0;
+  background: color-mix(in oklab, var(--hue) 24%, transparent);
+}
+
+[data-look="blocks"] .ui-box-icon {
+  background: color-mix(in oklab, var(--hue) 34%, var(--card));
+}
+
+.ui-offscreen {
+  position: fixed;
+  opacity: 0;
+}
+
+/* Answered forms stay readable but take no more input. */
+[data-sent] form {
+  pointer-events: none;
+}
+
+/* ---------- The reader's own choice of look and colors */
+.ui-looks {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  right: 40px;
+  font-family: "Geist Variable", var(--font-sans);
+  letter-spacing: 0;
+}
+
+.ui-looks > button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ui-looks > button {
+    opacity: 0;
+  }
+
+  :root:hover .ui-looks > button,
+  .ui-looks:focus-within > button {
+    opacity: 1;
+  }
+}
+
+.ui-looks > div {
+  position: absolute;
+  top: 34px;
+  right: -32px;
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--popover);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 60px -18px rgb(0 0 0 / 50%);
+  color: var(--popover-foreground);
+  transform-origin: top right;
+}
+
+.ui-looks > div button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.ui-look-sample {
+  display: flex;
+  box-sizing: border-box;
+  gap: 4px;
+  align-items: end;
+  height: 44px;
+  margin-bottom: 5px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ui-look-sample i {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--brand-1);
+}
+
+.ui-look-sample i:nth-child(1) {
+  height: 45%;
+}
+
+.ui-look-sample i:nth-child(2) {
+  height: 100%;
+}
+
+.ui-look-sample i:nth-child(3) {
+  height: 70%;
+}
+
+[data-sample="glass"] .ui-look-sample {
+  background: linear-gradient(
+    130deg,
+    color-mix(in oklab, var(--brand-1) 45%, #fff),
+    color-mix(in oklab, var(--brand-2) 45%, #fff)
+  );
+}
+
+[data-sample="glass"] i {
+  background: rgb(255 255 255 / 78%);
+}
+
+[data-sample="blocks"] .ui-look-sample {
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-sample="blocks"] i {
+  height: auto !important;
+  border-radius: 0;
+}
+
+[data-sample="blocks"] i:nth-child(2) {
+  background: var(--brand-2);
+}
+
+[data-sample="blocks"] i:nth-child(3) {
+  background: var(--chart-3);
+}
+
+[data-sample="night"] .ui-look-sample {
+  background: #0a0f2c;
+}
+
+[data-sample="night"] i {
+  box-shadow: 0 0 9px var(--brand-1);
+}
+
+.ui-looks button[aria-pressed="true"] > span {
+  box-shadow:
+    0 0 0 2px var(--popover),
+    0 0 0 4px var(--primary);
+}
+
+.ui-colors {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.ui-colors span {
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+}
+
+/* ---------- Answers to a press. They use `scale` and `translate`; entrances use `transform`. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, .ui-press, summary::after, label:has(> input), label > input, label > input::before) {
+    transition:
+      scale 0.4s var(--spring),
+      rotate 0.3s ease-out,
+      translate 0.3s ease-out,
+      opacity 0.15s,
+      border-radius 0.3s ease-out,
+      background 0.18s,
+      box-shadow 0.22s;
+  }
+
+  :is(
+    button:not(:disabled, .ui-tablist button, .ui-progress button),
+    .ui-press:not(.ui-drawing *),
+    label:has(> input)
+  ):active {
+    scale: 0.965;
+  }
+
+  /* Scaling a shape moves it from under the pointer. */
+  .ui-drawing .ui-press:active {
+    opacity: 0.7;
+  }
+
+  [data-look="blocks"] button:active {
+    border-radius: 14px !important;
+  }
+
+  .ui-press.ui-panel:hover {
+    translate: 0 -3px;
+  }
+
+  .ui-thumb {
+    transition:
+      translate 0.42s var(--spring),
+      width 0.42s var(--spring);
+  }
+
+  .ui-progress button::after {
+    transition: scale 0.4s ease-out;
+  }
+
+  /* Shapes glide to where a changed value puts them. */
+  .ui-drawing * {
+    transition:
+      cx var(--beat, 0.3s),
+      cy var(--beat, 0.3s),
+      r var(--beat, 0.3s),
+      x var(--beat, 0.3s),
+      y var(--beat, 0.3s),
+      width var(--beat, 0.3s),
+      height var(--beat, 0.3s),
+      transform var(--beat, 0.3s),
+      fill 0.2s,
+      opacity 0.2s;
+    transition-timing-function: linear;
+  }
+
+  .ui-step::before,
+  .ui-step::after,
+  .ui-bar {
+    transition:
+      background 0.25s,
+      box-shadow 0.25s,
+      opacity 0.12s,
+      fill 0.18s;
+  }
+
+  .ui-range input::-webkit-slider-thumb {
+    transition: scale 0.3s var(--spring);
+  }
+
+  :is([data-look="clear"], [data-look="night"]) .ui-range input:active::-webkit-slider-thumb {
+    scale: 1.22;
+  }
+
+  .ui-hold {
+    transition: clip-path 0.2s ease-out;
+  }
+
+  .ui-holding > .ui-hold {
+    clip-path: inset(0);
+    transition: clip-path 0.9s linear;
+  }
+
+  .ui-meter-bar i {
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .ui-ring-fill {
+    transition: stroke-dasharray 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  [data-live] .ui-signal {
+    animation: ui-signal 2.2s linear infinite;
+  }
+
+  @keyframes ui-signal {
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+
+  [data-live] [data-status="active"] > .ui-status {
+    animation: ui-turning 0.9s linear infinite;
+  }
+
+  @keyframes ui-turning {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  [data-flowing][data-live] .ui-reply,
+  [data-flowing][data-live] .ui-edge-dashed {
+    animation: ui-march 0.9s linear infinite;
+  }
+
+  @keyframes ui-march {
+    to {
+      stroke-dashoffset: -16;
+    }
+  }
+
+  .ui-box,
+  .ui-edge,
+  .ui-edge-label {
+    transition:
+      opacity 0.18s,
+      background 0.18s,
+      box-shadow 0.22s,
+      stroke 0.18s,
+      color 0.18s,
+      scale 0.4s var(--spring);
+  }
+}
+
+.ui-empty :is(i, .ui-ring-fill) {
+  width: 0;
+  stroke-dasharray: 0 100;
+  transition: none;
+}
+
+/* A long figure shrinks to its line. */
+.ui-hero {
+  container-type: inline-size;
+}
+
+.ui-hero-value {
+  font-size: min(1em, 100cqi / (var(--length, 4) * 0.62));
+  white-space: nowrap;
+}

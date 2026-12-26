@@ -4,6 +4,7 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
+  OrchestrationV2UserInputForm,
   OrchestrationV2UserInputQuestion,
 } from "@t3tools/contracts/orchestrationV2";
 import type {
@@ -347,6 +348,8 @@ export interface ThreadPendingUserInput {
   readonly requestId: RuntimeRequestId;
   readonly createdAt: string;
   readonly questions: ReadonlyArray<ThreadUserInputQuestion>;
+  /** The page the agent drew for these questions, which a client shows in place of its own list. */
+  readonly form?: OrchestrationV2UserInputForm;
   readonly responseCapability: OrchestrationV2RuntimeRequest["responseCapability"]["type"];
   readonly responseMode?: "message";
   readonly dismissible: boolean;
@@ -566,6 +569,7 @@ export function derivePendingThreadRequests(
           ...question,
           multiSelect: question.multiSelect ?? false,
         })),
+        ...(item.form === undefined ? {} : { form: item.form }),
         responseCapability,
         dismissible: item.responseMode === "message" || responseCapability === "message",
         ...(item.responseMode === "message" || responseCapability === "message"

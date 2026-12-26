@@ -29,6 +29,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2SubagentUsage,
   type OrchestrationV2TurnItem,
+  type OrchestrationV2UserInputForm,
   type OrchestrationV2UserInputQuestion,
   type OrchestrationV2WebSearchResult,
   parseGoalCommand,
@@ -331,6 +332,7 @@ interface AcpAdapterUserInputRequest {
   readonly nativeItemId: string;
   readonly nativeRequestId: string;
   readonly questions: ReadonlyArray<OrchestrationV2UserInputQuestion>;
+  readonly form?: OrchestrationV2UserInputForm;
 }
 
 export interface AcpAdapterExtensionContext {
@@ -866,6 +868,8 @@ export interface AcpAdapterFlavor {
   }) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   /** Tools whose questions arrive as a form elicitation; the question card replaces their tool row. */
   readonly isUserInputTool?: (toolCall: AcpToolCallState) => boolean;
+  /** The HTML form behind such a tool's questions, its fields named by question id. */
+  readonly userInputFormHtml?: (toolCall: AcpToolCallState) => string | undefined;
   readonly normalizeToolCall?: (toolCall: AcpToolCallState) => AcpToolCallState;
   readonly isCancelledToolCall?: (payload: unknown) => boolean;
   readonly extractProposedPlanMarkdown?: (toolCall: AcpToolCallState) => string | undefined;
@@ -9198,6 +9202,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             type: "user_input_request",
             requestId,
             questions: [...request.questions],
+            ...(request.form === undefined ? {} : { form: request.form }),
           };
           yield* Ref.update(pendingRuntimeRequests, (current) => {
             const updated = new Map(current);
@@ -9296,6 +9301,40 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               yield* markRuntimeRequestCancelled(removed, yield* DateTime.now);
             }),
           );
+        });
+
+        /** The elicitation carries only the fields; the form they came from is in the tool call. */
+        const publishQuestionForm = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+        ) {
+          if (host.publishQuestionForm === undefined || flavor.userInputFormHtml === undefined) {
+            return null;
+          }
+          for (const toolCall of [...context.tools.values()].toReversed()) {
+            if (toolCall.status === "completed" || toolCall.status === "failed") continue;
+            const html = flavor.userInputFormHtml(toolCall);
+            // Two forms can wait at once, so take the one that has these fields.
+            if (
+              html === undefined ||
+              !questions.every(({ id }) => html.includes(`"${id}"`) || html.includes(`'${id}'`))
+            ) {
+              continue;
+            }
+            return yield* host.publishQuestionForm({
+              threadId: context.input.threadId,
+              html,
+              title: questions[0]?.question ?? "Question",
+              cwd: context.input.runtimePolicy.cwd ?? process.cwd(),
+              localImages: context.input.runtimePolicy.runtimeMode === "full-access",
+              otherAnswers: questions.flatMap((question) =>
+                question.options.length > 0 && question.allowCustomAnswer === true
+                  ? [question.id]
+                  : [],
+              ),
+            });
+          }
+          return null;
         });
 
         const requestUserInputWithAdmission = Effect.fn("AcpAdapter.requestUserInputWithAdmission")(
@@ -10299,10 +10338,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     );
                     // An ACP session survives a restart, but this counter starts over.
                     const nativeRequestId = `${context.nativeTurnId}:elicitation:${ordinal}`;
+                    const page = yield* publishQuestionForm(context, form.questions);
                     return {
                       nativeItemId: nativeRequestId,
                       nativeRequestId,
                       questions: form.questions,
+                      ...(page === null ? {} : { form: page }),
                     };
                   }),
                 transportRequestId,

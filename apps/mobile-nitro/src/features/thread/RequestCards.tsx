@@ -18,7 +18,14 @@ import { textDirection, withTextDirectionMark } from "@t3tools/shared/textDirect
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { isLiquidGlassSupported } from "nitro-ui-glass";
 import { useState } from "react";
-import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
+import {
+  ScrollView,
+  ScrollViewContent,
+  Text,
+  TextInput,
+  useKeyboardInset,
+  View,
+} from "nitro-ui-renderer";
 
 import { useFormattingLocale, useMessages } from "../../i18n/messages.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
@@ -42,6 +49,7 @@ import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { useScreenSize } from "./embedWidth.ts";
+import { QuestionFormPage } from "./HtmlRender.tsx";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 
 const NOOP_SELECT = () => {};
@@ -345,6 +353,8 @@ export function PendingUserInputCard(props: {
   const m = useMessages();
   const { request } = props;
   const [collapsed, setCollapsed] = useState(false);
+  const [asList, setAsList] = useState(false);
+  const form = asList ? undefined : request.form;
   const drafts = userInputDrafts(useAtomValue(userInputDraftsAtom), props.threadRef, request);
   const responding = useAtomValue(respondingRequestsAtom)[request.requestId] === true;
   const answers = buildPendingUserInputAnswers(request.questions, drafts);
@@ -417,127 +427,140 @@ export function PendingUserInputCard(props: {
           {m(NO_LONGER_AVAILABLE)}
         </Text>
       )}
-      <ScrollView
-        contentInsetAdjustmentBehavior="never"
-        isNestedScrollingEnabled
-        layout={{ flex: undefined, flexShrink: 1 }}
-      >
-        <ScrollViewContent layout={{ gap: 10 }}>
-          {request.questions.map((question) => {
-            const draft = drafts[question.id];
-            const hint = question.multiSelect ? m(msg("Select all that apply")) : null;
-            return (
-              <View key={question.id} layout={{ gap: 8, paddingTop: 4 }}>
-                <MessageMarkdown threadRef={props.threadRef} text={question.question} />
-                {question.header.trim() && question.header.trim() !== question.question.trim() ? (
-                  <Text fontSize={14} fontWeight="medium" color={theme.secondary}>
-                    {question.header}
-                  </Text>
-                ) : null}
-                {hint ? (
-                  <Text fontSize={14} color={theme.secondary}>
-                    {hint}
-                  </Text>
-                ) : null}
-                <GroupedSection>
-                  {question.options.map((option) => {
-                    const value = option.value ?? option.label.trim();
-                    const selected = isPendingUserInputOptionSelected(question, draft, value);
-                    const description =
-                      option.description !== option.label ? option.description : undefined;
-                    const title = [option.label, description].filter(Boolean).join(", ");
-                    const selection = selected
-                      ? m(msg`${{ title }} (selected)`)
-                      : m(msg`${{ title }} (not selected)`);
-                    return (
-                      <View key={value}>
-                        <View
-                          layout={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            minHeight: 56,
-                            gap: 12,
-                            paddingLeft: 16,
-                            paddingRight: 16,
-                            paddingTop: 12,
-                            paddingBottom: 12,
-                          }}
-                          style={{ opacity: disabled ? 0.45 : 1 }}
-                        >
-                          <View layout={{ flex: 1, gap: 2 }}>
-                            <Text fontSize={16} color={theme.foreground} numberOfLines={0}>
-                              {option.label}
-                            </Text>
-                            {description ? (
-                              <Text
-                                fontSize={14}
-                                lineHeight={20}
-                                color={theme.secondary}
-                                numberOfLines={0}
-                              >
-                                {description}
+      {request.form ? (
+        <View layout={{ flexDirection: "row", justifyContent: "flex-end" }}>
+          <Button
+            label={asList ? m(msg("Show as page")) : m(msg("Show as list"))}
+            tone="text"
+            onPress={() => setAsList(!asList)}
+          />
+        </View>
+      ) : null}
+      {form ? (
+        <QuestionFormPage threadRef={props.threadRef} request={request} form={form} />
+      ) : (
+        <ScrollView
+          contentInsetAdjustmentBehavior="never"
+          isNestedScrollingEnabled
+          layout={{ flex: undefined, flexShrink: 1 }}
+        >
+          <ScrollViewContent layout={{ gap: 10 }}>
+            {request.questions.map((question) => {
+              const draft = drafts[question.id];
+              const hint = question.multiSelect ? m(msg("Select all that apply")) : null;
+              return (
+                <View key={question.id} layout={{ gap: 8, paddingTop: 4 }}>
+                  <MessageMarkdown threadRef={props.threadRef} text={question.question} />
+                  {question.header.trim() && question.header.trim() !== question.question.trim() ? (
+                    <Text fontSize={14} fontWeight="medium" color={theme.secondary}>
+                      {question.header}
+                    </Text>
+                  ) : null}
+                  {hint ? (
+                    <Text fontSize={14} color={theme.secondary}>
+                      {hint}
+                    </Text>
+                  ) : null}
+                  <GroupedSection>
+                    {question.options.map((option) => {
+                      const value = option.value ?? option.label.trim();
+                      const selected = isPendingUserInputOptionSelected(question, draft, value);
+                      const description =
+                        option.description !== option.label ? option.description : undefined;
+                      const title = [option.label, description].filter(Boolean).join(", ");
+                      const selection = selected
+                        ? m(msg`${{ title }} (selected)`)
+                        : m(msg`${{ title }} (not selected)`);
+                      return (
+                        <View key={value}>
+                          <View
+                            layout={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              minHeight: 56,
+                              gap: 12,
+                              paddingLeft: 16,
+                              paddingRight: 16,
+                              paddingTop: 12,
+                              paddingBottom: 12,
+                            }}
+                            style={{ opacity: disabled ? 0.45 : 1 }}
+                          >
+                            <View layout={{ flex: 1, gap: 2 }}>
+                              <Text fontSize={16} color={theme.foreground} numberOfLines={0}>
+                                {option.label}
                               </Text>
-                            ) : null}
+                              {description ? (
+                                <Text
+                                  fontSize={14}
+                                  lineHeight={20}
+                                  color={theme.secondary}
+                                  numberOfLines={0}
+                                >
+                                  {description}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <View layout={{ width: 24, alignItems: "center" }}>
+                              {selected ? (
+                                <Icon name="checkmark" size={18} color={theme.primaryText} />
+                              ) : null}
+                            </View>
+                            {disabled ? null : (
+                              <MenuOverlay
+                                items={[]}
+                                onSelect={NOOP_SELECT}
+                                accessibilityTitle={hint ? [selection, hint].join(". ") : selection}
+                                onPress={() =>
+                                  selectUserInputOption(props.threadRef, request, question, value)
+                                }
+                              />
+                            )}
                           </View>
-                          <View layout={{ width: 24, alignItems: "center" }}>
-                            {selected ? (
-                              <Icon name="checkmark" size={18} color={theme.primaryText} />
-                            ) : null}
-                          </View>
-                          {disabled ? null : (
-                            <MenuOverlay
-                              items={[]}
-                              onSelect={NOOP_SELECT}
-                              accessibilityTitle={hint ? [selection, hint].join(". ") : selection}
-                              onPress={() =>
-                                selectUserInputOption(props.threadRef, request, question, value)
-                              }
-                            />
-                          )}
+                          {option.preview ? (
+                            <View layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
+                              <MessageMarkdown threadRef={props.threadRef} text={option.preview} />
+                            </View>
+                          ) : null}
                         </View>
-                        {option.preview ? (
-                          <View layout={{ paddingLeft: 16, paddingRight: 16, paddingBottom: 12 }}>
-                            <MessageMarkdown threadRef={props.threadRef} text={option.preview} />
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </GroupedSection>
-                {question.allowCustomAnswer !== false ? (
-                  <TextInput
-                    multiline
-                    defaultValue={draft?.customAnswer ?? ""}
-                    placeholder={
-                      question.options.length === 0
-                        ? m(msg("Type your answer"))
-                        : m(msg("Or type a custom answer"))
-                    }
-                    onTextChanged={(change) =>
-                      setUserInputCustomAnswer(props.threadRef, request, question, change.text)
-                    }
-                    layout={{
-                      minHeight: 48,
-                      maxHeight: 140,
-                      height: undefined,
-                      paddingLeft: 14,
-                      paddingRight: 14,
-                      paddingTop: 12,
-                      paddingBottom: 12,
-                      borderWidth: 1,
-                    }}
-                    style={{
-                      background: theme.inputBackground,
-                      cornerRadius: 16,
-                      borderColor: theme.inputBorder,
-                    }}
-                  />
-                ) : null}
-              </View>
-            );
-          })}
-        </ScrollViewContent>
-      </ScrollView>
+                      );
+                    })}
+                  </GroupedSection>
+                  {question.allowCustomAnswer !== false ? (
+                    <TextInput
+                      multiline
+                      defaultValue={draft?.customAnswer ?? ""}
+                      placeholder={
+                        question.options.length === 0
+                          ? m(msg("Type your answer"))
+                          : m(msg("Or type a custom answer"))
+                      }
+                      onTextChanged={(change) =>
+                        setUserInputCustomAnswer(props.threadRef, request, question, change.text)
+                      }
+                      layout={{
+                        minHeight: 48,
+                        maxHeight: 140,
+                        height: undefined,
+                        paddingLeft: 14,
+                        paddingRight: 14,
+                        paddingTop: 12,
+                        paddingBottom: 12,
+                        borderWidth: 1,
+                      }}
+                      style={{
+                        background: theme.inputBackground,
+                        cornerRadius: 16,
+                        borderColor: theme.inputBorder,
+                      }}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
+          </ScrollViewContent>
+        </ScrollView>
+      )}
       <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View
           layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
@@ -595,7 +618,12 @@ function ScreenBoundCard(props: { readonly children: React.ReactNode }) {
   const { height } = useScreenSize();
   const insets = useSafeArea("top");
   const bottomInset = useBottomInset();
-  const maxHeight = Math.max(MIN_CARD_HEIGHT, height - insets.top - bottomInset - COMPOSER_RESERVE);
+  // The card rides the keyboard, so what the keyboard covers is not its to use.
+  const keyboard = useKeyboardInset();
+  const maxHeight = Math.max(
+    MIN_CARD_HEIGHT,
+    height - insets.top - bottomInset - keyboard - COMPOSER_RESERVE,
+  );
   return (
     <View
       layout={{ gap: 10, padding: 16, borderWidth: 1, maxHeight }}
