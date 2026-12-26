@@ -18,6 +18,7 @@ import {
   PauseIcon,
   SigmaIcon,
   TimerIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -68,66 +69,52 @@ function RunStatsCluster(props: {
               variant="ghost-muted"
               aria-label={gt`Run details`}
               aria-haspopup="dialog"
-              className="me-2 shrink-0"
+              className="me-2 shrink-0 @max-[36rem]/composer-footer:me-0"
               onClick={() => setOpen(true)}
             />
           }
         >
-          <span className={cn("flex items-center gap-1", !running && "opacity-70")}>
-            {waiting ? <PauseIcon aria-hidden /> : <TimerIcon aria-hidden />}
-            <RunDuration
-              environmentId={props.environmentId}
-              windows={current.windows}
-              className={cn("text-start", running && "min-w-[5ch]")}
-            />
+          {/* A narrow composer keeps every figure by stacking them small, two to a line. */}
+          <span
+            className={cn(
+              "flex items-center gap-1.5",
+              "@max-[36rem]/composer-footer:grid @max-[36rem]/composer-footer:gap-y-0",
+              "@max-[36rem]/composer-footer:text-3xs @max-[36rem]/composer-footer:leading-3",
+              "@max-[36rem]/composer-footer:[&_svg]:size-2.5!",
+              cacheRead !== undefined && "@max-[36rem]/composer-footer:grid-cols-[auto_auto]",
+              !running && "@min-[36rem]/composer-footer:opacity-70",
+            )}
+          >
+            <span className="flex items-center gap-1 @max-[36rem]/composer-footer:gap-0.5">
+              {waiting ? <PauseIcon aria-hidden /> : <TimerIcon aria-hidden />}
+              <RunDuration
+                environmentId={props.environmentId}
+                windows={current.windows}
+                className={cn(
+                  "text-start",
+                  running && "min-w-[5ch] @max-[36rem]/composer-footer:min-w-0",
+                )}
+              />
+            </span>
+            {input === undefined ? null : (
+              // In the narrow grid the tokens in and out share the second line, under time and cache.
+              <TokenCount icon={ArrowUpIcon} className="@max-[36rem]/composer-footer:order-1">
+                {format(input)}
+              </TokenCount>
+            )}
+            {output === undefined ? null : (
+              <TokenCount icon={ArrowDownIcon} className="@max-[36rem]/composer-footer:order-1">
+                {format(output)}
+              </TokenCount>
+            )}
+            {cacheRead === undefined ? null : (
+              <TokenCount icon={DatabaseZapIcon}>{format(cacheRead)}</TokenCount>
+            )}
+            {/* With no split to show, the total is the only count. */}
+            {total === undefined || input !== undefined || output !== undefined ? null : (
+              <TokenCount icon={SigmaIcon}>{format(total)}</TokenCount>
+            )}
           </span>
-          {input === undefined ? null : (
-            <span
-              className={cn(
-                "flex items-center gap-0.5 @max-[36rem]/composer-footer:hidden",
-                !running && "opacity-70",
-              )}
-            >
-              <ArrowUpIcon aria-hidden />
-              <span className="min-w-[4ch] text-start tabular-nums">{format(input)}</span>
-            </span>
-          )}
-          {output === undefined ? null : (
-            <span
-              className={cn(
-                "flex items-center gap-0.5 @max-[36rem]/composer-footer:hidden",
-                !running && "opacity-70",
-              )}
-            >
-              <ArrowDownIcon aria-hidden />
-              <span className="min-w-[4ch] text-start tabular-nums">{format(output)}</span>
-            </span>
-          )}
-          {cacheRead === undefined ? null : (
-            <span
-              className={cn(
-                "flex items-center gap-0.5 @max-[36rem]/composer-footer:hidden",
-                !running && "opacity-70",
-              )}
-            >
-              <DatabaseZapIcon aria-hidden />
-              <span className="min-w-[4ch] text-start tabular-nums">{format(cacheRead)}</span>
-            </span>
-          )}
-          {total === undefined ? null : (
-            <span
-              className={cn(
-                "flex items-center gap-0.5",
-                !running && "opacity-70",
-                // With no split to show, the total is the only count at any width.
-                (input !== undefined || output !== undefined) &&
-                  "hidden @max-[36rem]/composer-footer:flex",
-              )}
-            >
-              <SigmaIcon aria-hidden />
-              <span className="tabular-nums">{format(total)}</span>
-            </span>
-          )}
         </TooltipTrigger>
         <TooltipPopup side="top" align="start" className="w-72">
           <RunStatsSummary environmentId={props.environmentId} stats={props.stats} />
@@ -135,6 +122,21 @@ function RunStatsCluster(props: {
       </Tooltip>
       {open ? <RunDetailsDialog {...props} open onOpenChange={setOpen} /> : null}
     </>
+  );
+}
+
+function TokenCount(props: {
+  readonly icon: LucideIcon;
+  readonly className?: string;
+  readonly children: string;
+}) {
+  return (
+    <span className={cn("flex items-center gap-0.5", props.className)}>
+      <props.icon aria-hidden />
+      <span className="min-w-[4ch] text-start tabular-nums @max-[36rem]/composer-footer:min-w-0">
+        {props.children}
+      </span>
+    </span>
   );
 }
 

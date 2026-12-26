@@ -235,17 +235,22 @@ function SubagentRow(props: {
         <SubagentStatusIcon status={subagent.status} />
       </ComposerBanner.Icon>
       <ComposerBanner.Content className="flex-col items-stretch gap-0">
-        <span className="flex min-w-0 items-center gap-1">
-          <TruncatedText className="shrink-0 max-w-[60%]">{title}</TruncatedText>
+        {/* A phone gives the name its own line, so neither it nor the model is cut short. */}
+        <span className="flex min-w-0 items-center gap-1 max-sm:flex-col max-sm:items-start max-sm:gap-0">
+          <TruncatedText className="max-w-[60%] shrink-0 max-sm:max-w-full max-sm:text-xs max-sm:whitespace-normal">
+            {title}
+          </TruncatedText>
           {meta ? (
-            <>
-              <ComposerBanner.Separator />
-              <TruncatedText className="text-muted-foreground">{meta}</TruncatedText>
-            </>
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground max-sm:max-w-full max-sm:text-3xs">
+              <span className="contents max-sm:hidden">
+                <ComposerBanner.Separator />
+              </span>
+              <TruncatedText>{meta}</TruncatedText>
+            </span>
           ) : null}
         </span>
         {preview ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground max-sm:text-2xs">
             {runningTool ? <TerminalIcon aria-hidden className="size-3 shrink-0" /> : null}
             <TruncatedText className={cn("flex-1", running && "agent-live-label")}>
               {preview}

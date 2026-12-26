@@ -21,6 +21,7 @@ import {
   DatabaseZapIcon,
   InfoIcon,
   TimerIcon,
+  WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -133,9 +134,9 @@ function Stat(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <div className="flex min-w-16 flex-col gap-0.5">
-      <span className="text-xs text-muted-foreground">{props.label}</span>
-      <span className="flex items-center gap-1 text-base font-medium tabular-nums [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
+    <div className="flex min-w-16 flex-col gap-0.5 max-sm:min-w-0">
+      <span className="text-xs text-muted-foreground max-sm:text-2xs">{props.label}</span>
+      <span className="flex items-center gap-1 text-base font-medium tabular-nums max-sm:text-sm [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
         {props.icon}
         {props.children}
       </span>
@@ -158,7 +159,7 @@ function Summary(props: {
   const cost = scope.costUsd ?? scope.agentCostUsd;
   const prefix = props.partial ? "≥ " : "";
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-3">
+    <div className="flex flex-wrap gap-x-6 gap-y-3 max-sm:gap-x-4 max-sm:gap-y-2">
       <Stat label={gt`Time`} icon={<TimerIcon aria-hidden />}>
         <RunDuration environmentId={environmentId} windows={scope.windows} />
       </Stat>
@@ -284,9 +285,8 @@ function AgentTable(props: {
   const head = (key: SortKey, label: string) => (
     <TableHead
       className={
-        key === "tools" || key === "input" || key === "output" || key === "cacheRead"
-          ? "max-sm:hidden"
-          : undefined
+        // A phone lists these under the agent's name instead.
+        key === "name" || key === "tokens" ? undefined : "max-sm:hidden"
       }
       aria-sort={
         props.sort?.key === key ? (props.sort.descending ? "descending" : "ascending") : "none"
@@ -329,40 +329,59 @@ function AgentTable(props: {
               <TableCell className="w-full max-w-0">
                 <button
                   type="button"
-                  className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"
+                  className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm max-sm:gap-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"
                   style={{ paddingInlineStart: `${depth * 0.75}rem` }}
                   onClick={() => props.onOpen(agent)}
                 >
                   <AgentStatusIcon status={agent.status} />
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{name}</span>
-                    {agent.model === null ? null : (
-                      <span className="truncate text-muted-foreground">
-                        {agent.model.slice(agent.model.lastIndexOf("/") + 1)}
-                      </span>
-                    )}
-                    {input === undefined && output === undefined ? null : (
-                      <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums sm:hidden [&_svg]:size-3">
+                    <span className="truncate max-sm:whitespace-normal">{name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground max-sm:text-3xs">
+                      {agent.model === null ? null : (
+                        <span className="truncate">
+                          {agent.model.slice(agent.model.lastIndexOf("/") + 1)}
+                        </span>
+                      )}
+                      {agent.toolCalls === undefined ? null : (
+                        <span className="flex shrink-0 items-center gap-0.5 tabular-nums sm:hidden [&_svg]:size-2.5">
+                          <WrenchIcon aria-label={gt`Tools`} />
+                          {agent.toolCalls}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-3xs text-muted-foreground tabular-nums sm:hidden [&_svg]:size-2.5">
+                      {agent.windows.length === 0 ? null : (
+                        <span className="flex items-center gap-0.5">
+                          <TimerIcon aria-label={gt`Time`} />
+                          <RunDuration
+                            environmentId={props.environmentId}
+                            windows={agent.windows}
+                          />
+                        </span>
+                      )}
+                      {input === undefined ? null : (
                         <span className="flex items-center gap-0.5">
                           <ArrowUpIcon aria-label={gt`Tokens in`} />
                           {format(input)}
                         </span>
+                      )}
+                      {output === undefined ? null : (
                         <span className="flex items-center gap-0.5">
                           <ArrowDownIcon aria-label={gt`Tokens out`} />
                           {format(output)}
                         </span>
-                        {cacheRead === undefined ? null : (
-                          <span className="flex items-center gap-0.5">
-                            <DatabaseZapIcon aria-label={gt`Cached input`} />
-                            {format(cacheRead)}
-                          </span>
-                        )}
-                      </span>
-                    )}
+                      )}
+                      {cacheRead === undefined ? null : (
+                        <span className="flex items-center gap-0.5">
+                          <DatabaseZapIcon aria-label={gt`Cached input`} />
+                          {format(cacheRead)}
+                        </span>
+                      )}
+                    </span>
                   </span>
                 </button>
               </TableCell>
-              <TableCell>
+              <TableCell className="max-sm:hidden">
                 {agent.windows.length === 0 ? (
                   "–"
                 ) : (
@@ -384,7 +403,7 @@ function AgentTable(props: {
                 </span>
               </TableCell>
               <TableCell>
-                <div className="flex w-16 flex-col gap-1">
+                <div className="flex w-16 flex-col gap-1 max-sm:w-10">
                   <span className="tabular-nums">{format(tokens)}</span>
                   <span aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
                     {tokens === undefined || !total ? null : (

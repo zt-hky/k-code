@@ -267,7 +267,7 @@ function SubagentRowLayout(props: {
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
-            className="min-w-0 truncate text-sm font-medium text-foreground"
+            className="min-w-0 truncate text-sm font-medium text-foreground max-sm:text-xs"
             dir={textDirection(props.title)}
           >
             {props.title}
