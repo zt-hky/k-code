@@ -194,6 +194,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node apps/desktop/scripts/verify-preload-bundle.mjs
 
+      - name: Check the web app's startup chunk budget
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node apps/web/scripts/verify-eager-chunks.ts
+
   # Everything except `t3` (apps/server) and the web app, which has its own job
   # below. `--parallel` drops the package dependency ordering that `vp run`
   # applies by default: these `test` tasks declare no `dependsOn` and resolve
@@ -461,11 +465,11 @@ jobs:
           T3CODE_WIRE_BENCHMARK_RESULT_PATH: ${{ runner.temp }}/wire-transfer-benchmark.json
         run: >-
           vp run test:cached -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --concurrency 4
-          --uncached apps/server/integration/transferBudgetV2.integration.test.ts
-          --uncached apps/server/integration/wireTransferBenchmark.integration.test.ts
+          --uncached apps/server/benchmarks/transferBudgetV2.integration.test.ts
+          --uncached apps/server/benchmarks/wireTransferBenchmark.integration.test.ts
           --verify-hits 1 apps/server
 
-      # integration/transferBudgetV2.integration.test.ts writes the report; exactly one shard
+      # benchmarks/transferBudgetV2.integration.test.ts writes the report; exactly one shard
       # produces these files. Gating the upload on their presence keeps a
       # single `thread-transfer-results` artifact per run, which is the name
       # thread-transfer-report.yml resolves.

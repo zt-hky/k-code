@@ -30,4 +30,4 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in K-code with your K
 
 ## Limitations
 
-- **Not supported**: T3 Code text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.
+- **Not supported**: K-code text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.

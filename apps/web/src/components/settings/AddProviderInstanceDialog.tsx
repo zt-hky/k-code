@@ -201,7 +201,7 @@ function CodexAccountChoice({
     {
       value: "chatgpt",
       title: gt`ChatGPT account`,
-      description: gt`T3 Code installs its own copy of Codex and signs it in with your browser.`,
+      description: gt`K-code installs its own copy of Codex and signs it in with your browser.`,
     },
   ] as const;
   return (

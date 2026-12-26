@@ -1731,6 +1731,7 @@ describe("sidebar thread group rows", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {
