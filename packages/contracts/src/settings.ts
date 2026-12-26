@@ -627,7 +627,37 @@ const SavedTelemetryTier = Schema.Unknown.pipe(
   Schema.withDecodingDefault(Effect.succeed(DEFAULT_TELEMETRY_TIER)),
 );
 
+/** Right-panel surfaces that need no target, so a layout can name one. */
+export const LayoutPanelKind = Schema.Literals([
+  "diff",
+  "files",
+  "pull-requests",
+  "agent-hub",
+  "subagents",
+  "device",
+]);
+export type LayoutPanelKind = typeof LayoutPanelKind.Type;
+
+/** An arrangement of the desktop workspace. */
+export const Layout = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  sidebar: Schema.Boolean,
+  rightPanel: Schema.NullOr(LayoutPanelKind),
+  terminal: Schema.Boolean,
+  statusBar: Schema.Boolean,
+});
+export type Layout = typeof Layout.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
+  savedLayouts: Schema.Array(Layout).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  activeLayoutId: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  statusBarVisible: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  hiddenStatusBarItemIds: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
@@ -2846,6 +2876,10 @@ export function requiredScopesForProjectMutation(
 }
 
 export const ClientSettingsPatch = Schema.Struct({
+  savedLayouts: Schema.optionalKey(Schema.Array(Layout)),
+  activeLayoutId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  statusBarVisible: Schema.optionalKey(Schema.Boolean),
+  hiddenStatusBarItemIds: Schema.optionalKey(Schema.Array(Schema.String)),
   notificationMode: Schema.optionalKey(NotificationMode),
   hostRequestNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
@@ -2986,6 +3020,9 @@ export const DEVICE_LOCAL_CLIENT_SETTING_KEYS = [
   "browserRecordingFrameRate",
   "browserRecordingShowKeyPresses",
   "browserRecordingShowMousePresses",
+  // The layout in use follows the size of this screen; the saved ones sync.
+  "activeLayoutId",
+  "statusBarVisible",
   "panelAnimationDurationMs",
   "glassOpacity",
   "agentEffects",

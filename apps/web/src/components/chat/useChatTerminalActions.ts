@@ -145,9 +145,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     focusActiveDrawerTerminal(activeThreadRef);
   };
   const setTerminalOpenStable = useStableCallback(setTerminalOpen);
-  const toggleTerminalVisibility = () => {
-    if (!activeThreadRef) return;
-    const nextOpen = !terminalUiState.terminalOpen;
+  const setTerminalVisibility = (nextOpen: boolean, focus: boolean) => {
+    if (!activeThreadRef || nextOpen === terminalUiState.terminalOpen) return;
     if (
       nextOpen &&
       !readEnvironmentScope(environmentId, AuthTerminalReadScope) &&
@@ -164,17 +163,20 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         runningTerminalIds.find(isReusable) ?? activeServerOrderedTerminalIds.find(isReusable);
       if (existingTerminalId !== undefined) {
         storeEnsureTerminal(activeThreadRef, existingTerminalId, { open: true, active: true });
-        focusActiveDrawerTerminal(activeThreadRef);
+        if (focus) focusActiveDrawerTerminal(activeThreadRef);
         return;
       }
       void terminalActions.launchTerminal({
         place: (terminalId) => storeEnsureTerminal(activeThreadRef, terminalId, { open: true }),
       })?.result;
-      focusActiveDrawerTerminal(activeThreadRef);
+      if (focus) focusActiveDrawerTerminal(activeThreadRef);
       return;
     }
-    setTerminalOpen(nextOpen);
+    storeSetTerminalOpen(activeThreadRef, nextOpen);
+    if (focus) focusActiveDrawerTerminal(activeThreadRef);
   };
+  const setTerminalVisibilityStable = useStableCallback(setTerminalVisibility);
+  const toggleTerminalVisibility = () => setTerminalVisibility(!terminalUiState.terminalOpen, true);
   const toggleTerminalVisibilityStable = useStableCallback(toggleTerminalVisibility);
   const splitTerminal = (direction: "horizontal" | "vertical" = "horizontal") => {
     if (!activeThreadRef || hasReachedSplitLimit) return;
@@ -475,5 +477,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     splitPanelTerminalVerticalStable,
     splitTerminalStable,
     toggleTerminalVisibilityStable,
+    setTerminalVisibilityStable,
   };
 }

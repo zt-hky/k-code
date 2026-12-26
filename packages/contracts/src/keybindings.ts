@@ -54,6 +54,17 @@ const THREAD_KEYBINDING_COMMANDS = [
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ] as const;
 
+/** Positions in the layout menu: the built-in layouts first, then saved ones. */
+export const LAYOUT_KEYBINDING_COMMANDS = [
+  "layout.1",
+  "layout.2",
+  "layout.3",
+  "layout.4",
+  "layout.5",
+  "layout.6",
+] as const;
+export type LayoutKeybindingCommand = (typeof LAYOUT_KEYBINDING_COMMANDS)[number];
+
 const MODEL_PICKER_KEYBINDING_COMMANDS = [
   "modelPicker.toggle",
   "modelPicker.previousProvider",
@@ -79,6 +90,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "threadPanel.toggle",
   "rightPanel.toggleMaximized",
   "rightPanel.close",
+  ...LAYOUT_KEYBINDING_COMMANDS,
   "view.reopenClosed",
   "pullRequest.copyNumber",
   "diff.toggle",

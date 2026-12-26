@@ -14,6 +14,7 @@ import {
   type KeybindingShortcut,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
+  LAYOUT_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts/keybindings";
 import {
   type FilePreviewScroll,
@@ -93,6 +94,7 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggleMaximized",
   "threadPanel.toggle",
   "terminal.toggle",
+  ...LAYOUT_KEYBINDING_COMMANDS,
   "preview.toggle",
   "navigation.back",
   "navigation.forward",

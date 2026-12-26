@@ -30,6 +30,8 @@ export interface PanelLayoutControlsProps {
   showRightPanelControl?: boolean;
   showFullTranscriptControl?: boolean;
   fullTranscriptShortcutLabel?: string | null;
+  /** The layout picker, on the chat that owns the workspace. */
+  layoutControl?: ReactNode;
   terminalAvailable: boolean;
   terminalOpen: boolean;
   terminalShortcutLabel: string | null;
@@ -52,6 +54,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   showRightPanelControl = true,
   showFullTranscriptControl = false,
   fullTranscriptShortcutLabel = null,
+  layoutControl,
   terminalAvailable,
   terminalOpen,
   terminalShortcutLabel,
@@ -129,6 +132,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </Toggle>
         </SharedTooltipTrigger>
       ) : null}
+      {layoutControl}
       {showTerminalControl ? (
         <SharedTooltipTrigger
           render={<span className="flex shrink-0" />}

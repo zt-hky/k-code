@@ -1,3 +1,4 @@
+import { LAYOUT_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -73,6 +74,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "rightPanel.toggleMaximized",
   "rightPanel.new",
   "rightPanel.close",
+  ...LAYOUT_KEYBINDING_COMMANDS,
   "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",

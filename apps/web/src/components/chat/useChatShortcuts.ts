@@ -28,6 +28,7 @@ import {
   threadFindTakesEscape,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
+import { isLayoutCommand } from "../layouts/layoutActions";
 import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
@@ -280,7 +281,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       command === "rightPanel.toggleMaximized" ||
       command === "terminal.toggle" ||
       command === "diff.toggle" ||
-      command === "threadPanel.toggle";
+      command === "threadPanel.toggle" ||
+      isLayoutCommand(command);
     if (isBlockedByOpenLayer) {
       const selector =
         command === "threadPanel.toggle" ? OPEN_LAYER_EXCEPT_THREAD_DETAILS : OPEN_LAYER;

@@ -79,7 +79,10 @@ import {
   LinkIcon,
   GaugeIcon,
   MessageSquareIcon,
+  LayoutDashboardIcon,
   PaletteIcon,
+  PanelBottomIcon,
+  Trash2Icon,
   RotateCcwIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -295,6 +298,16 @@ import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openContextWindowDialog } from "./contextWindowDialogState";
+import { listLayouts } from "@t3tools/client-runtime/layouts";
+import { LAYOUT_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
+import {
+  deleteLayout,
+  pickLayout,
+  saveLayoutDialogOpenAtom,
+  stopUsingLayout,
+  toggleStatusBar,
+} from "./layouts/layoutActions";
+import { useLayoutName } from "./layouts/layoutNames";
 import { openOmpCompactDialog } from "./omp/ompCompactDialogState";
 import { ompPanelsFor } from "./omp/ompPanels";
 import { openOmpPanel } from "./omp/ompPanelState";
@@ -306,6 +319,7 @@ import {
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Button } from "./ui/button";
@@ -503,6 +517,7 @@ function OpenCommandPaletteDialog(props: {
     if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const layoutName = useLayoutName();
   const fullTranscript = useFullTranscript();
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
@@ -1614,6 +1629,69 @@ function OpenCommandPaletteDialog(props: {
       run: () => startTriage(triageEnvironmentId),
     });
   }
+
+  for (const [index, layout] of listLayouts(clientSettings.savedLayouts).entries()) {
+    const name = layoutName(layout);
+    actionItems.push({
+      kind: "action",
+      value: `action:layout:${layout.id}`,
+      searchTerms: ["layout", "workspace", "panels", name],
+      title: gt`Layout: ${{ name }}`,
+      icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+      ...(index < LAYOUT_KEYBINDING_COMMANDS.length
+        ? { shortcutCommand: LAYOUT_KEYBINDING_COMMANDS[index]! }
+        : {}),
+      run: async () => {
+        pickLayout(layout.id);
+      },
+    });
+  }
+  if (activeThread !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:save-layout",
+      searchTerms: ["layout", "save", "workspace", "panels"],
+      title: gt`Save current layout…`,
+      icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        appAtomRegistry.set(saveLayoutDialogOpenAtom, true);
+      },
+    });
+  }
+  for (const layout of clientSettings.savedLayouts) {
+    actionItems.push({
+      kind: "action",
+      value: `action:delete-layout:${layout.id}`,
+      searchTerms: ["layout", "delete", "remove", layout.name],
+      title: gt`Delete layout: ${{ name: layout.name }}`,
+      icon: <Trash2Icon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        deleteLayout(layout.id);
+      },
+    });
+  }
+  if (clientSettings.activeLayoutId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:stop-layout",
+      searchTerms: ["layout", "stop", "none", "off"],
+      title: gt`Stop using layout`,
+      icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        stopUsingLayout();
+      },
+    });
+  }
+  actionItems.push({
+    kind: "action",
+    value: "action:toggle-status-bar",
+    searchTerms: ["status bar", "footer", "layout"],
+    title: clientSettings.statusBarVisible ? gt`Hide status bar` : gt`Show status bar`,
+    icon: <PanelBottomIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      toggleStatusBar();
+    },
+  });
 
   actionItems.push({
     kind: "action",
