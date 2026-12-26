@@ -11,7 +11,7 @@ import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const BRAND_MAX_FONT_SCALE = 1.4;
-const WORDMARK_SUFFIX = "Code";
+const WORDMARK_SUFFIX = "-code";
 
 export function brandTitleOffset(): number {
   if (Platform.OS !== "ios") return 0;
@@ -46,10 +46,10 @@ export function CompactBrandTitle(
       accessibilityLabel={props.accessibilityLabel ?? gt`K-code, Threads`}
       accessible
       role="heading"
-      className="flex-row items-center gap-1.5"
+      className="flex-row items-center gap-0.5"
       style={[
         { marginLeft: titleOffset },
-        Platform.OS === "android" && { gap: 5.25 * scale },
+        Platform.OS === "android" && { gap: 1.75 * scale },
         props.fit && { flexShrink: 0 },
       ]}
     >

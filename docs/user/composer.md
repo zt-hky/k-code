@@ -53,7 +53,7 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 ## Queue messages offline on mobile
 
-Mobile keeps local copies of draft attachments so you can preview them and queue messages offline. Uploads resume on reconnect, and drafts/queued messages survive app restarts and T3 Connect sign-out (restored when signing back into the same account).
+Mobile keeps local copies of draft attachments so you can preview them and queue messages offline. Uploads resume on reconnect, and drafts/queued messages survive app restarts and K-code Connect sign-out (restored when signing back into the same account).
 
 ## Custom models and defaults
 
@@ -131,7 +131,7 @@ through your selected environment and use API billing. They share the API keys s
 voice, then use the preview to try it. For OpenRouter, you can choose **Sign in with OpenRouter**
 instead of pasting a key: OpenRouter creates a key for your environment after you approve it. If
 your environment isn't reachable over HTTPS or on this computer, OpenRouter shows a code to paste
-back into T3 Code instead.
+back into K-code instead.
 
 **Local model** reads replies on your selected environment, so the text never leaves it.
 Download a model once from the same settings page. After a K-code update, the first playback

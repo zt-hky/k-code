@@ -6,7 +6,7 @@ Change the level in **Settings → General → Privacy & telemetry** in the web 
 
 ## Levels
 
-- **Minimal** sends [individual usage events](#what-minimal-sends) with hashed IDs. [T3 Connect diagnostics](#separate-diagnostics) are also on.
+- **Minimal** sends [individual usage events](#what-minimal-sends) with hashed IDs. [K-code Connect diagnostics](#separate-diagnostics) are also on.
 - **Full** adds [custom model names and more diagnostics](#what-full-adds), such as crash and performance reports. A custom model name [can reveal a private deployment](#what-full-can-reveal). Full takes effect as soon as you select it.
 - [**Off**](#turning-telemetry-off) stops usage events, automatic error reports, connection diagnostics and agent feedback delivery. K-code sends no event when you turn telemetry off. The mobile app's own reports have [separate switches](#separate-diagnostics).
 
@@ -15,8 +15,8 @@ Change the level in **Settings → General → Privacy & telemetry** in the web 
 - **App and host:** app version, release channel, operating system, CPU architecture, WSL distribution family (such as Ubuntu or "other"), server mode, and client type.
 - **Clients:** surface (web, desktop, mobile, or CLI), browser name, device type and model, how the client connects, and the number of threads and projects.
 - **Turns:** provider, catalog model name, reasoning effort, service tier, permission and interaction mode, how the turn started (for example scheduled or by a subagent), outcome, duration, and token counts.
-- **Tools and features:** names of T3 tools that agents call, their outcome and error code, delegated task results, some feature names, and the outcome of ChatGPT sign-in and account transfer.
-- **Links:** hashed IDs that link an install to its devices and T3 Connect account. See [Identifiers](#identifiers).
+- **Tools and features:** names of K-code tools that agents call, their outcome and error code, delegated task results, some feature names, and the outcome of ChatGPT sign-in and account transfer.
+- **Links:** hashed IDs that link an install to its devices and K-code Connect account. See [Identifiers](#identifiers).
 
 Each event has its own ID and timestamp. Minimal omits custom model names. No level sends repository names. A model name is sent when K-code's bundled catalog has it, or when the provider's own list has it and you sign in to the vendor directly: a personal Google account or Gemini API key for Antigravity, a ChatGPT or OpenAI API key account for Codex, a Claude subscription or Anthropic API key for Claude. A direct sign-in can list early-access models, and their names are then sent. Any other model appears as `custom:<driver>`, for example `custom:codex`. This covers a custom endpoint or gateway, a cloud deployment such as Bedrock, Gemini Enterprise or Agent Platform, and a sign-in that K-code cannot identify. Grok Build, Kiro and Muse Code have no bundled catalog, so they use the provider's own list in the same way. Mobile crash reporting is separate from the error reports that Full adds.
 
@@ -40,7 +40,7 @@ Each event has its own ID and timestamp. Minimal omits custom model names. No le
 Usage events use pseudonymous IDs.
 
 - **Install ID.** When telemetry is enabled, each server or desktop install creates a random ID in the `anonymous-id` file in its state directory (`~/.t3/userdata/anonymous-id` by default). Events carry a SHA-256 hash of it. Anyone with the raw ID and the stored events can match them.
-- **Device and account IDs.** As a client connects, it can give the host hashes of a random device ID and the signed-in T3 Connect account ID. The web and desktop apps do this only when their telemetry is on. The mobile app always does, and the host sends them on only at Minimal or Full. A host can also read its own linked account. The host sends these hashes to ingest only in a link event. Ingest replaces each with a keyed hash before storing or forwarding the event.
+- **Device and account IDs.** As a client connects, it can give the host hashes of a random device ID and the signed-in K-code Connect account ID. The web and desktop apps do this only when their telemetry is on. The mobile app always does, and the host sends them on only at Minimal or Full. A host can also read its own linked account. The host sends these hashes to ingest only in a link event. Ingest replaces each with a keyed hash before storing or forwarding the event.
 
 These IDs let us estimate how many people use K-code across devices. They link usage events from one install over time. K-code does not use your Claude, OpenAI, or other provider account to identify you.
 
@@ -71,7 +71,7 @@ Requests already in progress can finish. Off does not:
 - [delete data already sent](#your-data),
 - stop your own [OpenTelemetry export](#export-diagnostics-to-your-own-opentelemetry-receiver) or local logs,
 - stop [agent activity](#agent-activity-for-mobile-notifications), which has its own setting,
-- stop traffic that features need, such as provider requests, T3 Connect, and update checks.
+- stop traffic that features need, such as provider requests, K-code Connect, and update checks.
 
 ## Environment variables and managed policies
 
@@ -87,8 +87,8 @@ Builds from before the three levels ignore the saved setting. Use `T3CODE_TELEME
 
 These go to a different place than usage events.
 
-- **T3 Connect connection diagnostics.** At Minimal and Full, the server, desktop and web apps send connection traces to the T3 Connect relay, which stores them in Axiom. They contain step timings, request paths, environment and thread IDs, error types, an app session ID, and the app version. They leave out addresses, logs, error messages, and stack frames. Off, the server environment variables above, or `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED` stop them. Traces that are waiting to be sent when you choose Off are dropped.
-- **Mobile crash reports and connection traces.** The mobile app sends crash and error reports and its own connection traces through the T3 Connect relay to Axiom. Crash reports contain the error message, the stack trace, session and install IDs, app and device details, and startup and screen timing. **Send crash reports** and **Send connection traces** in **Settings → About K-code → Diagnostics** turn them off. A computer's telemetry level does not change them.
+- **K-code Connect connection diagnostics.** At Minimal and Full, the server, desktop and web apps send connection traces to the K-code Connect relay, which stores them in Axiom. They contain step timings, request paths, environment and thread IDs, error types, an app session ID, and the app version. They leave out addresses, logs, error messages, and stack frames. Off, the server environment variables above, or `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED` stop them. Traces that are waiting to be sent when you choose Off are dropped.
+- **Mobile crash reports and connection traces.** The mobile app sends crash and error reports and its own connection traces through the K-code Connect relay to Axiom. Crash reports contain the error message, the stack trace, session and install IDs, app and device details, and startup and screen timing. **Send crash reports** and **Send connection traces** in **Settings → About K-code → Diagnostics** turn them off. A computer's telemetry level does not change them.
 - **On-device crash details.** The phone can keep raw crash details, including error messages, on the device. **Copy crash report** in **Settings → About K-code → Diagnostics** copies them for you to share. Read the report before you share it.
 
 ## Where data goes and how long we keep it
@@ -104,7 +104,7 @@ These go to a different place than usage events.
 Email [privacy@t3.tools](mailto:privacy@t3.tools) to ask for a copy of your data or to delete it. Include:
 
 - the contents of the `anonymous-id` file from each computer that runs K-code,
-- your T3 Connect account email, if you signed in.
+- your K-code Connect account email, if you signed in.
 
 We use these IDs to find your usage events. Mobile crash reports, connection traces and agent feedback reports do not carry these IDs, so we may not be able to find those reports.
 
@@ -124,7 +124,7 @@ K-code keeps a copy of each report on your machine. See them with `t3 feedback l
 
 ## Agent activity for mobile notifications
 
-**Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). This is not telemetry, and the telemetry level does not change it. Turn it off on the host if you don't want it.
+**Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names, and turn status to the K-code Connect relay for [mobile notifications and live activities](./mobile-notifications.md). This is not telemetry, and the telemetry level does not change it. Turn it off on the host if you don't want it.
 
 ## Export diagnostics to your own OpenTelemetry receiver
 

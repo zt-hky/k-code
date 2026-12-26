@@ -415,7 +415,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isDefined(first);
       assert.equal(
         withMessageSenderNote(first!, first!.text),
-        '[K-code: the agent in T3 thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
+        '[K-code: the agent in K-code thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
       );
     }),
   );

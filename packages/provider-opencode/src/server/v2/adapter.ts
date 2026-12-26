@@ -5473,7 +5473,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           return yield* new ProviderAdapter.ProviderAdapterProtocolError({
             driver: OPENCODE_PROVIDER,
             detail:
-              "T3 Code could not locate the exact turn boundary in this OpenCode conversation.",
+              "K-code could not locate the exact turn boundary in this OpenCode conversation.",
           });
         }
       }

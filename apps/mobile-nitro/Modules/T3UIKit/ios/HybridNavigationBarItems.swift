@@ -1084,7 +1084,7 @@ private final class BrandTitleView: UIView {
 
     stack.axis = .horizontal
     stack.alignment = .center
-    stack.spacing = 6
+    stack.spacing = 2
     stack.translatesAutoresizingMaskIntoConstraints = false
     addSubview(stack)
 
@@ -1094,12 +1094,12 @@ private final class BrandTitleView: UIView {
     mark.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
       mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15 * 94.3941 / 56.96),
+      mark.widthAnchor.constraint(equalToConstant: 15 * 54.6886 / 56.96),
     ])
 
     let suffix = UILabel()
     suffix.attributedText = NSAttributedString(
-      string: "Code",
+      string: "-code",
       attributes: [
         .font: UIFont.systemFont(ofSize: 21, weight: .medium),
         .foregroundColor: UIColor.secondaryLabel,

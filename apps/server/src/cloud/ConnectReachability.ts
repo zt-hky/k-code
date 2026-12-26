@@ -116,8 +116,8 @@ export function classifyReachability(
     // A running server reads the link `t3 connect` stores only at startup.
     return fail(
       "not_linked",
-      "The server has not set up a T3 Connect tunnel.",
-      "Run `t3 connect`, then restart T3 Code so it applies the link.",
+      "The server has not set up a K-code Connect tunnel.",
+      "Run `t3 connect`, then restart K-code so it applies the link.",
     );
   }
   if (connector === null) {
@@ -171,7 +171,7 @@ export function classifyReachability(
     return fail(
       "connector_not_ready",
       `cloudflared can reach Cloudflare's tunnel port (${TUNNEL_EDGE_PORT}), but has not connected for over 3 minutes.`,
-      "Check relay-client.ndjson in T3 Code's logs folder. If it shows no error, check any antivirus or proxy that inspects TLS.",
+      "Check relay-client.ndjson in K-code's logs folder. If it shows no error, check any antivirus or proxy that inspects TLS.",
       "Cloudflare may be rejecting the tunnel, or this machine may be stuck verifying Cloudflare's certificate.",
     );
   }
@@ -195,15 +195,15 @@ export function classifyReachability(
   if (status === 530 && cloudflareError === "1016") {
     return fail(
       "dns_failed",
-      "The T3 Connect address no longer points to this machine's tunnel (Cloudflare error 1016). T3 Connect may have removed this environment.",
-      "Link this environment again. Turn T3 Connect off and on in Settings > Sharing & access, or run `t3 connect link` and then restart T3 Code.",
+      "The K-code Connect address no longer points to this machine's tunnel (Cloudflare error 1016). K-code Connect may have removed this environment.",
+      "Link this environment again. Turn K-code Connect off and on in Settings > Sharing & access, or run `t3 connect link` and then restart K-code.",
     );
   }
   if (status !== null) {
     const code = cloudflareError === undefined ? "" : ` (Cloudflare error ${cloudflareError})`;
     return fail(
       "unexpected_response",
-      `The T3 Connect address answered with HTTP ${status}${code}.`,
+      `The K-code Connect address answered with HTTP ${status}${code}.`,
       restart,
     );
   }
@@ -213,7 +213,7 @@ export function classifyReachability(
     if (endpoint.existsPublicly === true) {
       return fail(
         "dns_failed",
-        "The T3 Connect address resolves in public DNS, but this network's DNS still has an old cached answer that it does not exist.",
+        "The K-code Connect address resolves in public DNS, but this network's DNS still has an old cached answer that it does not exist.",
         "Wait. The cached answer usually clears within about 30 minutes.",
         exitNodeHint(exitNode),
       );
@@ -221,20 +221,20 @@ export function classifyReachability(
     if (endpoint.existsPublicly === false) {
       return fail(
         "dns_failed",
-        "The T3 Connect address is missing from public DNS.",
-        "Wait. T3 Code asks T3 Connect to publish it again after 5 minutes, and it can take 30 more to appear. If it stays, turn T3 Connect off and on in Settings.",
+        "The K-code Connect address is missing from public DNS.",
+        "Wait. K-code asks K-code Connect to publish it again after 5 minutes, and it can take 30 more to appear. If it stays, turn K-code Connect off and on in Settings.",
       );
     }
     return fail(
       "dns_failed",
-      "The T3 Connect address does not resolve from this machine.",
+      "The K-code Connect address does not resolve from this machine.",
       "Check the DNS settings on this machine or its VPN.",
       exitNodeHint(exitNode),
     );
   }
   return fail(
     "timeout",
-    "The T3 Connect address did not answer from this machine.",
+    "The K-code Connect address did not answer from this machine.",
     "Check the network, VPN, or proxy on this machine.",
     exitNodeHint(exitNode),
   );
@@ -259,7 +259,7 @@ function nextNotConnectedSince(
 /** The loud diagnosis the CLI prints and the server logs. */
 export function formatReachabilityFailure(result: Unreachable): string {
   return [
-    "✕ T3 Connect is NOT reachable from other devices",
+    "✕ K-code Connect is NOT reachable from other devices",
     `  ${result.reason}`,
     ...(result.hint ? [`  ${result.hint}`] : []),
     `  Fix: ${result.fix}`,
@@ -719,7 +719,7 @@ const make = Effect.gen(function* () {
       );
     } else {
       yield* Effect.logInfo(
-        `T3 Connect is reachable from other devices. ${formatConnectReachable(result)}`,
+        `K-code Connect is reachable from other devices. ${formatConnectReachable(result)}`,
       );
     }
     return result;

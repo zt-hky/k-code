@@ -538,7 +538,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Only when a thread needs you`]
       : []),
     ...(isElectron && !settings.hostRequestNotificationsEnabled
-      ? [gt`T3 Connect join requests`]
+      ? [gt`K-code Connect join requests`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
@@ -964,7 +964,7 @@ export function GeneralSettingsPanel() {
                 onCheckedChange={(checked) =>
                   updateSettings({ hostRequestNotificationsEnabled: checked })
                 }
-                aria-label={gt`T3 Connect join requests`}
+                aria-label={gt`K-code Connect join requests`}
               />
             }
           />
@@ -2778,7 +2778,7 @@ const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
     "When you ask, agents show you a short report about K-code and send it to the T3 team if you approve.",
   ),
   auto: msg(
-    "Agents also report K-code problems they hit on their own, such as a T3 tool that failed.",
+    "Agents also report K-code problems they hit on their own, such as a K-code tool that failed.",
   ),
 };
 

@@ -111,7 +111,7 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install K-code on your phone and sign in to T3 Connect to get push notifications and
+            Install K-code on your phone and sign in to K-code Connect to get push notifications and
             Live Activities.
           </T>
         </EmptyDescription>

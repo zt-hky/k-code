@@ -1,6 +1,5 @@
 {
   "0b76b45c92f10151": "Échec du démarrage de K-code",
-  "eb7a98801da6a8d7": "Ce home T3 n’est pas disponible",
   "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
   "0ce4afa127b42905": ["Le changement fermera ", ["runningApp"], ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."],
   "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
@@ -31,17 +30,17 @@
   "fdb612639c0b5eef": "K-code utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "1de5266810f3798a": "Retour au backend Windows pour que K-code puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
+  "84e58dd2d11d5f97": "Un autre serveur K-code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home K-code du service à chaque commande. Rouvrez ensuite K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
   "3550a8bde0ce6d53": "Ce home K-code n’est pas disponible",
-  "21b4d3a39159a4dd": "Un autre serveur K-code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
   "d8bebff0f3e1067d": [
     "Un autre serveur K-code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `",
     ["flag"],
     "` à chaque commande. Rouvrez ensuite K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "804e5b1e8b4e4135": ["Le service en arrière-plan de K-code utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
-  "c9925575599cde9c": ["Le service en arrière-plan de K-code utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
-  "e6b4516b56ec3475": [
-    "Un autre serveur K-code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "4b64675b7e97fb34": ["Le service en arrière-plan de K-code utilise ce home K-code (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
+  "0b2eb956c755ef52": ["Le service en arrière-plan de K-code utilise ce home K-code (PID ", ["pid"], ", port ", ["port"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
+  "59b135a76df84857": [
+    "Un autre serveur K-code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home K-code (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -49,8 +48,8 @@
     ["version"],
     "). Si une app K-code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez K-code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "66b71dbab8dca52b": [
-    "Un autre serveur K-code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "d055079c3488a4d4": [
+    "Un autre serveur K-code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home K-code (PID ",
     ["pid"],
     ", port ",
     ["port"],

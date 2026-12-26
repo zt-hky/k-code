@@ -1,10 +1,10 @@
 # Antigravity
 
-K-code runs Google's official Antigravity ACP agent on your selected environment, with a T3-managed CLI installation and sign-in separate from your terminal or IDE.
+K-code runs Google's official Antigravity ACP agent on your selected environment, with a K-code-managed CLI installation and sign-in separate from your terminal or IDE.
 
 ## Set up Antigravity
 
-Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, T3 Code downloads its managed runtime instead.
+Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, K-code downloads its managed runtime instead.
 
 To set it up from Settings:
 

@@ -73,8 +73,8 @@ export function RelayClientInstallDialog() {
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt`K-code is preparing this environment for secure access through T3 Connect.`
-              : gt`K-code needs the relay client to make this environment available through T3 Connect.`}
+              ? gt`K-code is preparing this environment for secure access through K-code Connect.`
+              : gt`K-code needs the relay client to make this environment available through K-code Connect.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>

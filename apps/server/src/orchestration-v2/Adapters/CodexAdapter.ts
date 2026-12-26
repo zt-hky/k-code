@@ -7850,7 +7850,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         context,
                         `mcp-approval-save-failed:${artifacts.request.id}`,
                         "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
+                        `Approved ${projectApproval.tool} for this call only. K-code couldn't save the project approval and will ask again next time.`,
                         "warning",
                       ),
                   }),
@@ -9201,7 +9201,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               yield* emitSystemNotice(
                 context,
                 `codex-program-replaced:${payload.turn.id}`,
-                "Codex was updated outside T3 Code",
+                "Codex was updated outside K-code",
                 "Send another message if a tool failed. Codex was updated.",
                 "warning",
               );

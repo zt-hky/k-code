@@ -216,7 +216,7 @@ function settingsSections(input: {
         {
           id: "account",
           icon: "person.crop.circle",
-          title: m(msg("T3 Account")),
+          title: m(msg("K-code Account")),
           detail: input.accountLabel,
           disabled: !input.accountLoaded,
           terms: [

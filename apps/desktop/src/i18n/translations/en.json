@@ -1,6 +1,5 @@
 {
   "0b76b45c92f10151": "K-code failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
   "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
   "0ce4afa127b42905": ["Switching will close ", ["runningApp"], ". Commands in local terminals will stop, and running agents may be interrupted."],
   "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
@@ -31,17 +30,17 @@
   "fdb612639c0b5eef": "K-code will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "1de5266810f3798a": "Falling back to the Windows backend so K-code can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
+  "84e58dd2d11d5f97": "Another K-code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's K-code home to each command. Then reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server.",
   "3550a8bde0ce6d53": "This K-code home is unavailable",
-  "21b4d3a39159a4dd": "Another K-code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server.",
   "d8bebff0f3e1067d": [
     "Another K-code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
     ["flag"],
     "` to each command. Then reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "804e5b1e8b4e4135": ["The K-code background service is using this T3 home (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."],
-  "c9925575599cde9c": ["The K-code background service is using this T3 home (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."],
-  "e6b4516b56ec3475": [
-    "Another K-code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "4b64675b7e97fb34": ["The K-code background service is using this K-code home (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."],
+  "0b2eb956c755ef52": ["The K-code background service is using this K-code home (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."],
+  "59b135a76df84857": [
+    "Another K-code server (for example `t3 serve`, or one started over SSH) is using this K-code home (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -49,8 +48,8 @@
     ["version"],
     "). If a K-code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen K-code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "66b71dbab8dca52b": [
-    "Another K-code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "d055079c3488a4d4": [
+    "Another K-code server (for example `t3 serve`, or one started over SSH) is using this K-code home (PID ",
     ["pid"],
     ", port ",
     ["port"],

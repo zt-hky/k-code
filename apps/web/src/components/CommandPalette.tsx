@@ -1877,7 +1877,7 @@ function OpenCommandPaletteDialog(props: {
         title: gt`Oh My Pi: ${{ name }}`,
         icon: <panel.icon className={ITEM_ICON_CLASS} />,
         run: async () => {
-          if (panel.id === "compact") openOmpCompactDialog(threadRef, "compact");
+          if (panel.id === "compact") openOmpCompactDialog(threadRef);
           else openOmpPanel(composerTargetKey(threadRef), panel.id);
         },
       });

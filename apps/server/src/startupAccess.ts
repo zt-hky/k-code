@@ -364,7 +364,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
       ? "t3 pair"
       : `t3 pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
-    "T3 Code server is ready.",
+    "K-code server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,
     `Run \`${pairCommand}\` on this machine to connect a device.`,
     "",

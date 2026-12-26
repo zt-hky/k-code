@@ -58,7 +58,7 @@ const SETTINGS = "Settings → Source control & issues";
  * through gh in a shell says nothing, and the repository stays unreachable from T3 Code.
  */
 export const ACCESS_HINT_STAKES =
-  "Until then T3 Code's own features stay broken for this repository, even if gh in a shell works, so the user needs to know.";
+  "Until then K-code's own features stay broken for this repository, even if gh in a shell works, so the user needs to know.";
 
 /** A GitHub login, with the underscore enterprise-managed ones carry. Tokens are longer. */
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/;

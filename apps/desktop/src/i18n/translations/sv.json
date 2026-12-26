@@ -1,6 +1,5 @@
 {
   "0b76b45c92f10151": "K-code kunde inte starta",
-  "eb7a98801da6a8d7": "Den här T3-hemkatalogen är inte tillgänglig",
   "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
   "0ce4afa127b42905": ["Vid bytet stängs ", ["runningApp"], ". Kommandon i lokala terminaler stoppas, och agenter som körs kan avbrytas."],
   "ca6445ddae9080f7": ["Byt till ", ["requestedApp"]],
@@ -31,17 +30,17 @@
   "fdb612639c0b5eef": "K-code använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "1de5266810f3798a": "Faller tillbaka på Windows-backend så att K-code kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
+  "84e58dd2d11d5f97": "En annan K-code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens K-code-hemkatalog till varje kommando. Öppna sedan K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
   "3550a8bde0ce6d53": "Den här K-code-hemkatalogen är inte tillgänglig",
-  "21b4d3a39159a4dd": "En annan K-code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
   "d8bebff0f3e1067d": [
     "En annan K-code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `",
     ["flag"],
     "` till varje kommando. Öppna sedan K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "804e5b1e8b4e4135": ["K-codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
-  "c9925575599cde9c": ["K-codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
-  "e6b4516b56ec3475": [
-    "En annan K-code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
+  "4b64675b7e97fb34": ["K-codes bakgrundstjänst använder den här K-code-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
+  "0b2eb956c755ef52": ["K-codes bakgrundstjänst använder den här K-code-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
+  "59b135a76df84857": [
+    "En annan K-code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här K-code-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -49,8 +48,8 @@
     ["version"],
     "). Om en K-code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna K-code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "66b71dbab8dca52b": [
-    "En annan K-code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
+  "d055079c3488a4d4": [
+    "En annan K-code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här K-code-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],

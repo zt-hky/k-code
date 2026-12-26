@@ -70,11 +70,11 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
     ),
     instructionInteractionMode: instructionToggle(
       "Interaction mode instructions",
-      "Tells the agent whether T3 is in Default or Plan mode. Agents without a native plan mode rely on it.",
+      "Tells the agent whether K-code is in Default or Plan mode. Agents without a native plan mode rely on it.",
     ),
     instructionT3Tools: instructionToggle(
-      "T3 tool instructions",
-      "Explains when to use T3 tools such as delegation, browser preview, and visuals. The tools stay available when this is off.",
+      "K-code tool instructions",
+      "Explains when to use K-code tools such as delegation, browser preview, and visuals. The tools stay available when this is off.",
     ),
     instructionRuntimeInfo: instructionToggle(
       "Runtime info",
