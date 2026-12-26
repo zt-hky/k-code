@@ -527,6 +527,10 @@ describe("mobile task permissions", () => {
     vi.clearAllMocks();
     state.serverConfig = {
       ...state.serverConfig,
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { codex: { driver: "codex", enabled: false } },
+      },
       providers: [{ instanceId: "codex", driver: "codex", enabled: false }],
     } as unknown as ServerConfig;
     state.draft = { ...state.draft, attachments: [] };
