@@ -2,29 +2,27 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   ArrowUpIcon,
-  AsteriskIcon,
   BanIcon,
   BotIcon,
   BrainIcon,
   ChevronDownIcon,
-  MinusIcon,
-  PartyPopperIcon,
+  PencilIcon,
   PowerOffIcon,
-  SquareTerminalIcon,
   TerminalIcon,
-  type LucideIcon,
 } from "lucide-react";
 import {
   AGENT_EFFECT_PRESET_IDS,
+  AGENT_EFFECT_SPEED_SCALE,
   applyAgentEffectPreset,
   matchingAgentEffectPreset,
+  paintedStatusWords,
   statusWordsFor,
   type AgentEffectPresetId,
   type AgentStatusPhase,
 } from "@t3tools/client-runtime/agent-effects";
 import {
+  AgentEffectFrame,
   AgentEffectGlyph,
-  AgentEffectIntensity,
   AgentEffectPalette,
   AgentEffectReveal,
   AgentEffectSpeed,
@@ -37,8 +35,6 @@ import {
   MAX_AGENT_EFFECT_EDGE_WIDTH,
   type AgentEffectsSettings,
 } from "@t3tools/contracts/settings";
-import * as Schema from "effect/Schema";
-
 import { cn } from "~/lib/utils";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { AgentGlyph, AgentStatusWord } from "../chat/AgentStatus";
@@ -46,76 +42,43 @@ import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerS
 import { OmpInfo } from "../omp/ompUi";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 const PALETTE_LABELS: Record<AgentEffectPalette, string> = {
-  kcode: msg("K-code"),
-  aurora: msg("Aurora"),
-  ocean: msg("Ocean"),
-  sunset: msg("Sunset"),
-  forest: msg("Forest"),
-  rainbow: msg("Rainbow"),
-  neon: msg("Neon"),
-  candy: msg("Candy"),
-  ember: msg("Ember"),
-  glacier: msg("Glacier"),
-  orchid: msg("Orchid"),
-  citrus: msg("Citrus"),
-  mint: msg("Mint"),
-  rose: msg("Rose"),
-  mono: msg("Mono"),
+  accent: msg("Theme accent"),
   provider: msg("Provider accent"),
-  custom: msg("Your colors"),
+  graphite: msg("Graphite"),
+  blue: msg("Blue"),
+  teal: msg("Teal"),
+  green: msg("Green"),
+  amber: msg("Amber"),
+  clay: msg("Clay"),
+  rose: msg("Rose"),
+  violet: msg("Violet"),
+  custom: msg("Your color"),
 };
 
-const PALETTE_ORDER: ReadonlyArray<AgentEffectPalette> = [
-  "kcode",
-  "aurora",
-  "ocean",
-  "sunset",
-  "forest",
-  "rainbow",
-  "neon",
-  "candy",
-  "ember",
-  "glacier",
-  "orchid",
-  "citrus",
-  "mint",
-  "rose",
-  "mono",
-  "provider",
-  "custom",
-];
+const FRAME_LABELS: Record<AgentEffectFrame, string> = {
+  light: msg("Passing light"),
+  breathe: msg("Breathe"),
+  still: msg("Still"),
+  off: msg("Off"),
+};
 
 const SPEED_LABELS: Record<AgentEffectSpeed, string> = {
-  slowest: msg("Slowest"),
-  slower: msg("Slower"),
   slow: msg("Slow"),
   normal: msg("Normal"),
   fast: msg("Fast"),
-  faster: msg("Faster"),
-  fastest: msg("Fastest"),
 };
 
 const THINKING_LABELS: Record<AgentEffectThinkingStyle, string> = {
-  flow: msg("Flow"),
-  sweep: msg("Sweep"),
-  scanner: msg("Scanner"),
   shimmer: msg("Shimmer"),
-  pulse: msg("Pulse"),
+  scan: msg("Scan"),
   breathe: msg("Breathe"),
-  aurora: msg("Aurora"),
-  tide: msg("Tide"),
-  ember: msg("Ember"),
-  ripple: msg("Ripple"),
-  constellation: msg("Stars"),
   still: msg("Still"),
   off: msg("Off"),
 };
@@ -133,13 +96,14 @@ const GLYPH_LABELS: Record<AgentEffectGlyph, string> = {
   bloom: msg("Bloom"),
   asterisk: msg("Asterisk"),
   orbit: msg("Orbit"),
-  prism: msg("Prism"),
   bars: msg("Wave bars"),
   braille: msg("Braille"),
-  pixel: msg("Pixel"),
-  constellation: msg("Constellation"),
-  ink: msg("Ink drop"),
   spark: msg("Spark"),
+  claude: msg("Claude"),
+  gemini: msg("Gemini"),
+  antigravity: msg("Antigravity"),
+  dots: msg("Typing dots"),
+  dot: msg("Breathing dot"),
   none: msg("None"),
 };
 
@@ -152,12 +116,15 @@ const VERB_LABELS: Record<AgentEffectVerbs, string> = {
 };
 
 const TEXT_EFFECT_LABELS: Record<AgentEffectTextEffect, string> = {
-  style: msg("Follow thinking style"),
-  shimmer: msg("Shimmer"),
-  wave: msg("Gradient wave"),
+  style: msg("Same as labels"),
+  jump: msg("Letter jump"),
   lift: msg("Letter lift"),
+  ripple: msg("Letter ripple"),
+  swing: msg("Swing"),
+  flip: msg("Flip"),
+  rise: msg("Roll up"),
+  blur: msg("Blur in"),
   typewriter: msg("Typewriter"),
-  glow: msg("Glow"),
   none: msg("None"),
 };
 
@@ -168,22 +135,32 @@ const REVEAL_LABELS: Record<AgentEffectReveal, string> = {
   none: msg("None"),
 };
 
-const INTENSITY_LABELS: Record<AgentEffectIntensity, string> = {
-  subtle: msg("Subtle"),
-  normal: msg("Normal"),
-  vivid: msg("Vivid"),
+const PRESET_LABELS: Record<AgentEffectPresetId, string> = {
+  kcode: msg("K-code"),
+  claude: msg("Claude-like"),
+  gemini: msg("Gemini-like"),
+  minimal: msg("Minimal"),
+  playful: msg("Playful"),
+  terminal: msg("Terminal"),
+  off: msg("Off"),
 };
 
-const PRESETS: Record<AgentEffectPresetId, { icon: LucideIcon; label: string }> = {
-  kcode: { icon: BotIcon, label: msg("K-code") },
-  claude: { icon: AsteriskIcon, label: msg("Claude-like") },
-  minimal: { icon: MinusIcon, label: msg("Minimal") },
-  playful: { icon: PartyPopperIcon, label: msg("Playful") },
-  terminal: { icon: SquareTerminalIcon, label: msg("Terminal") },
-  off: { icon: PowerOffIcon, label: msg("Off") },
-};
-
-const isSpeed = Schema.is(AgentEffectSpeed);
+/** A small composer in the effect color; what is left out follows the settings in effect. */
+function EffectSample(props: { frame?: AgentEffectFrame; glow?: number; edge?: number }) {
+  const style: Record<string, string> = {};
+  if (props.glow !== undefined) style["--agent-live-glow"] = String(props.glow);
+  if (props.edge !== undefined) style["--agent-live-edge"] = `${props.edge}px`;
+  return (
+    <span aria-hidden className="agent-effect-sample mx-1" data-frame={props.frame} style={style}>
+      {props.frame === "light" ? (
+        <>
+          <i />
+          <i />
+        </>
+      ) : null}
+    </span>
+  );
+}
 
 function PaletteSwatch({ palette }: { palette: AgentEffectPalette }) {
   return <span aria-hidden data-agent-palette={palette} className="agent-live-swatch" />;
@@ -199,76 +176,61 @@ function RowTitle({ title, tip }: { title: string; tip: string }) {
   );
 }
 
-interface TileOption<T extends string> {
+interface EffectOption<T extends string> {
   readonly value: T;
   readonly label: string;
   readonly preview: ReactNode;
 }
 
-/** Icon tiles, each named by a tooltip and its accessible label; arrow keys move between them. */
-function Tiles<T extends string>(props: {
-  label: string;
-  value: T | null;
-  options: ReadonlyArray<TileOption<T>>;
-  onChange: (value: T) => void;
-  showLabel?: boolean;
-}) {
-  const { options, onChange } = props;
+/** An option's name with the effect itself running beside it. */
+function EffectOptionLine({ option }: { option: EffectOption<string> }) {
   return (
-    <div ref={observeVisibleAnimation} className="w-full pt-2 pb-1">
-      <ToggleGroup
-        aria-label={props.label}
-        variant="default"
-        className="w-full flex-wrap"
-        value={props.value === null ? [] : [props.value]}
-        onValueChange={(next) => {
-          const picked = options.find((option) => option.value === next[0]);
-          if (picked) onChange(picked.value);
-        }}
-      >
-        {options.map((option) => (
-          <SharedTooltipTrigger
-            key={option.value}
-            label={option.label}
-            render={
-              <Toggle value={option.value} variant="tile" size="tile" aria-label={option.label} />
-            }
-          >
-            {option.preview}
-            {props.showLabel ? (
-              <span className="text-2xs leading-none text-muted-foreground">{option.label}</span>
-            ) : null}
-          </SharedTooltipTrigger>
-        ))}
-      </ToggleGroup>
-    </div>
+    <span
+      ref={observeVisibleAnimation}
+      className="flex min-w-0 flex-1 items-center justify-between gap-6"
+    >
+      <span className="truncate">{option.label}</span>
+      <span aria-hidden className="flex shrink-0 items-center">
+        {option.preview}
+      </span>
+    </span>
   );
 }
 
-/** A short list of words as one segmented control. */
-function Segmented<T extends string>(props: {
+/** A dropdown whose trigger and list both show each effect running, not only its name. */
+function EffectSelect<T extends string>(props: {
   label: string;
-  value: T;
-  options: ReadonlyArray<{ readonly value: T; readonly label: string }>;
+  value: T | null;
+  /** Shown when the value matches none of the options. */
+  placeholder?: string;
+  options: ReadonlyArray<EffectOption<T>>;
   onChange: (value: T) => void;
 }) {
   const { options, onChange } = props;
+  const selected = options.find((option) => option.value === props.value);
   return (
-    <ToggleGroup
-      aria-label={props.label}
-      className="max-w-full flex-wrap"
-      value={[props.value]}
+    <Select
+      value={props.value}
       onValueChange={(next) => {
-        const picked = options.find((option) => option.value === next[0]);
+        const picked = options.find((option) => option.value === next);
         if (picked) onChange(picked.value);
       }}
     >
-      {options.map((option) => (
-        <Toggle key={option.value} value={option.value}>
-          {option.label}
-        </Toggle>
-      ))}
-    </ToggleGroup>
+      <SelectTrigger size="sm" className="w-full min-w-0 sm:w-64" aria-label={props.label}>
+        {selected ? (
+          <EffectOptionLine option={selected} />
+        ) : (
+          <span className="flex-1 truncate text-muted-foreground">{props.placeholder}</span>
+        )}
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            <EffectOptionLine option={option} />
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
   );
 }
 
@@ -279,6 +241,7 @@ function EffectSlider(props: {
   max: number;
   step: number;
   unit: string;
+  sample: ReactNode;
   onChange: (value: number) => void;
 }) {
   const ratio = props.value / props.max;
@@ -287,7 +250,8 @@ function EffectSlider(props: {
     "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
   } as CSSProperties;
   return (
-    <div className="flex w-full items-center gap-3 sm:w-52">
+    <div className="flex w-full items-center gap-3 sm:w-68">
+      {props.sample}
       <output
         className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
         htmlFor={props.id}
@@ -321,8 +285,9 @@ function PreviewStatusRow(props: {
 }) {
   const gt = useGT();
   const { effects } = props;
-  const words = statusWordsFor(effects, props.phase);
-  const paint = words.length === 0 || effects.textEffect === "style";
+  const original = props.phase === "thinking" ? gt`Thinking` : gt`Working`;
+  const words = paintedStatusWords(effects, props.phase, original);
+  const ownWordEffect = words.length > 0 && effects.textEffect !== "style";
   return (
     <div className="flex items-center gap-2 text-muted-foreground">
       <span className="flex size-4 shrink-0 items-center justify-center">
@@ -332,7 +297,7 @@ function PreviewStatusRow(props: {
           <BrainIcon className="agent-live-icon size-4" />
         ) : null}
       </span>
-      <span className={cn("tabular-nums", paint && "agent-live-label")}>
+      <span className={cn("tabular-nums", !ownWordEffect && "agent-live-label")}>
         {words.length > 0 ? (
           <AgentStatusWord
             words={words}
@@ -340,53 +305,61 @@ function PreviewStatusRow(props: {
             startedAtMs={null}
             textEffect={effects.textEffect}
           />
-        ) : props.phase === "thinking" ? (
-          gt`Thinking`
         ) : (
-          gt`Working`
+          original
         )}
-        {props.suffix ? ` ${props.suffix}` : null}
+        {props.suffix ? (
+          <span className={ownWordEffect ? "agent-live-label" : undefined}> {props.suffix}</span>
+        ) : null}
       </span>
     </div>
   );
 }
 
-/** The live surfaces at their running state, so each setting shows its effect as it changes. */
+/**
+ * The live surfaces at their running state, so each setting shows its effect as it changes. It
+ * stays at the top of the page while the section's settings scroll under it, except on screens
+ * too short to spare the room.
+ */
 function AgentEffectsPreview({ effects }: { effects: AgentEffectsSettings }) {
   const gt = useGT();
   return (
     <div
       ref={observeVisibleAnimation}
       aria-hidden
-      className="mt-3 mb-3 flex flex-col gap-3 rounded-xl border bg-background px-8 pt-5 pb-8 text-sm"
+      className="@container top-3 z-20 bg-background text-sm shadow-sm [@media(min-height:32rem)]:sticky"
     >
-      <PreviewStatusRow phase="thinking" effects={effects} />
-      <PreviewStatusRow phase="working" effects={effects} suffix={gt`for 42s`} />
-      <div className="flex items-center gap-2">
-        <span className="agent-live-orb relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background">
-          <BotIcon className="size-3.5 text-muted-foreground" />
-        </span>
-        <span className="font-medium">{gt`reviewer`}</span>
-        <TerminalIcon className="agent-live-icon size-3.5 shrink-0" />
-        <span className="agent-live-label min-w-0 flex-1 truncate">{gt`Running the tests`}</span>
-        <span className="agent-live-spinner size-3.5 shrink-0" />
-      </div>
-      <div className="chat-markdown text-sm [&>p]:m-0" data-streaming>
-        <p>{gt`Wiring the handler into the router`}</p>
-      </div>
-      <ComposerSurface.Shell className="mt-3">
-        <div className="relative">
-          <div className={composerMainSurfaceClassName()}>
-            <div className="flex h-20 flex-col justify-between rounded-2xl px-4 py-3">
-              <span className="text-muted-foreground">{gt`Ask anything...`}</span>
-              <span className="flex size-7 items-center justify-center self-end rounded-full bg-primary text-primary-foreground">
-                <ArrowUpIcon className="size-4" />
-              </span>
-            </div>
+      <div className="grid items-center gap-x-8 gap-y-5 px-4 pt-4 pb-6 @xl:grid-cols-2 @xl:py-5 @xl:pe-8">
+        <div className="flex min-w-0 flex-col gap-2">
+          <PreviewStatusRow phase="thinking" effects={effects} />
+          <PreviewStatusRow phase="working" effects={effects} suffix={gt`for 42s`} />
+          <div className="flex items-center gap-2">
+            <span className="agent-live-orb relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background">
+              <BotIcon className="size-3.5 text-muted-foreground" />
+            </span>
+            <span className="font-medium">{gt`reviewer`}</span>
+            <TerminalIcon className="agent-live-icon size-3.5 shrink-0" />
+            <span className="agent-live-label min-w-0 truncate">{gt`Running the tests`}</span>
+            <span className="agent-live-spinner size-3.5 shrink-0" />
           </div>
-          <ComposerSurface.AgentGlow active />
+          <div className="chat-markdown text-sm [&>p]:m-0" data-streaming>
+            <p>{gt`Wiring the handler into the router`}</p>
+          </div>
         </div>
-      </ComposerSurface.Shell>
+        <ComposerSurface.Shell>
+          <div className="relative">
+            <div className={composerMainSurfaceClassName()}>
+              <div className="flex h-14 items-start justify-between rounded-2xl px-4 py-3 @xl:h-20">
+                <span className="text-muted-foreground">{gt`Ask anything...`}</span>
+                <span className="flex size-7 items-center justify-center self-end rounded-full bg-primary text-primary-foreground">
+                  <ArrowUpIcon className="size-4" />
+                </span>
+              </div>
+            </div>
+            <ComposerSurface.AgentGlow active />
+          </div>
+        </ComposerSurface.Shell>
+      </div>
     </div>
   );
 }
@@ -450,21 +423,34 @@ export function AgentEffectsSection() {
             aria-label={gt`Agent effects`}
           />
         }
-      >
-        {effects.enabled ? <AgentEffectsPreview effects={effects} /> : null}
-      </SettingsRow>
-      <SettingsRow {...search("agent-effects-presets")}>
-        <Tiles
-          label={gt`Presets`}
-          showLabel
-          value={activePreset}
-          onChange={(id) => updateSettings({ agentEffects: applyAgentEffectPreset(effects, id) })}
-          options={AGENT_EFFECT_PRESET_IDS.map((id) => {
-            const { icon: Icon, label } = PRESETS[id];
-            return { value: id, label: m(label), preview: <Icon aria-hidden className="size-4" /> };
-          })}
-        />
-      </SettingsRow>
+      />
+      {effects.enabled ? <AgentEffectsPreview effects={effects} /> : null}
+      <SettingsRow
+        {...search("agent-effects-presets")}
+        control={
+          <EffectSelect
+            label={gt`Presets`}
+            value={activePreset}
+            placeholder={gt`Your mix`}
+            onChange={(id) => updateSettings({ agentEffects: applyAgentEffectPreset(effects, id) })}
+            options={AGENT_EFFECT_PRESET_IDS.map((id) => {
+              const preset = applyAgentEffectPreset(effects, id);
+              return {
+                value: id,
+                label: m(PRESET_LABELS[id]),
+                preview: preset.enabled ? (
+                  <span data-agent-palette={preset.palette} className="flex items-center gap-1.5">
+                    <AgentGlyph glyph={preset.glyph} />
+                    <PaletteSwatch palette={preset.palette} />
+                  </span>
+                ) : (
+                  <PowerOffIcon aria-hidden className="size-4 text-muted-foreground" />
+                ),
+              };
+            })}
+          />
+        }
+      />
       {effects.enabled ? (
         <>
           <SettingsRow
@@ -472,37 +458,63 @@ export function AgentEffectsSection() {
             title={
               <RowTitle
                 title={search("agent-effects-palette").title}
-                tip={gt`The colors the effects flow through. Provider accent follows the provider running the thread.`}
+                tip={gt`The one color every effect is drawn in. Theme accent follows the app theme, and provider accent follows the provider running the thread.`}
               />
             }
             control={
-              effects.palette === "custom" ? (
-                <div className="flex items-center gap-1">
-                  <ColorPick
-                    label={gt`First color`}
-                    value={effects.customColors[0]}
-                    onChange={(color) => update({ customColors: [color, effects.customColors[1]] })}
-                  />
-                  <ColorPick
-                    label={gt`Second color`}
-                    value={effects.customColors[1]}
-                    onChange={(color) => update({ customColors: [effects.customColors[0], color] })}
-                  />
-                </div>
-              ) : undefined
+              <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+                {effects.palette === "custom" ? (
+                  <>
+                    <ColorPick
+                      label={gt`Color on light themes`}
+                      value={effects.customColors[0]}
+                      onChange={(color) =>
+                        update({ customColors: [color, effects.customColors[1]] })
+                      }
+                    />
+                    <ColorPick
+                      label={gt`Color on dark themes`}
+                      value={effects.customColors[1]}
+                      onChange={(color) =>
+                        update({ customColors: [effects.customColors[0], color] })
+                      }
+                    />
+                  </>
+                ) : null}
+                <EffectSelect
+                  label={gt`Effect color`}
+                  value={effects.palette}
+                  onChange={(palette) => update({ palette })}
+                  options={AgentEffectPalette.literals.map((palette) => ({
+                    value: palette,
+                    label: m(PALETTE_LABELS[palette]),
+                    preview: <PaletteSwatch palette={palette} />,
+                  }))}
+                />
+              </div>
             }
-          >
-            <Tiles
-              label={gt`Effect colors`}
-              value={effects.palette}
-              onChange={(palette) => update({ palette })}
-              options={PALETTE_ORDER.map((palette) => ({
-                value: palette,
-                label: m(PALETTE_LABELS[palette]),
-                preview: <PaletteSwatch palette={palette} />,
-              }))}
-            />
-          </SettingsRow>
+          />
+          <SettingsRow
+            {...search("agent-effects-frame")}
+            title={
+              <RowTitle
+                title={search("agent-effects-frame").title}
+                tip={gt`What the composer does while the agent works. Passing light crosses the top edge, returns along the bottom, then rests.`}
+              />
+            }
+            control={
+              <EffectSelect
+                label={gt`Composer`}
+                value={effects.frame}
+                onChange={(frame) => update({ frame })}
+                options={AgentEffectFrame.literals.map((frame) => ({
+                  value: frame,
+                  label: m(FRAME_LABELS[frame]),
+                  preview: <EffectSample frame={frame} />,
+                }))}
+              />
+            }
+          />
           <SettingsRow
             {...search("agent-effects-glyph")}
             title={
@@ -511,41 +523,60 @@ export function AgentEffectsSection() {
                 tip={gt`A small animated mark beside the working and thinking labels.`}
               />
             }
-          >
-            <Tiles
-              label={gt`Working indicator`}
-              value={effects.glyph}
-              onChange={(glyph) => update({ glyph })}
-              options={AgentEffectGlyph.literals.map((glyph) => ({
-                value: glyph,
-                label: m(GLYPH_LABELS[glyph]),
-                preview:
-                  glyph === "none" ? (
-                    <BanIcon aria-hidden className="size-4 text-muted-foreground" />
-                  ) : (
-                    <span className="text-base">
-                      <AgentGlyph glyph={glyph} />
-                    </span>
-                  ),
-              }))}
-            />
-          </SettingsRow>
+            control={
+              <EffectSelect
+                label={gt`Working indicator`}
+                value={effects.glyph}
+                onChange={(glyph) => update({ glyph })}
+                options={AgentEffectGlyph.literals.map((glyph) => ({
+                  value: glyph,
+                  label: m(GLYPH_LABELS[glyph]),
+                  preview:
+                    glyph === "none" ? (
+                      <BanIcon aria-hidden className="size-4 text-muted-foreground" />
+                    ) : (
+                      <span className="text-lg">
+                        <AgentGlyph glyph={glyph} />
+                      </span>
+                    ),
+                }))}
+              />
+            }
+          />
           <SettingsRow
             {...search("agent-effects-words")}
             title={
               <RowTitle
                 title={search("agent-effects-words").title}
-                tip={gt`Words that rotate beside the glyph while the agent thinks or works. The running tool and the timer always stay as they are.`}
+                tip={gt`Words that rotate beside the indicator while the agent thinks or works. The running tool and the timer always stay as they are.`}
               />
             }
             control={
-              <Segmented
+              <EffectSelect
                 label={gt`Status words`}
                 value={effects.verbs}
                 onChange={(verbs) => update({ verbs })}
                 options={AgentEffectVerbs.literals.map((verbs) => ({
                   value: verbs,
                   label: m(VERB_LABELS[verbs]),
+                  preview:
+                    verbs === "custom" ? (
+                      <PencilIcon aria-hidden className="size-4 text-muted-foreground" />
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        {effects.glyph === "none" ? null : <AgentGlyph glyph={effects.glyph} />}
+                        {verbs === "off" ? (
+                          gt`Working`
+                        ) : (
+                          <AgentStatusWord
+                            words={statusWordsFor({ ...effects, verbs }, "working")}
+                            seed={`option:${verbs}`}
+                            startedAtMs={null}
+                            textEffect="none"
+                          />
+                        )}
+                      </span>
+                    ),
                 }))}
               />
             }
@@ -560,79 +591,77 @@ export function AgentEffectsSection() {
                   onCommit={(customVerbs) => update({ customVerbs })}
                 />
               </div>
-            ) : effects.verbs === "off" ? null : (
-              <p className="pt-1.5 text-xs text-muted-foreground">
-                {statusWordsFor(effects, "working").slice(0, 4).join(", ")}
-              </p>
-            )}
+            ) : null}
           </SettingsRow>
           <SettingsRow
             {...search("agent-effects-text")}
             title={
               <RowTitle
                 title={search("agent-effects-text").title}
-                tip={gt`How the status word is painted. Follow thinking style uses the style chosen below.`}
+                tip={gt`How the status word moves, including the original Thinking and Working. Same as labels uses the label style below.`}
               />
             }
-          >
-            <Tiles
-              label={gt`Word effect`}
-              value={effects.textEffect}
-              onChange={(textEffect) => update({ textEffect })}
-              options={AgentEffectTextEffect.literals.map((textEffect) => ({
-                value: textEffect,
-                label: m(TEXT_EFFECT_LABELS[textEffect]),
-                preview:
-                  textEffect === "none" ? (
-                    <BanIcon aria-hidden className="size-4 text-muted-foreground" />
-                  ) : (
-                    <span
-                      className={cn(
-                        "px-1 text-xs text-muted-foreground",
-                        textEffect === "style" && "agent-live-label",
-                      )}
-                    >
-                      <AgentStatusWord
-                        words={["Weaving"]}
-                        seed="tile"
-                        startedAtMs={null}
-                        textEffect={textEffect}
-                      />
-                    </span>
-                  ),
-              }))}
-            />
-          </SettingsRow>
+            control={
+              <EffectSelect
+                label={gt`Word effect`}
+                value={effects.textEffect}
+                onChange={(textEffect) => update({ textEffect })}
+                options={AgentEffectTextEffect.literals.map((textEffect) => ({
+                  value: textEffect,
+                  label: m(TEXT_EFFECT_LABELS[textEffect]),
+                  preview:
+                    textEffect === "none" ? (
+                      <BanIcon aria-hidden className="size-4 text-muted-foreground" />
+                    ) : (
+                      <span
+                        className={cn(
+                          "text-muted-foreground",
+                          textEffect === "style" && "agent-live-label",
+                        )}
+                      >
+                        <AgentStatusWord
+                          words={["Weaving"]}
+                          seed="option"
+                          startedAtMs={null}
+                          textEffect={textEffect}
+                        />
+                      </span>
+                    ),
+                }))}
+              />
+            }
+          />
           <SettingsRow
             {...search("agent-effects-thinking")}
             title={
               <RowTitle
                 title={search("agent-effects-thinking").title}
-                tip={gt`How labels that show the agent is busy move. Watch the preview above.`}
+                tip={gt`How labels that show the agent is busy move, and the timer beside a word with its own effect.`}
               />
             }
-          >
-            <Tiles
-              label={gt`Thinking and working`}
-              value={effects.thinking}
-              onChange={(thinking) => update({ thinking })}
-              options={AgentEffectThinkingStyle.literals.map((thinking) => ({
-                value: thinking,
-                label: m(THINKING_LABELS[thinking]),
-                preview:
-                  thinking === "off" ? (
-                    <BanIcon aria-hidden className="size-4 text-muted-foreground" />
-                  ) : (
-                    <span
-                      className="agent-live-label px-1 text-xs text-muted-foreground"
-                      data-thinking={thinking}
-                    >
-                      {m(THINKING_LABELS[thinking])}
-                    </span>
-                  ),
-              }))}
-            />
-          </SettingsRow>
+            control={
+              <EffectSelect
+                label={gt`Thinking and working`}
+                value={effects.thinking}
+                onChange={(thinking) => update({ thinking })}
+                options={AgentEffectThinkingStyle.literals.map((thinking) => ({
+                  value: thinking,
+                  label: m(THINKING_LABELS[thinking]),
+                  preview:
+                    thinking === "off" ? (
+                      <BanIcon aria-hidden className="size-4 text-muted-foreground" />
+                    ) : (
+                      <span
+                        className="agent-live-label text-muted-foreground"
+                        data-thinking={thinking}
+                      >
+                        {gt`Thinking`}
+                      </span>
+                    ),
+                }))}
+              />
+            }
+          />
           <SettingsRow
             {...search("agent-effects-subagent")}
             title={
@@ -642,13 +671,21 @@ export function AgentEffectsSection() {
               />
             }
             control={
-              <Segmented
+              <EffectSelect
                 label={gt`Running subagents`}
                 value={effects.subagent}
                 onChange={(subagent) => update({ subagent })}
                 options={AgentEffectSubagentStyle.literals.map((subagent) => ({
                   value: subagent,
                   label: m(SUBAGENT_LABELS[subagent]),
+                  preview: (
+                    <span
+                      data-subagent={subagent}
+                      className="agent-live-orb relative inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted"
+                    >
+                      <BotIcon aria-hidden className="size-3 text-muted-foreground" />
+                    </span>
+                  ),
                 }))}
               />
             }
@@ -658,37 +695,28 @@ export function AgentEffectsSection() {
             title={
               <RowTitle
                 title={search("agent-effects-reveal").title}
-                tip={gt`How new text arrives while a reply streams. Droplet and caret also settle the new text from the palette.`}
+                tip={gt`How new text arrives while a reply streams. Caret and droplet mark where it is being written.`}
               />
             }
             control={
-              <Segmented
+              <EffectSelect
                 label={gt`Streaming text`}
                 value={effects.reveal}
                 onChange={(reveal) => update({ reveal })}
                 options={AgentEffectReveal.literals.map((reveal) => ({
                   value: reveal,
                   label: m(REVEAL_LABELS[reveal]),
-                }))}
-              />
-            }
-          />
-          <SettingsRow
-            {...search("agent-effects-intensity")}
-            title={
-              <RowTitle
-                title={search("agent-effects-intensity").title}
-                tip={gt`Scales the glow and the glyph and word effects together.`}
-              />
-            }
-            control={
-              <Segmented
-                label={gt`Intensity`}
-                value={effects.intensity}
-                onChange={(intensity) => update({ intensity })}
-                options={AgentEffectIntensity.literals.map((intensity) => ({
-                  value: intensity,
-                  label: m(INTENSITY_LABELS[intensity]),
+                  preview: (
+                    <span
+                      aria-hidden
+                      data-reveal={reveal}
+                      className="agent-reveal-sample h-4 text-sm text-muted-foreground"
+                    >
+                      {[0, 1, 2].map((index) => (
+                        <i key={index} style={{ "--i": index } as CSSProperties} />
+                      ))}
+                    </span>
+                  ),
                 }))}
               />
             }
@@ -715,7 +743,7 @@ export function AgentEffectsSection() {
                 title={
                   <RowTitle
                     title={search("agent-effects-glow").title}
-                    tip={gt`How strongly the colors glow around the composer.`}
+                    tip={gt`How far and how strongly the light spreads around the composer.`}
                   />
                 }
                 control={
@@ -726,27 +754,8 @@ export function AgentEffectsSection() {
                     max={100}
                     step={5}
                     unit="%"
+                    sample={<EffectSample glow={effects.glow / 100} />}
                     onChange={(glow) => update({ glow })}
-                  />
-                }
-              />
-              <SettingsRow
-                {...search("agent-effects-inside")}
-                title={
-                  <RowTitle
-                    title={search("agent-effects-inside").title}
-                    tip={gt`How much of the color shows through the composer's glass. Lower keeps the text area calm.`}
-                  />
-                }
-                control={
-                  <EffectSlider
-                    id="agent-effects-inside-slider"
-                    label={gt`Color inside the composer`}
-                    value={effects.insideColor}
-                    max={100}
-                    step={5}
-                    unit="%"
-                    onChange={(insideColor) => update({ insideColor })}
                   />
                 }
               />
@@ -755,7 +764,7 @@ export function AgentEffectsSection() {
                 title={
                   <RowTitle
                     title={search("agent-effects-edge").title}
-                    tip={gt`Width of the flowing edge around the composer. 0 hides it.`}
+                    tip={gt`Width of the line around the composer. 0 leaves only the light.`}
                   />
                 }
                 control={
@@ -766,6 +775,7 @@ export function AgentEffectsSection() {
                     max={MAX_AGENT_EFFECT_EDGE_WIDTH}
                     step={1}
                     unit="px"
+                    sample={<EffectSample glow={0} edge={effects.edgeWidth} />}
                     onChange={(edgeWidth) => update({ edgeWidth })}
                   />
                 }
@@ -775,33 +785,31 @@ export function AgentEffectsSection() {
                 title={
                   <RowTitle
                     title={search("agent-effects-speed").title}
-                    tip={gt`How fast the colors and glyphs move.`}
+                    tip={gt`How fast the effects move.`}
                   />
                 }
                 control={
-                  <div className="w-full sm:w-40">
-                    <Select
-                      value={effects.speed}
-                      onValueChange={(value) => {
-                        if (isSpeed(value)) update({ speed: value });
-                      }}
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-full min-w-0"
-                        aria-label={gt`Effect speed`}
-                      >
-                        <SelectValue>{m(SPEED_LABELS[effects.speed])}</SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup align="end" alignItemWithTrigger={false}>
-                        {AgentEffectSpeed.literals.map((speed) => (
-                          <SelectItem key={speed} value={speed}>
-                            {m(SPEED_LABELS[speed])}
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
-                  </div>
+                  <EffectSelect
+                    label={gt`Effect speed`}
+                    value={effects.speed}
+                    onChange={(speed) => update({ speed })}
+                    options={AgentEffectSpeed.literals.map((speed) => ({
+                      value: speed,
+                      label: m(SPEED_LABELS[speed]),
+                      preview: (
+                        <span
+                          className="text-base"
+                          style={
+                            {
+                              "--agent-live-speed": AGENT_EFFECT_SPEED_SCALE[speed],
+                            } as CSSProperties
+                          }
+                        >
+                          <AgentGlyph glyph={effects.glyph === "none" ? "orbit" : effects.glyph} />
+                        </span>
+                      ),
+                    }))}
+                  />
                 }
               />
               <SettingsRow

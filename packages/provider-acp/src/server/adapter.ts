@@ -416,6 +416,26 @@ function addAcpUsage(
   };
 }
 
+/** What a growing usage counter added since `start`; undefined while it added nothing. */
+function acpUsageSince(
+  start: EffectAcpSchema.Usage | undefined,
+  usage: EffectAcpSchema.Usage,
+): EffectAcpSchema.Usage | undefined {
+  if (start === undefined) return usage;
+  const grown = (key: keyof EffectAcpSchema.Usage & `${string}Tokens`) =>
+    Math.max(0, (usage[key] ?? 0) - (start[key] ?? 0));
+  const totalTokens = grown("totalTokens");
+  if (totalTokens === 0) return undefined;
+  return {
+    totalTokens,
+    inputTokens: grown("inputTokens"),
+    outputTokens: grown("outputTokens"),
+    cachedReadTokens: grown("cachedReadTokens"),
+    cachedWriteTokens: grown("cachedWriteTokens"),
+    thoughtTokens: grown("thoughtTokens"),
+  };
+}
+
 /**
  * Maps one per-turn `PromptResponse.usage` sample directly onto `TurnTokenUsage`:
  * the response's counters already cover exactly this prompt.
@@ -816,11 +836,14 @@ export interface AcpAdapterFlavor {
   }) => Effect.Effect<{
     readonly entries: ReadonlyArray<AcpChildTranscriptEntry>;
     readonly nextByte: number;
+    /** Model usage recorded between `fromByte` and `nextByte`, counted like the prompt's usage. */
+    readonly usage?: EffectAcpSchema.Usage;
   }>;
   /**
    * Reads context usage and thread metadata an agent keeps outside ACP. Called on every active-turn
    * update, so it throttles itself unless `force`, which the adapter sets on open, resume and settle.
    * `contextUsage` overlays the session's snapshot; `nativeMetadata` keys replace the thread's.
+   * `sessionTokens` only grows, from any starting point: a turn's usage is the growth since it began.
    */
   readonly readLiveSessionState?: (
     sessionId: string,
@@ -829,6 +852,7 @@ export interface AcpAdapterFlavor {
     | {
         readonly contextUsage?: ThreadTokenUsageSnapshot;
         readonly nativeMetadata?: Partial<OrchestrationV2ProviderThreadNativeMetadata>;
+        readonly sessionTokens?: EffectAcpSchema.Usage;
       }
     | undefined
   >;
@@ -2317,6 +2341,9 @@ interface ActiveAcpTurn {
   readonly promptStarted: Deferred.Deferred<void, never>;
   promptUsage: EffectAcpSchema.Usage | undefined;
   promptUsageCount: number;
+  /** `sessionTokens` when the turn began, and its growth since; for counts before the prompt ends. */
+  readonly sessionTokensAtStart: EffectAcpSchema.Usage | undefined;
+  liveTokens: EffectAcpSchema.Usage | undefined;
   backgroundFinalizeGeneration: number;
   unsettledReplyVerifyGeneration: number;
   unsettledReplyVerifyFiber: Fiber.Fiber<void> | undefined;
@@ -2483,6 +2510,8 @@ interface ActiveAcpSubagent {
   readonly toolSessionIds: Map<string, string>;
   /** Next unread byte of each child agent's transcript. */
   readonly transcriptOffsets: Map<string, number>;
+  /** Model usage read from the transcripts so far. */
+  transcriptUsage: EffectAcpSchema.Usage | undefined;
   readonly transcriptEntryFingerprints: Map<string, string>;
   readonly transcriptStartedAt: Map<string, DateTime.Utc>;
   readonly transcriptOpenEntries: Map<string, AcpSubagentTranscriptEntry>;
@@ -3250,6 +3279,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const unreadToolCalls = makeAcpUnreadToolCalls();
         // session/load replays history before activeSessionId names the loaded session.
         const loadingSessionId = yield* Ref.make<string | null>(null);
+        const sessionTokensBySessionId = new Map<string, EffectAcpSchema.Usage>();
         const contextUsageBySessionId = yield* Ref.make(
           new Map<string, ThreadTokenUsageSnapshot>(),
         );
@@ -5426,6 +5456,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               fromByte: subagent.transcriptOffsets.get(agentId) ?? 0,
             });
             subagent.transcriptOffsets.set(agentId, chunk.nextByte);
+            subagent.transcriptUsage = addAcpUsage(subagent.transcriptUsage, chunk.usage);
             for (const entry of chunk.entries) {
               if (entry.type === "tool") {
                 yield* projectSubagentTool(subagent, `transcript:${agentId}`, entry.toolCall);
@@ -6088,6 +6119,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             interruptedToolIds: new Set(),
             toolSessionIds: new Map(),
             transcriptOffsets: new Map(),
+            transcriptUsage: undefined,
             transcriptEntryFingerprints: new Map(),
             transcriptStartedAt: new Map(),
             transcriptOpenEntries: new Map(),
@@ -6198,6 +6230,31 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               context.nativeThreadId,
               update.transcriptAgentIds,
             );
+          }
+          if (subagent.transcriptUsage !== undefined) {
+            const {
+              inputTokens,
+              outputTokens,
+              cachedInputTokens,
+              cacheCreationTokens,
+              reasoningTokens,
+            } = acpPerTurnPromptUsage(
+              subagent.transcriptUsage,
+              false,
+              "completed",
+              flavor.promptUsageExcludesCache,
+            );
+            subagent.task = {
+              ...subagent.task,
+              usage: {
+                ...subagent.task.usage,
+                inputTokens,
+                outputTokens,
+                cachedInputTokens,
+                cacheCreationTokens,
+                reasoningTokens,
+              },
+            };
           }
 
           if (acpSubagentStatusIsTerminal(taskStatus)) {
@@ -8392,6 +8449,15 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (state === undefined) return false;
           const known = (yield* Ref.get(providerThreadByNativeSessionId)).get(sessionId);
           let changed = false;
+          let tokensGrew = false;
+          if (state.sessionTokens !== undefined) {
+            sessionTokensBySessionId.set(sessionId, state.sessionTokens);
+            if (context?.nativeThreadId === sessionId) {
+              const used = acpUsageSince(context.sessionTokensAtStart, state.sessionTokens);
+              tokensGrew = used?.totalTokens !== context.liveTokens?.totalTokens;
+              context.liveTokens = used;
+            }
+          }
           if (state.contextUsage !== undefined) {
             const previous =
               (yield* Ref.get(contextUsageBySessionId)).get(sessionId) ??
@@ -8404,8 +8470,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             if (previous === undefined || !Equal.equals(previous, usage)) {
               yield* applyContextUsage(context, sessionId, usage);
               changed = true;
+              tokensGrew = false;
             }
           }
+          if (tokensGrew && context !== null) yield* publishLiveTurnUsage(context);
           if (state.nativeMetadata !== undefined) {
             const previous =
               (yield* Ref.get(nativeMetadataBySessionId)).get(sessionId) ??
@@ -9803,8 +9871,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               Effect.fail(
                 EffectAcpErrors.AcpRequestError.internalError(
                   disposition === "ask"
-                    ? `The active T3 runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
-                    : `The active T3 runtime policy does not allow ${operation}.`,
+                    ? `The active K-code runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
+                    : `The active K-code runtime policy does not allow ${operation}.`,
                 ),
               ),
             ),
@@ -11177,6 +11245,31 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         // An agent that exited while the session opened found these reports unset.
         yield* reportRuntimeGone;
 
+        /**
+         * Per-turn PromptResponse.usage once the agent reports it. Until then, and for prompts that
+         * ended without one, the usage read from the agent's session; without either, unavailable.
+         */
+        const providerTurnTokens = (
+          context: ActiveAcpTurn,
+          status: OrchestrationV2ProviderTurn["status"],
+        ): Pick<OrchestrationV2ProviderTurn, "turnTokenUsage"> => {
+          const open = status === "running" || status === "pending";
+          if (open && context.liveTokens === undefined) return {};
+          const partial =
+            open || (!followsAgentWorkState && context.promptUsageCount < context.promptSequence);
+          return {
+            turnTokenUsage: acpPerTurnPromptUsage(
+              partial
+                ? (context.liveTokens ?? context.promptUsage)
+                : (context.promptUsage ?? context.liveTokens),
+              context.subagents.size > 0,
+              status,
+              flavor.promptUsageExcludesCache,
+              partial || context.promptUsage === undefined,
+            ),
+          };
+        };
+
         const providerTurnPayload = (
           context: ActiveAcpTurn,
           status: OrchestrationV2ProviderTurn["status"],
@@ -11214,19 +11307,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   },
                 }
               : {}),
-          ...(status === "running" || status === "pending"
-            ? {}
-            : {
-                // Records per-turn PromptResponse.usage when the agent reports it;
-                // agents that omit usage stay unavailable here.
-                turnTokenUsage: acpPerTurnPromptUsage(
-                  context.promptUsage,
-                  context.subagents.size > 0,
-                  status,
-                  flavor.promptUsageExcludesCache,
-                  !followsAgentWorkState && context.promptUsageCount < context.promptSequence,
-                ),
-              }),
+          ...providerTurnTokens(context, status),
         });
 
         // Usage that arrives mid-turn rides the running turn: clients prefer the newest turn's
@@ -13155,6 +13236,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               promptStarted,
               promptUsage: undefined,
               promptUsageCount: 0,
+              sessionTokensAtStart: sessionTokensBySessionId.get(requestedSessionId),
+              liveTokens: undefined,
               backgroundFinalizeGeneration: 0,
               unsettledReplyVerifyGeneration: 0,
               unsettledReplyVerifyFiber: undefined,

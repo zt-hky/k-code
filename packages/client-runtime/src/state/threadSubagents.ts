@@ -183,7 +183,7 @@ export function deriveThreadAgentHub(
   const totals = { tokens: 0, costUsd: 0, toolCount: 0 };
   for (const subagent of eligible) {
     (isActiveSubagentStatus(subagent.status) ? live : settled).push(subagent);
-    totals.tokens += subagent.usage?.tokens ?? 0;
+    totals.tokens += subagentTokens(subagent.usage) ?? 0;
     totals.costUsd += subagent.usage?.costUsd ?? 0;
     totals.toolCount += subagent.usage?.toolCount ?? 0;
   }
@@ -196,13 +196,20 @@ export function deriveThreadAgentHub(
   return { live, settled, totals };
 }
 
+/** All tokens the agent used, cache reads included when it reported them. */
+function subagentTokens(usage: OrchestrationV2SubagentUsage | undefined): number | undefined {
+  if (usage?.inputTokens === undefined && usage?.outputTokens === undefined) return usage?.tokens;
+  return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+}
+
 /** `12.4K tok · $0.83 · ctx 34%`, or null when the agent reported no usage. */
 export function formatSubagentUsage(
   usage: OrchestrationV2SubagentUsage | undefined,
 ): string | null {
   if (usage === undefined) return null;
   const parts: Array<string> = [];
-  if (usage.tokens !== undefined) parts.push(`${formatTokens(usage.tokens)} tok`);
+  const tokens = subagentTokens(usage);
+  if (tokens !== undefined) parts.push(`${formatTokens(tokens)} tok`);
   if (usage.costUsd !== undefined) parts.push(formatUsd(usage.costUsd));
   if (usage.contextTokens !== undefined && usage.contextWindow) {
     parts.push(`ctx ${Math.round((usage.contextTokens / usage.contextWindow) * 100)}%`);

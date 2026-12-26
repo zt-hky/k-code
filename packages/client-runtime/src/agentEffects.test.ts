@@ -6,6 +6,7 @@ import {
   AGENT_EFFECT_PRESET_IDS,
   applyAgentEffectPreset,
   matchingAgentEffectPreset,
+  paintedStatusWords,
   parseCustomVerbs,
   STATUS_WORD_INTERVAL_MS,
   statusWordIndex,
@@ -16,30 +17,41 @@ import {
 const decode = Schema.decodeUnknownSync(AgentEffectsSettings);
 
 describe("agent effects settings", () => {
-  it("decodes a payload saved before glyphs, verbs and custom colors existed", () => {
+  it("reads a payload saved by the palette-based effects as the nearest current options", () => {
     const old = decode({
       enabled: true,
       palette: "ocean",
       glow: 40,
       insideColor: 10,
-      edgeWidth: 1,
+      edgeWidth: 2,
+      speed: "slowest",
+      followActivity: false,
+      thinking: "scanner",
+      subagent: "ring",
+      glyph: "prism",
+      textEffect: "wave",
+      reveal: "droplet",
+      intensity: "vivid",
+      customColors: ["#7c6cf5", "#2fc4a8"],
+    });
+    expect(old).toEqual({
+      ...decode({}),
+      palette: "blue",
+      glow: 40,
+      edgeWidth: 2,
       speed: "slow",
       followActivity: false,
-      thinking: "sweep",
+      thinking: "scan",
       subagent: "ring",
-    });
-    expect(old).toMatchObject({
-      palette: "ocean",
-      glow: 40,
-      thinking: "sweep",
-      subagent: "ring",
-      verbs: "off",
+      glyph: "spark",
       textEffect: "style",
       reveal: "droplet",
-      intensity: "normal",
-      customVerbs: "",
+      customColors: ["#7c6cf5", "#2fc4a8"],
     });
-    expect(old.customColors).toEqual(["#7c6cf5", "#2fc4a8"]);
+  });
+
+  it("reads an option it does not know as the default", () => {
+    expect(decode({ palette: "aurora", frame: "comet", thinking: "flow" })).toEqual(decode({}));
   });
 
   it("rejects a custom color that is not a six digit hex", () => {
@@ -101,6 +113,10 @@ describe("presets", () => {
     }
   });
 
+  it("starts out as the K-code preset", () => {
+    expect(matchingAgentEffectPreset(decode({}))).toBe("kcode");
+  });
+
   it("stops matching once an option is edited", () => {
     const applied = applyAgentEffectPreset(decode({}), "playful");
     expect(matchingAgentEffectPreset({ ...applied, glow: applied.glow - 5 })).toBeNull();
@@ -108,5 +124,20 @@ describe("presets", () => {
 
   it("Off turns the effects off without touching custom data", () => {
     expect(applyAgentEffectPreset(decode({}), "off").enabled).toBe(false);
+  });
+});
+
+describe("paintedStatusWords", () => {
+  it("gives a word effect the original wording when no status words are chosen", () => {
+    const words = (patch: Partial<AgentEffectsSettings>) =>
+      paintedStatusWords({ ...decode({}), ...patch }, "working", "Working");
+    expect(words({ verbs: "off", textEffect: "jump" })).toEqual(["Working"]);
+    expect(words({ verbs: "custom", customVerbs: " , ", textEffect: "lift" })).toEqual(["Working"]);
+    expect(words({ verbs: "custom", customVerbs: "Weaving", textEffect: "lift" })).toEqual([
+      "Weaving",
+    ]);
+    // The thinking style paints the whole sentence, and disabled effects paint nothing.
+    expect(words({ verbs: "off", textEffect: "style" })).toEqual([]);
+    expect(words({ enabled: false, verbs: "off", textEffect: "jump" })).toEqual([]);
   });
 });

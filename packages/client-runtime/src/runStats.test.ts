@@ -73,6 +73,7 @@ function subagent(
     readonly started: number;
     readonly completed?: number;
     readonly tokens?: number;
+    readonly split?: Partial<OrchestrationV2Subagent["usage"]>;
     readonly inParentTurn?: true;
     readonly runId?: string | null;
     readonly parent?: string;
@@ -104,6 +105,7 @@ function subagent(
       : {
           usage: {
             tokens: options.tokens,
+            ...options.split,
             ...(options.inParentTurn ? { inParentTurn: true } : {}),
           },
         }),
@@ -365,6 +367,42 @@ describe("deriveRunStats tokens", () => {
     expect(tallyTotal(stats?.current.tokens ?? {})).toBe(1100 + 70);
     expect(tallyTotal(stats?.current.tree.tokens ?? {})).toBe(800);
     expect(stats?.current.runningAgentCount).toBe(1);
+  });
+
+  it("keeps input, output and cache per agent when the agents report them", () => {
+    const split = { inputTokens: 900, cachedInputTokens: 800, outputTokens: 50 };
+    const stats = deriveRunStats(
+      input({
+        runs: [run("run-1", 1, { requested: 0, completed: 60 })],
+        attempts: attempts("run-1"),
+        providerTurns: [
+          turn(
+            "t1",
+            "run-1",
+            { inputTokens: 3000, cachedInputTokens: 2000, outputTokens: 100, hasSubagents: true },
+            1,
+          ),
+        ],
+        subagents: [
+          // omp's own total leaves cache reads out.
+          subagent("covered", {
+            started: 5,
+            completed: 40,
+            tokens: 150,
+            split,
+            inParentTurn: true,
+          }),
+          subagent("background", { started: 50, tokens: 150, split }),
+        ],
+      }),
+    );
+    expect(stats?.current.tree.children[0]?.tokens).toEqual({
+      input: 900,
+      cacheRead: 800,
+      output: 50,
+    });
+    expect(stats?.current.tree.tokens).toEqual({ input: 2100, cacheRead: 1200, output: 50 });
+    expect(stats?.current.tokens).toEqual({ input: 3900, cacheRead: 2800, output: 150 });
   });
 
   it("does not add subagents to a ledger that reports other usage", () => {

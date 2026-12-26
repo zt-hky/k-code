@@ -10,7 +10,15 @@ import {
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { useGT } from "gt-react";
-import { ArrowDownIcon, ArrowUpIcon, BotIcon, PauseIcon, SigmaIcon, TimerIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  BotIcon,
+  DatabaseZapIcon,
+  PauseIcon,
+  SigmaIcon,
+  TimerIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { useThreadHistory, useThreadOutline } from "../../state/entities";
@@ -48,7 +56,7 @@ function RunStatsCluster(props: {
   const { current, running } = props.stats;
   const last = current.windows.at(-1);
   const waiting = last !== undefined && isWindowWaiting(last);
-  const { input, output } = current.tokens;
+  const { input, output, cacheRead } = current.tokens;
   const total = tallyTotal(current.tokens);
   return (
     <>
@@ -93,6 +101,17 @@ function RunStatsCluster(props: {
             >
               <ArrowDownIcon aria-hidden />
               <span className="min-w-[4ch] text-start tabular-nums">{format(output)}</span>
+            </span>
+          )}
+          {cacheRead === undefined ? null : (
+            <span
+              className={cn(
+                "flex items-center gap-0.5 @max-[36rem]/composer-footer:hidden",
+                !running && "opacity-70",
+              )}
+            >
+              <DatabaseZapIcon aria-hidden />
+              <span className="min-w-[4ch] text-start tabular-nums">{format(cacheRead)}</span>
             </span>
           )}
           {total === undefined ? null : (

@@ -376,8 +376,8 @@ import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { contextWindowDialogThreadKeyAtom } from "./contextWindowDialogState";
 import { ContextWindowDialog } from "./ContextWindowDialog";
-import { OmpCompactDialog } from "./omp/OmpCompactDialog";
-import { closeOmpCompactDialog, ompCompactDialogAtom } from "./omp/ompCompactDialogState";
+import { OmpCompactDialog, OmpContextCompaction } from "./omp/OmpCompactDialog";
+import { closeOmpCompactDialog, ompCompactDialogThreadKeyAtom } from "./omp/ompCompactDialogState";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -1276,7 +1276,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeThreadRef = useActiveThreadRef(activeThread);
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   const contextWindowDialogThreadKey = useAtomValue(contextWindowDialogThreadKeyAtom);
-  const ompCompactDialog = useAtomValue(ompCompactDialogAtom);
+  const ompCompactDialogThreadKey = useAtomValue(ompCompactDialogThreadKeyAtom);
   const activeEnvironmentServerBrowser = useEnvironmentSupportsServerBrowser(
     activeThreadRef?.environmentId ?? null,
   );
@@ -3657,6 +3657,21 @@ export default function ChatView(props: ChatViewProps) {
         : compactDisabled
           ? gt`Nothing to compact yet.`
           : null;
+  const ompCompaction =
+    activeProviderInstanceId !== null && activeProviderStatus?.agentControl === true
+      ? {
+          instanceId: activeProviderInstanceId,
+          projectId: activeProject?.id ?? null,
+          thread: {
+            usage: activeContextWindow,
+            model: activeUsageModel,
+            disabledReason: ompCompactDisabledReason,
+            running: isCompacting,
+            onCompact: (command: string) =>
+              void sendStandaloneCommand(command, gt`Failed to compact context.`),
+          },
+        }
+      : null;
 
   const {
     getModelDisabledReason,
@@ -4917,29 +4932,26 @@ export default function ChatView(props: ChatViewProps) {
                 />
                 {contextWindowDialogThreadKey !== null &&
                 contextWindowDialogThreadKey === activeThreadKey ? (
-                  <ContextWindowDialog usage={activeContextWindow} />
+                  <ContextWindowDialog
+                    usage={activeContextWindow}
+                    compaction={
+                      ompCompaction === null ? null : (
+                        <OmpContextCompaction
+                          environmentId={detailsEnvironmentId}
+                          {...ompCompaction}
+                        />
+                      )
+                    }
+                  />
                 ) : null}
-                {ompCompactDialog !== null &&
-                ompCompactDialog.threadKey === activeThreadKey &&
-                activeProviderInstanceId !== null &&
-                activeProviderStatus?.agentControl === true ? (
+                {ompCompactDialogThreadKey !== null &&
+                ompCompactDialogThreadKey === activeThreadKey &&
+                ompCompaction !== null ? (
                   <OmpCompactDialog
                     environmentId={detailsEnvironmentId}
-                    instanceId={activeProviderInstanceId}
-                    projectId={activeProject?.id ?? null}
-                    threadRef={activeThreadRef}
-                    open
+                    {...ompCompaction}
                     onOpenChange={(open) => {
                       if (!open) closeOmpCompactDialog();
-                    }}
-                    initialSection={ompCompactDialog.section}
-                    thread={{
-                      usage: activeContextWindow,
-                      model: activeUsageModel,
-                      disabledReason: ompCompactDisabledReason,
-                      running: isCompacting,
-                      onCompact: (command) =>
-                        void sendStandaloneCommand(command, gt`Failed to compact context.`),
                     }}
                   />
                 ) : null}
@@ -5022,7 +5034,6 @@ export default function ChatView(props: ChatViewProps) {
                           },
                         }
                       : {}),
-                    compactionControl: activeProviderStatus?.agentControl === true,
                   }}
                   taskList={detailsTaskList}
                 />

@@ -18,6 +18,7 @@ import {
   BotIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  DatabaseZapIcon,
   InfoIcon,
   TimerIcon,
 } from "lucide-react";
@@ -33,7 +34,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { RunDuration, TokenSplitBar, useTokenFormat } from "./RunStatsParts";
 
 type ScopeKey = "current" | "thread";
-type SortKey = "name" | "time" | "tokens" | "tools";
+type SortKey = "name" | "time" | "input" | "output" | "cacheRead" | "tokens" | "tools";
 interface Sort {
   readonly key: SortKey;
   readonly descending: boolean;
@@ -50,7 +51,7 @@ export function RunDetailsDialog(props: {
 }) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogPopup className="sm:max-w-2xl">
+      <DialogPopup className="sm:max-w-4xl">
         <RunDetails {...props} />
       </DialogPopup>
     </Dialog>
@@ -247,7 +248,11 @@ function sortAgents(
       ? windowsTimes(agent.windows, nowMs).activeMs
       : sort.key === "tokens"
         ? (tallyTotal(agent.tokens) ?? -1)
-        : (agent.toolCalls ?? -1);
+        : sort.key === "tools"
+          ? (agent.toolCalls ?? -1)
+          : sort.key === "name"
+            ? 0
+            : (agent.tokens[sort.key] ?? -1);
   const sorted = agents.toSorted((left, right) =>
     sort.key === "name"
       ? (left.title ?? "").localeCompare(right.title ?? "")
@@ -278,7 +283,11 @@ function AgentTable(props: {
 
   const head = (key: SortKey, label: string) => (
     <TableHead
-      className={key === "tools" ? "max-sm:hidden" : undefined}
+      className={
+        key === "tools" || key === "input" || key === "output" || key === "cacheRead"
+          ? "max-sm:hidden"
+          : undefined
+      }
       aria-sort={
         props.sort?.key === key ? (props.sort.descending ? "descending" : "ascending") : "none"
       }
@@ -302,13 +311,18 @@ function AgentTable(props: {
         <TableRow>
           {head("name", gt`Agent`)}
           {head("time", gt`Time`)}
-          {head("tokens", gt`Tokens`)}
+          {head("input", gt`Tokens in`)}
+          {head("output", gt`Tokens out`)}
+          {head("cacheRead", gt({ context: "input tokens read from the prompt cache" })`Cached`)}
+          {head("tokens", gt({ context: "all tokens an agent used" })`Total`)}
           {head("tools", gt`Tools`)}
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map(({ agent, depth }) => {
           const tokens = tallyTotal(agent.tokens);
+          const { input, output, cacheRead } = agent.tokens;
+          const cacheHit = cacheHitPercent(agent.tokens);
           const name = agent.kind === "main" ? gt`Main agent` : (agent.title ?? gt`Subagent`);
           return (
             <TableRow key={agent.id}>
@@ -327,6 +341,24 @@ function AgentTable(props: {
                         {agent.model.slice(agent.model.lastIndexOf("/") + 1)}
                       </span>
                     )}
+                    {input === undefined && output === undefined ? null : (
+                      <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums sm:hidden [&_svg]:size-3">
+                        <span className="flex items-center gap-0.5">
+                          <ArrowUpIcon aria-label={gt`Tokens in`} />
+                          {format(input)}
+                        </span>
+                        <span className="flex items-center gap-0.5">
+                          <ArrowDownIcon aria-label={gt`Tokens out`} />
+                          {format(output)}
+                        </span>
+                        {cacheRead === undefined ? null : (
+                          <span className="flex items-center gap-0.5">
+                            <DatabaseZapIcon aria-label={gt`Cached input`} />
+                            {format(cacheRead)}
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </span>
                 </button>
               </TableCell>
@@ -336,6 +368,20 @@ function AgentTable(props: {
                 ) : (
                   <RunDuration environmentId={props.environmentId} windows={agent.windows} />
                 )}
+              </TableCell>
+              <TableCell className="max-sm:hidden">
+                <span className="tabular-nums">{format(input)}</span>
+              </TableCell>
+              <TableCell className="max-sm:hidden">
+                <span className="tabular-nums">{format(output)}</span>
+              </TableCell>
+              <TableCell className="max-sm:hidden">
+                <span className="tabular-nums">
+                  {format(cacheRead)}
+                  {cacheHit === undefined ? null : (
+                    <span className="ms-1 text-muted-foreground">{`${Math.round(cacheHit)}%`}</span>
+                  )}
+                </span>
               </TableCell>
               <TableCell>
                 <div className="flex w-16 flex-col gap-1">

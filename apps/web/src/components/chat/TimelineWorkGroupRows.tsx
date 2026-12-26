@@ -71,7 +71,7 @@ import {
   workEntryToolName,
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
-import { statusWordsFor } from "@t3tools/client-runtime/agent-effects";
+import { paintedStatusWords } from "@t3tools/client-runtime/agent-effects";
 import { useClientSettings } from "~/hooks/useSettings";
 import { AgentGlyph, AgentStatusWord, useAgentProviderProps } from "./AgentStatus";
 import { useMcpServerIcon } from "./McpServerIconsContext";
@@ -453,12 +453,16 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
+  const gt = useGT();
   const effects = useClientSettings((settings) => settings.agentEffects);
   const providerProps = useAgentProviderProps(threadRef, activeThreadEnvironmentId);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
   const live = !shimmer;
-  const words = live ? statusWordsFor(effects, "working") : [];
+  const words = live ? paintedStatusWords(effects, "working", gt`Working`) : [];
+  // A word with its own effect paints itself; the label gradient would show through its gaps, so
+  // the thinking style then paints only the rest of the label.
+  const ownWordEffect = words.length > 0 && effects.textEffect !== "style";
   const startedAtMs = row.createdAt ? Date.parse(row.createdAt) : Number.NaN;
   const word =
     words.length === 0 ? null : (
@@ -477,9 +481,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     word ? (
       <>
         {word}{" "}
-        <T>
-          for <WorkingTimer createdAt={row.createdAt} />
-        </T>
+        <span className={ownWordEffect ? "agent-live-label" : undefined}>
+          <T>
+            for <WorkingTimer createdAt={row.createdAt} />
+          </T>
+        </span>
       </>
     ) : (
       <T>
@@ -489,8 +495,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   ) : (
     (word ?? <T>Working...</T>)
   );
-  // A word with its own effect paints itself; the label gradient would show through its gaps.
-  const paintLabel = live && (word === null || effects.textEffect === "style");
+  const paintLabel = live && !ownWordEffect;
   const mark =
     live && effects.enabled && effects.glyph !== "none" ? (
       <span className="me-1.5 inline-block">
@@ -509,7 +514,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         {agents ? (
           <WorkDisclosure
             label={
-              <span ref={live ? observeVisibleAnimation : undefined} {...providerProps}>
+              <span
+                ref={live ? observeVisibleAnimation : undefined}
+                {...providerProps}
+                className={paintLabel ? "agent-live-label" : undefined}
+              >
                 {mark}
                 {label}
               </span>
@@ -615,7 +624,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const ownLabel = providerLabel ?? row.label ?? liveAnswerPreview;
   const labelText = ownLabel ?? gt`Thinking`;
   // Only the generic "Thinking" gives way to a status word and glyph; real text stays.
-  const words = live && ownLabel === null ? statusWordsFor(effects, "thinking") : [];
+  const words = live && ownLabel === null ? paintedStatusWords(effects, "thinking", labelText) : [];
   const showGlyph = live && ownLabel === null && effects.enabled && effects.glyph !== "none";
   const paintLabel = words.length === 0 || effects.textEffect === "style";
   const activity = (

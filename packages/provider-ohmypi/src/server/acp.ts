@@ -12,13 +12,14 @@ import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as EffectAcpErrors from "effect-acp/errors";
+import type * as EffectAcpSchema from "effect-acp/schema";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { scanOmpContextTokens } from "./contextAnchor.ts";
+import { addOmpTokenUsage, scanOmpContextTokens } from "./contextAnchor.ts";
 import { type OmpAccountPin, readOmpAccountPins } from "./credentialPin.ts";
 import { ompSubagentStopMarkerName } from "./stopExtension.ts";
 
@@ -581,13 +582,16 @@ interface OmpLiveSessionProgress {
   readonly offset: number;
   readonly pins: Readonly<Record<string, OmpAccountPin>>;
   readonly tailTokens: number | undefined;
+  /** Model usage appended since the first read. */
+  readonly sessionTokens: EffectAcpSchema.Usage | undefined;
   /** Which source the last returned context usage came from, so a reread of it is not news. */
   readonly reportedSource: string | undefined;
 }
 
 /**
  * Reads what omp has not sent over ACP: context usage from the K-code extension's file, else from
- * the newest assistant anchor in the session file, and the `credential_pin` account entries.
+ * the newest assistant anchor in the session file, the `credential_pin` account entries, and the
+ * tokens spent since the first read. That first read may be a long history, so it counts none.
  * The session file only grows, so reads resume where they stopped; a shorter file is reread.
  */
 export function makeOmpLiveSessionStateReader(
@@ -640,13 +644,15 @@ export function makeOmpLiveSessionStateReader(
         Effect.orElseSucceed(() => ({ key: known?.liveKey, live: known?.live })),
       );
       const file = yield* findSessionFile(sessionId).pipe(Effect.orElseSucceed(() => undefined));
-      let { offset = 0, pins = {}, tailTokens } = known ?? {};
+      let { offset = 0, pins = {}, tailTokens, sessionTokens } = known ?? {};
+      let countsTokens = known !== undefined;
       if (file !== undefined) {
         const size = Number((yield* fileSystem.stat(file)).size);
         if (size < offset) {
           offset = 0;
           pins = {};
           tailTokens = undefined;
+          countsTokens = false;
         }
         if (size > offset) {
           const bytes = yield* Effect.scoped(
@@ -664,6 +670,7 @@ export function makeOmpLiveSessionStateReader(
             pins = readOmpAccountPins(complete, { ...pins });
             const scanned = scanOmpContextTokens(complete);
             if (scanned !== undefined) tailTokens = scanned ?? undefined;
+            if (countsTokens) sessionTokens = addOmpTokenUsage(sessionTokens, complete);
             offset += lastNewline + 1;
           }
         }
@@ -683,14 +690,19 @@ export function makeOmpLiveSessionStateReader(
         offset,
         pins,
         tailTokens,
+        sessionTokens,
         reportedSource: reportsUsage ? source : known?.reportedSource,
       });
       const contextUsage = !reportsUsage
         ? undefined
         : (live ?? (tailTokens === undefined ? undefined : { usedTokens: tailTokens }));
       const accountPins = Object.keys(pins).length === 0 ? undefined : pins;
-      if (contextUsage === undefined && accountPins === undefined) return undefined;
+      const tokensGrew = sessionTokens !== known?.sessionTokens;
+      if (contextUsage === undefined && accountPins === undefined && !tokensGrew) {
+        return undefined;
+      }
       return {
+        ...(tokensGrew && sessionTokens !== undefined ? { sessionTokens } : {}),
         ...(contextUsage === undefined ? {} : { contextUsage }),
         ...(accountPins === undefined ? {} : { nativeMetadata: { accountPins } }),
       };
@@ -730,7 +742,8 @@ export function makeOmpSubagentTranscriptReader(
         .decode(bytes.subarray(0, end))
         .split("\n")
         .flatMap((line) => ompTranscriptEntries(agentId, line));
-      return { entries, nextByte: fromByte + end + 1 };
+      const usage = addOmpTokenUsage(undefined, bytes.subarray(0, end));
+      return { entries, nextByte: fromByte + end + 1, ...(usage === undefined ? {} : { usage }) };
     }).pipe(Effect.orElseSucceed(() => ({ entries: [], nextByte: fromByte })));
 }
 

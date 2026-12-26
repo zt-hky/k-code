@@ -8,8 +8,13 @@ import {
   soleUpstream,
   type AccountRow,
   type AccountRowQuota,
+  type ThreadAccount,
 } from "@t3tools/client-runtime/ompAccountRows";
-import { findChosenAccount, modelUpstreamProvider } from "@t3tools/client-runtime/sessionPin";
+import {
+  accountSelector,
+  findChosenAccount,
+  modelUpstreamProvider,
+} from "@t3tools/client-runtime/sessionPin";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -164,6 +169,8 @@ export function OmpAccountChooser(props: {
   readonly threadRef: ScopedThreadRef | null;
   /** The model the composer shows. */
   readonly model: string | null;
+  /** The account the thread runs on, named also while the choice is Automatic. */
+  readonly serving?: ThreadAccount | undefined;
   readonly className?: string;
   readonly trigger?: ReactNode;
 }) {
@@ -180,6 +187,7 @@ export function OmpAccountChooser(props: {
   });
   const now = Date.parse(`${useNowMinute()}:00Z`);
   const [signInOpen, setSignInOpen] = useState(false);
+  const revealEmails = useClientSettings((settings) => settings.revealAccountEmails);
 
   const upstream = modelUpstreamProvider(selection?.model) ?? soleUpstream(accounts);
   const rows = accountRows(accounts, upstream);
@@ -189,6 +197,10 @@ export function OmpAccountChooser(props: {
     selector,
   );
   const chosenRow = rows.find((row) => row.account === chosen);
+  const automatic = chosen === undefined ? props.serving : undefined;
+  const automaticName = automatic && accountSelector(automatic.account);
+  const shownName = chosen ? selector : automaticName;
+  const automaticShown = (revealEmails ? automaticName : automaticName?.split("@")[0]) ?? "";
   const canWrite = selection !== null && provider !== undefined;
   if (provider === undefined || rows.length === 0) return null;
 
@@ -206,23 +218,32 @@ export function OmpAccountChooser(props: {
               aria-label={
                 chosen
                   ? gt`Account for this thread: ${{ account: selector ?? "" }}. Change account`
-                  : gt`Account for this thread: automatic. Change account`
+                  : automaticName
+                    ? gt`Account for this thread: automatic, ${{ account: automaticName }}. Change account`
+                    : gt`Account for this thread: automatic. Change account`
               }
-              className="group flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-start text-xs outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08] pointer-coarse:h-11"
+              className="group flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-start text-xs outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08] pointer-coarse:h-11"
             />
           }
         >
           {props.trigger ?? (
             <>
-              {chosen && selector ? (
-                <AccountChip email={selector} />
+              {shownName ? (
+                <>
+                  <AccountChip email={shownName} />
+                  <AccountName value={shownName} className="text-foreground/80" />
+                </>
               ) : (
                 <ShuffleIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
               )}
-              {chosen && selector ? (
-                <AccountName value={selector} className="text-foreground/80" />
-              ) : (
-                <span className="text-muted-foreground">{gt`Automatic`}</span>
+              {chosen ? null : (
+                <span className="shrink-0 text-muted-foreground">
+                  {automatic?.source === "likely"
+                    ? gt`Auto · likely`
+                    : automaticName
+                      ? gt({ context: "the account is picked automatically" })`Auto`
+                      : gt`Automatic`}
+                </span>
               )}
               {blocked && BlockedIcon ? (
                 <BlockedIcon aria-hidden className="size-3.5 shrink-0 text-warning-foreground" />
@@ -248,7 +269,16 @@ export function OmpAccountChooser(props: {
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground">
                   <ShuffleIcon aria-hidden className="size-3.5" />
                 </span>
-                <span className="flex-1 text-sm">{gt`Automatic`}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-sm">{gt`Automatic`}</span>
+                  {automatic && automatic.source !== "only" ? (
+                    <span className="text-2xs text-wrap text-muted-foreground">
+                      {automatic.source === "likely"
+                        ? gt`Oh My Pi picks when you send. ${{ account: automaticShown }} is likely next.`
+                        : gt`${{ account: automaticShown }} ran the last turn.`}
+                    </span>
+                  ) : null}
+                </span>
                 <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>

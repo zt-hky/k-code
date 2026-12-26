@@ -21,11 +21,10 @@ type GlyphPart = Record<`--${string}`, string | number>;
 const plain = (count: number): ReadonlyArray<GlyphPart> =>
   Array.from({ length: count }, (_, index) => ({ "--i": index }));
 
-const at = (index: number, x: number, y: number, diagonal = 0): GlyphPart => ({
+const at = (index: number, x: number, y: number): GlyphPart => ({
   "--i": index,
   "--x": `${x}%`,
   "--y": `${y}%`,
-  "--d": diagonal,
 });
 
 // Braille cell order, down the left column and up the right, so the chase reads as a spinner.
@@ -39,31 +38,22 @@ const BRAILLE_POINTS: ReadonlyArray<readonly [number, number]> = [
   [68, 38],
   [68, 14],
 ];
-const PIXEL_AXIS = [18, 50, 82] as const;
-const CONSTELLATION_POINTS: ReadonlyArray<readonly [number, number]> = [
-  [16, 72],
-  [34, 26],
-  [56, 56],
-  [80, 20],
-  [86, 80],
-];
 
 const GLYPH_PARTS: Record<Exclude<AgentEffectGlyph, "none">, ReadonlyArray<GlyphPart>> = {
   bloom: plain(4),
   asterisk: plain(3),
   orbit: plain(3),
-  prism: plain(1),
   bars: plain(4),
   braille: BRAILLE_POINTS.map(([x, y], index) => at(index, x, y)),
-  pixel: PIXEL_AXIS.flatMap((y, row) =>
-    PIXEL_AXIS.map((x, column) => at(row * 3 + column, x, y, row + column)),
-  ),
-  constellation: CONSTELLATION_POINTS.map(([x, y], index) => at(index, x, y)),
-  ink: plain(3),
   spark: plain(2),
+  claude: plain(6),
+  gemini: plain(2),
+  antigravity: plain(4),
+  dots: plain(3),
+  dot: plain(1),
 };
 
-/** A small animated mark of the effect palette; see `.agent-glyph` in index.css. */
+/** A small animated mark in the effect color; see `.agent-glyph` in index.css. */
 export function AgentGlyph({ glyph }: { glyph: AgentEffectGlyph }) {
   if (glyph === "none") return null;
   return (
@@ -74,6 +64,17 @@ export function AgentGlyph({ glyph }: { glyph: AgentEffectGlyph }) {
     </span>
   );
 }
+
+/** Effects that move the letters one after another. */
+const LETTER_EFFECTS: ReadonlySet<AgentEffectTextEffect> = new Set([
+  "jump",
+  "lift",
+  "ripple",
+  "swing",
+  "flip",
+  "rise",
+  "blur",
+]);
 
 const subscribeVisibleSecond = (listener: () => void) =>
   visibleClock(secondTick, window).subscribe(listener);
@@ -99,10 +100,10 @@ export function AgentStatusWord({
     statusWordIndex(sequence.length, secondTick.getSnapshot() - (startedAtMs ?? 0));
   const index = useSyncExternalStore(subscribeVisibleSecond, readIndex, readIndex);
   const word = sequence[index] ?? words[0] ?? "";
-  if (textEffect === "lift") {
+  if (LETTER_EFFECTS.has(textEffect)) {
     const letters = Array.from(word, (letter, position) => ({ letter, position }));
     return (
-      <span key={word} className="agent-live-word" data-effect="lift">
+      <span key={word} className="agent-live-word" data-effect={textEffect} data-letters>
         <span className="sr-only">{word}</span>
         <span aria-hidden>
           {letters.map((entry) => (
@@ -119,7 +120,6 @@ export function AgentStatusWord({
       key={word}
       className="agent-live-word"
       data-effect={textEffect === "style" || textEffect === "none" ? undefined : textEffect}
-      data-text={textEffect === "glow" ? word : undefined}
       style={textEffect === "typewriter" ? ({ "--n": word.length } as CSSProperties) : undefined}
     >
       {word}

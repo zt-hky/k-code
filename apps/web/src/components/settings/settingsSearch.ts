@@ -395,23 +395,31 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-effects",
     title: msg("Agent effects"),
     to: "/settings/appearance",
-    searchTerms: [msg("glow liquid glass animation composer thinking working colors")],
+    searchTerms: [msg("glow light animation composer thinking working color")],
   },
   {
     id: "agent-effects-presets",
     title: msg("Presets"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects style theme k-code claude minimal playful terminal off")],
+    searchTerms: [
+      msg("agent effects style theme k-code claude gemini minimal playful terminal off"),
+    ],
   },
   {
     id: "agent-effects-palette",
-    title: msg("Effect colors"),
+    title: msg("Effect color"),
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "agent effects palette aurora ocean sunset forest rainbow neon candy ember glacier orchid citrus mint rose mono provider custom accent",
+        "agent effects palette theme provider accent graphite blue teal green amber clay rose violet custom",
       ),
     ],
+  },
+  {
+    id: "agent-effects-frame",
+    title: msg("Composer"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects frame border light breathe still animation")],
   },
   {
     id: "agent-effects-glyph",
@@ -419,7 +427,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "agent effects glyph spinner mark bloom asterisk orbit prism bars braille pixel ink spark",
+        "agent effects glyph spinner mark bloom asterisk orbit bars braille spark claude gemini antigravity dots",
       ),
     ],
   },
@@ -433,7 +441,9 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-effects-text",
     title: msg("Word effect"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects text shimmer wave lift typewriter glow letters")],
+    searchTerms: [
+      msg("agent effects text wave jump lift ripple swing flip roll blur typewriter letters"),
+    ],
   },
   {
     id: "agent-effects-reveal",
@@ -442,22 +452,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent effects reveal fade caret droplet cursor typing")],
   },
   {
-    id: "agent-effects-intensity",
-    title: msg("Intensity"),
-    to: "/settings/appearance",
-    searchTerms: [msg("agent effects subtle vivid strength")],
-  },
-  {
     id: "agent-effects-glow",
     title: msg("Glow"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects composer outside strength")],
-  },
-  {
-    id: "agent-effects-inside",
-    title: msg("Color inside the composer"),
-    to: "/settings/appearance",
-    searchTerms: [msg("agent effects glass transparency tint")],
+    searchTerms: [msg("agent effects composer light strength")],
   },
   {
     id: "agent-effects-edge",
@@ -481,11 +479,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-effects-thinking",
     title: msg("Thinking and working"),
     to: "/settings/appearance",
-    searchTerms: [
-      msg(
-        "agent effects label icon flow sweep scanner shimmer oh my pi aurora tide ember ripple constellation",
-      ),
-    ],
+    searchTerms: [msg("agent effects label shimmer scan breathe still")],
   },
   {
     id: "agent-effects-subagent",
@@ -1010,7 +1004,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "host-request-notifications",
-    title: msg("T3 Connect join requests"),
+    title: msg("K-code Connect join requests"),
     to: "/settings/general",
     desktopOnly: true,
     searchTerms: [msg("Notifications"), msg("Add machine")],
@@ -1842,7 +1836,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "t3-connect",
     localEnvironmentOnly: true,
-    title: msg("T3 Connect"),
+    title: msg("K-code Connect"),
     to: "/settings/access",
     targetId: "access-settings",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],

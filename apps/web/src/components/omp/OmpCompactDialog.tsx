@@ -3,7 +3,6 @@ import {
   resolveOmpThreshold,
 } from "@t3tools/client-runtime/ompCompaction";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { T, useGT } from "gt-react";
 import { ChevronRightIcon, ShrinkIcon, SlidersHorizontalIcon } from "lucide-react";
@@ -18,41 +17,26 @@ import { OmpAutoCompact } from "./OmpAutoCompact";
 import { OmpCompactAdvanced } from "./OmpCompactAdvanced";
 import { OmpCompactNow, type OmpCompactThread } from "./OmpCompactNow";
 import { CompactInfoTip } from "./OmpCompactParts";
-import type { OmpCompactSection } from "./ompCompactDialogState";
 import { useOmpResource } from "./useOmpResource";
 import { useOmpSettings } from "./useOmpSettings";
 
 export type { OmpCompactThread } from "./OmpCompactNow";
 
-/**
- * Compact a thread now and set when omp compacts on its own. Without `thread` only the
- * settings show.
- */
-export function OmpCompactDialog(props: {
+/** omp's compaction settings for a provider, and where they compact `thread`. */
+function useOmpCompaction(input: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
   readonly projectId: ProjectId | null;
-  readonly threadRef: ScopedThreadRef | null;
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly initialSection: OmpCompactSection;
-  readonly thread?: OmpCompactThread | null;
+  readonly thread: Pick<OmpCompactThread, "model" | "usage"> | null;
+  /** The model list is only needed to edit the settings. */
+  readonly listModels: boolean;
 }) {
-  const { environmentId, instanceId, open } = props;
-  const gt = useGT();
-  const thread = props.thread ?? null;
-  const [picked, setPicked] = useState<OmpCompactSection>(props.initialSection);
-  const section = thread === null ? "settings" : picked;
-  const settings = useOmpSettings({
-    environmentId,
-    instanceId,
-    projectId: props.projectId,
-    enabled: open,
-  });
+  const { environmentId, instanceId, thread } = input;
+  const settings = useOmpSettings({ environmentId, instanceId, projectId: input.projectId });
   const listModels = useAtomCommand(serverEnvironment.listOmpModels, { reportFailure: false });
   const models = useOmpResource(() => listModels({ environmentId, input: { instanceId } }), {
     loadKey: `${environmentId}:${instanceId}`,
-    enabled: open && section === "settings",
+    enabled: input.listModels,
   });
   const policy =
     settings.settings === null
@@ -69,79 +53,131 @@ export function OmpCompactDialog(props: {
             null,
         };
   const resolved = policy === null ? null : resolveOmpThreshold(policy, threadModel);
-  const reportedThreshold = thread?.usage?.autoCompactThreshold ?? null;
-  const markerTokens =
-    reportedThreshold !== null && reportedThreshold > 0
-      ? reportedThreshold
-      : (resolved?.tokens ?? null);
-  const keepRecentRaw = settings.settings?.get("compaction.keepRecentTokens")?.value;
+  const reported = thread?.usage?.autoCompactThreshold ?? null;
+  return {
+    settings,
+    policy,
+    models,
+    threshold: reported !== null && reported > 0 ? reported : (resolved?.tokens ?? null),
+  };
+}
+
+function OmpCompactSettings(props: {
+  readonly compaction: ReturnType<typeof useOmpCompaction>;
+  readonly thread: OmpCompactThread | null;
+}) {
+  const { settings, policy, models } = props.compaction;
+  return (
+    <>
+      <OmpAutoCompact
+        settings={settings}
+        policy={policy}
+        models={models.data?.models ?? null}
+        modelsError={models.error}
+        reloadModels={() => void models.reload()}
+        thread={props.thread}
+      />
+      {policy === null ? null : (
+        <Collapsible>
+          <CollapsibleTrigger className="group flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground">
+            <ChevronRightIcon
+              aria-hidden
+              className="size-3.5 transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none"
+            />
+            <T>Advanced</T>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className="pt-2">
+              <OmpCompactAdvanced settings={settings} />
+            </div>
+          </CollapsiblePanel>
+        </Collapsible>
+      )}
+    </>
+  );
+}
+
+function CompactionInfoTip() {
+  const gt = useGT();
+  return (
+    <CompactInfoTip label={gt`About these settings`}>
+      <T>Settings are shared with omp in your terminal. New sessions pick up changes.</T>
+    </CompactInfoTip>
+  );
+}
+
+/** The compaction part of the context window dialog. */
+export function OmpContextCompaction(props: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly projectId: ProjectId | null;
+  readonly thread: OmpCompactThread;
+}) {
+  const compaction = useOmpCompaction({ ...props, listModels: true });
+  return (
+    <section className="flex flex-col gap-3 border-t pt-4">
+      <div className="flex items-center gap-2">
+        <h3 className="font-medium text-sm">
+          <T>Compaction</T>
+        </h3>
+        <CompactionInfoTip />
+      </div>
+      <OmpCompactSettings compaction={compaction} thread={props.thread} />
+    </section>
+  );
+}
+
+/** Compact a thread now, or set when omp compacts on its own. */
+export function OmpCompactDialog(props: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly projectId: ProjectId | null;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly thread: OmpCompactThread;
+}) {
+  const { thread } = props;
+  const gt = useGT();
+  const [section, setSection] = useState<"compact" | "settings">("compact");
+  const compaction = useOmpCompaction({ ...props, listModels: section === "settings" });
+  const keepRecentRaw = compaction.settings.settings?.get("compaction.keepRecentTokens")?.value;
 
   return (
-    <Dialog open={open} onOpenChange={props.onOpenChange}>
+    <Dialog open onOpenChange={props.onOpenChange}>
       <DialogPopup className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>
               <T>Compaction</T>
             </DialogTitle>
-            <CompactInfoTip label={gt`About these settings`}>
-              <T>Settings are shared with omp in your terminal. New sessions pick up changes.</T>
-            </CompactInfoTip>
+            <CompactionInfoTip />
           </div>
         </DialogHeader>
         <DialogPanel>
-          {thread === null ? null : (
-            <ToggleGroup
-              value={[section]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "compact" || value === "settings") setPicked(value);
-              }}
-              aria-label={gt`Section`}
-            >
-              <Toggle value="compact">
-                <ShrinkIcon className="size-3.5" aria-hidden />
-                <T>Compact now</T>
-              </Toggle>
-              <Toggle value="settings">
-                <SlidersHorizontalIcon className="size-3.5" aria-hidden />
-                <T>Auto-compact</T>
-              </Toggle>
-            </ToggleGroup>
-          )}
-          {section === "compact" && thread !== null ? (
+          <ToggleGroup
+            value={[section]}
+            onValueChange={(next) => {
+              const value = next[0];
+              if (value === "compact" || value === "settings") setSection(value);
+            }}
+            aria-label={gt`Section`}
+          >
+            <Toggle value="compact">
+              <ShrinkIcon className="size-3.5" aria-hidden />
+              <T>Compact now</T>
+            </Toggle>
+            <Toggle value="settings">
+              <SlidersHorizontalIcon className="size-3.5" aria-hidden />
+              <T>Auto-compact</T>
+            </Toggle>
+          </ToggleGroup>
+          {section === "compact" ? (
             <OmpCompactNow
               thread={thread}
-              threshold={markerTokens}
+              threshold={compaction.threshold}
               keepRecentTokens={typeof keepRecentRaw === "number" ? keepRecentRaw : 20_000}
             />
           ) : (
-            <>
-              <OmpAutoCompact
-                settings={settings}
-                policy={policy}
-                models={models.data?.models ?? null}
-                modelsError={models.error}
-                reloadModels={() => void models.reload()}
-                thread={thread}
-              />
-              {policy === null ? null : (
-                <Collapsible>
-                  <CollapsibleTrigger className="group flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground">
-                    <ChevronRightIcon
-                      aria-hidden
-                      className="size-3.5 transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none"
-                    />
-                    <T>Advanced</T>
-                  </CollapsibleTrigger>
-                  <CollapsiblePanel>
-                    <div className="pt-2">
-                      <OmpCompactAdvanced settings={settings} />
-                    </div>
-                  </CollapsiblePanel>
-                </Collapsible>
-              )}
-            </>
+            <OmpCompactSettings compaction={compaction} thread={thread} />
           )}
         </DialogPanel>
       </DialogPopup>

@@ -261,6 +261,9 @@ export interface FakeThread {
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
+  readonly attempts?: OrchestrationV2ThreadProjection["attempts"];
+  readonly providerTurns?: OrchestrationV2ThreadProjection["providerTurns"];
+  readonly subagents?: OrchestrationV2ThreadProjection["subagents"];
 }
 
 /** A thread of `turns` user prompts, each answered in markdown with a list and inline code. */
@@ -378,12 +381,12 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       deletedAt: thread.deleted ? AT : null,
     },
     runs: [...thread.runs],
-    attempts: [],
+    attempts: [...(thread.attempts ?? [])],
     nodes: [],
-    subagents: [],
+    subagents: [...(thread.subagents ?? [])],
     providerSessions: [],
     providerThreads: [...(thread.providerThreads ?? [])],
-    providerTurns: [],
+    providerTurns: [...(thread.providerTurns ?? [])],
     runtimeRequests: [...(thread.runtimeRequests ?? [])],
     messages: [],
     plans: [],

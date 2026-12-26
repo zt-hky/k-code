@@ -37,7 +37,7 @@ type Scope = "all" | "per-model";
 type GlobalMode = "default" | "percent" | "tokens";
 
 /** One line saying where compaction fires, such as "Compacts at 300k · 30%". */
-export function useDescribeTrigger(): (resolved: OmpResolvedThreshold) => string {
+function useDescribeTrigger(): (resolved: OmpResolvedThreshold) => string {
   const gt = useGT();
   return (resolved) => {
     if (resolved.source === "off") return gt`Auto-compact off`;

@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { PiIcon } from "lucide-react";
+import { SettingsIcon } from "lucide-react";
 import { memo } from "react";
 
 import {
@@ -12,7 +12,7 @@ import { useComposerMenuState } from "../chat/useComposerMenuState";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { OmpMenuItems, type OmpMenuTarget, type OmpPanelId } from "./OmpMenu";
 
-/** The Oh My Pi button beside the model picker; its menu opens one popup per entry. */
+/** The icon-only Oh My Pi settings button beside the model picker; its menu opens one popup per entry. */
 export const OmpComposerButton = memo(function OmpComposerButton(props: {
   readonly target: OmpMenuTarget;
   readonly size?: ComposerControlSize;
@@ -31,14 +31,12 @@ export const OmpComposerButton = memo(function OmpComposerButton(props: {
             size={size}
             className="shrink-0 whitespace-nowrap"
             aria-label={gt`Oh My Pi`}
+            title={gt`Oh My Pi`}
             data-omp-menu-trigger
           />
         }
       >
-        <ComposerControlIcon icon={PiIcon} size={size} />
-        <span data-composer-control-label className="sr-only sm:not-sr-only">
-          {gt`Oh My Pi`}
-        </span>
+        <ComposerControlIcon icon={SettingsIcon} size={size} />
       </MenuTrigger>
       <MenuPopup align="start" {...floatingLayerProps}>
         <OmpMenuItems

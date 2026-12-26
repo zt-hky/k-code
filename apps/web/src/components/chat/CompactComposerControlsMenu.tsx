@@ -1,7 +1,7 @@
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { useGT } from "gt-react";
 import { memo, useRef } from "react";
-import { EllipsisIcon, PiIcon } from "lucide-react";
+import { EllipsisIcon, SettingsIcon } from "lucide-react";
 import {
   Menu,
   MenuPopup,
@@ -61,7 +61,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           <>
             <MenuSub>
               <MenuSubTrigger>
-                <PiIcon />
+                <SettingsIcon />
                 {gt`Oh My Pi`}
               </MenuSubTrigger>
               <MenuSubPopup>

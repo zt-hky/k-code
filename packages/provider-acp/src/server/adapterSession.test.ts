@@ -456,6 +456,54 @@ describe("ACP live session state", () => {
       yield* turn.awaitTerminal();
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.effect("counts a running turn's tokens, and keeps them when its prompt reports none", () =>
+    Effect.gen(function* () {
+      const tokens = (scale: number) => ({
+        totalTokens: 115 * scale,
+        inputTokens: 5 * scale,
+        outputTokens: 10 * scale,
+        cachedReadTokens: 80 * scale,
+        cachedWriteTokens: 20 * scale,
+        thoughtTokens: 0,
+      });
+      // Spent before this turn, so the turn must not count it.
+      let sessionTokens = tokens(1);
+      const acp = yield* open({
+        flavor: {
+          promptUsageExcludesCache: true,
+          readLiveSessionState: () => Effect.sync(() => ({ sessionTokens })),
+        },
+        runtime: yield* hangingPrompt,
+      });
+      const turn = yield* acp.thread.startTurn("hello");
+      yield* turn.awaitStarted();
+      sessionTokens = tokens(3);
+      yield* TestClock.adjust("2 seconds");
+      const running = yield* acp.harness.awaitEventOf(
+        "provider_turn.updated",
+        (event) => event.providerTurn.turnTokenUsage?.inputTokens !== undefined,
+        "the running turn's tokens",
+      );
+      const counted = {
+        usageScope: "main_agent",
+        usageStatus: "partial",
+        hasSubagents: false,
+        inputTokens: 210,
+        outputTokens: 20,
+        cachedInputTokens: 160,
+        cacheCreationTokens: 40,
+        reasoningTokens: 0,
+      } as const;
+      assert.equal(running.providerTurn.status, "running");
+      assert.deepEqual(running.providerTurn.turnTokenUsage, counted);
+      yield* turn.interrupt();
+      yield* turn.awaitTerminal();
+      const settled = acp.harness.eventsOf("provider_turn.updated").at(-1)?.providerTurn;
+      assert.notEqual(settled?.status, "running");
+      assert.deepInclude(settled?.turnTokenUsage, counted);
+    }).pipe(Effect.provide(layerTest)),
+  );
 });
 
 describe("ACP assistant images", () => {
@@ -676,7 +724,13 @@ describe("ACP subagents from the flavor", () => {
         flavor: {
           deferFinalizeForBackgroundWork: true,
           readChildAgentTranscript: ({ fromByte }) =>
-            Effect.succeed({ entries: [], nextByte: fromByte }),
+            Effect.succeed({
+              entries: [],
+              nextByte: 1,
+              ...(fromByte > 0
+                ? {}
+                : { usage: { totalTokens: 115, inputTokens: 105, outputTokens: 10 } }),
+            }),
           stopSubagent: (input) =>
             Effect.sync(() => {
               stops.push(input);
@@ -708,6 +762,14 @@ describe("ACP subagents from the flavor", () => {
         "subagent.updated",
         (event) => event.subagent.nativeTaskRef?.nativeId === "task-generic-1:batch:1",
         "the second child",
+      );
+      // The child's own transcript is what splits its tokens; rereads must not add them twice.
+      assert.deepInclude(
+        acp.harness
+          .eventsOf("subagent.updated")
+          .filter((event) => event.subagent.nativeTaskRef?.nativeId === "task-generic-1:batch:0")
+          .at(-1)?.subagent.usage,
+        { inputTokens: 105, outputTokens: 10 },
       );
       const stopTask = acp.harness.session.stopTask;
       assert.isDefined(stopTask);

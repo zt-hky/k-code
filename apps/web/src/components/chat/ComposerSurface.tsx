@@ -77,7 +77,10 @@ function ContextStrip({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/** Liquid glass (sliding spectrum, frosted veil, flowing rim) while the agent works; fades out and freezes when it stops. */
+/**
+ * The composer while the agent works: a still hairline and halo, and one light that crosses the
+ * top edge, returns along the bottom and rests. Fades out and freezes when the agent stops.
+ */
 function AgentGlow({ active }: { active: boolean }) {
   return (
     <div
@@ -86,11 +89,14 @@ function AgentGlow({ active }: { active: boolean }) {
       ref={active ? observeVisibleAnimation : undefined}
       className="agent-live-composer"
     >
-      <div className="agent-live-composer-aura">
-        <span />
+      <div className="agent-live-composer-halo">
+        <i />
+        <i />
       </div>
-      <div className="agent-live-composer-frost" />
-      <div className="agent-live-composer-rim" />
+      <div className="agent-live-composer-edge">
+        <i />
+        <i />
+      </div>
     </div>
   );
 }

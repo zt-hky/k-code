@@ -208,6 +208,29 @@ function addTallies(left: TokenTally, right: TokenTally): TokenTally {
   return Object.fromEntries(Object.entries(sum).filter(([, value]) => value !== undefined));
 }
 
+function subtractTallies(tally: TokenTally, part: TokenTally): TokenTally {
+  return Object.fromEntries(
+    Object.entries(tally).map(([key, value]) => [
+      key,
+      Math.max(0, value - (part[key as keyof TokenTally] ?? 0)),
+    ]),
+  );
+}
+
+function subagentTally({ usage }: OrchestrationV2Subagent): TokenTally {
+  if (usage?.inputTokens === undefined && usage?.outputTokens === undefined) {
+    return usage?.tokens === undefined ? {} : { unsplit: usage.tokens };
+  }
+  const tally = {
+    input: usage.inputTokens,
+    output: usage.outputTokens,
+    cacheRead: usage.cachedInputTokens,
+    cacheWrite: usage.cacheCreationTokens,
+    reasoning: usage.reasoningTokens,
+  };
+  return Object.fromEntries(Object.entries(tally).filter(([, value]) => value !== undefined));
+}
+
 /** `↑1.2M ↓38K` for one-line status rows, `Σ …` without a split, null when unknown. */
 export function formatRunTokens(tally: TokenTally, locale?: string): string | null {
   const parts = [
@@ -434,25 +457,25 @@ function buildScope(
   // Subagents already inside the parent's ledger must not be added again: Claude's `otherUsage`
   // covers every subagent, omp marks the ones its turn ledger took in.
   const coversAll = turns.some((turn) => turn.turnTokenUsage?.otherUsage !== undefined);
-  let coveredTokens = 0;
+  let covered: TokenTally = {};
   let uncovered: TokenTally = {};
   for (const subagent of subagents) {
-    const tokens = subagent.usage?.tokens;
-    if (tokens === undefined) continue;
+    const tokens = subagentTally(subagent);
     // A turn that reported no usage (cancelled, still running) holds nothing to overlap with.
     if (coversAll || (subagent.usage?.inParentTurn === true && !isEmptyTally(ledger))) {
-      coveredTokens += tokens;
+      covered = addTallies(covered, tokens);
     } else {
-      uncovered = addTallies(uncovered, { unsplit: tokens });
+      uncovered = addTallies(uncovered, tokens);
     }
   }
   const tokens = addTallies(ledger, uncovered);
 
   const ledgerTotal = tallyTotal(ledger);
+  // One covered agent without a split leaves the main agent's own split unknown too.
   const mainTokens: TokenTally =
-    coveredTokens > 0 && ledgerTotal !== undefined
-      ? { unsplit: Math.max(0, ledgerTotal - coveredTokens) }
-      : ledger;
+    ledgerTotal === undefined || covered.unsplit === undefined
+      ? subtractTallies(ledger, covered)
+      : { unsplit: Math.max(0, ledgerTotal - (tallyTotal(covered) ?? 0)) };
 
   const byParent = new Map<NodeId, Array<OrchestrationV2Subagent>>();
   const ids = new Set(subagents.map((subagent) => subagent.id));
@@ -479,7 +502,7 @@ function buildScope(
         span === null
           ? []
           : [{ startMs: span.startMs, endMs: span.endMs, busy: [span], waiting: [] }],
-      tokens: subagent.usage?.tokens === undefined ? {} : { unsplit: subagent.usage.tokens },
+      tokens: subagentTally(subagent),
       toolCalls: subagent.usage?.toolCount,
       costUsd: subagent.usage?.costUsd,
       subagent,

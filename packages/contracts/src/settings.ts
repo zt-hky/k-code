@@ -168,50 +168,55 @@ export const GlassOpacity = Schema.Int.check(
 export type GlassOpacity = typeof GlassOpacity.Type;
 const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
 
+/**
+ * A choice that outlives its options: a saved value this build no longer offers reads as the
+ * option that replaced it, or as the default, instead of failing the whole settings document.
+ */
+const replaceableChoice = <T extends string>(
+  schema: Schema.Codec<T>,
+  fallback: NoInfer<T>,
+  replaced: Readonly<Record<string, NoInfer<T>>>,
+) => {
+  const isCurrent = Schema.is(schema);
+  return Schema.String.pipe(
+    Schema.decodeTo(
+      schema,
+      SchemaTransformation.transform({
+        decode: (value): T => (isCurrent(value) ? value : (replaced[value] ?? fallback)),
+        encode: (value): string => value,
+      }),
+    ),
+    Schema.withDecodingDefault(Effect.succeed(fallback as string)),
+  );
+};
+
+/** The one color every agent effect is drawn in. */
 export const AgentEffectPalette = Schema.Literals([
-  "aurora",
-  "ocean",
-  "sunset",
-  "forest",
-  "rainbow",
-  "neon",
-  "candy",
-  "ember",
-  "glacier",
-  "orchid",
-  "kcode",
-  "citrus",
-  "mint",
-  "rose",
-  "mono",
+  /** Follows the app theme. */
+  "accent",
   /** Follows the accent of the provider running the thread. */
   "provider",
-  /** Blends the two colors picked in `customColors`. */
+  "graphite",
+  "blue",
+  "teal",
+  "green",
+  "amber",
+  "clay",
+  "rose",
+  "violet",
+  /** The colors picked in `customColors`. */
   "custom",
 ]);
 export type AgentEffectPalette = typeof AgentEffectPalette.Type;
-export const AgentEffectSpeed = Schema.Literals([
-  "slowest",
-  "slower",
-  "slow",
-  "normal",
-  "fast",
-  "faster",
-  "fastest",
-]);
+/** What the composer does while the agent works. */
+export const AgentEffectFrame = Schema.Literals(["light", "breathe", "still", "off"]);
+export type AgentEffectFrame = typeof AgentEffectFrame.Type;
+export const AgentEffectSpeed = Schema.Literals(["slow", "normal", "fast"]);
 export type AgentEffectSpeed = typeof AgentEffectSpeed.Type;
 export const AgentEffectThinkingStyle = Schema.Literals([
-  "flow",
-  "sweep",
-  "scanner",
   "shimmer",
-  "pulse",
+  "scan",
   "breathe",
-  "aurora",
-  "tide",
-  "ember",
-  "ripple",
-  "constellation",
   "still",
   "off",
 ]);
@@ -220,13 +225,14 @@ export const AgentEffectGlyph = Schema.Literals([
   "bloom",
   "asterisk",
   "orbit",
-  "prism",
   "bars",
   "braille",
-  "pixel",
-  "constellation",
-  "ink",
   "spark",
+  "claude",
+  "gemini",
+  "antigravity",
+  "dots",
+  "dot",
   "none",
 ]);
 export type AgentEffectGlyph = typeof AgentEffectGlyph.Type;
@@ -236,18 +242,19 @@ export type AgentEffectVerbs = typeof AgentEffectVerbs.Type;
 /** `style` lets the thinking style paint the label. */
 export const AgentEffectTextEffect = Schema.Literals([
   "style",
-  "shimmer",
-  "wave",
+  "jump",
   "lift",
+  "ripple",
+  "swing",
+  "flip",
+  "rise",
+  "blur",
   "typewriter",
-  "glow",
   "none",
 ]);
 export type AgentEffectTextEffect = typeof AgentEffectTextEffect.Type;
-export const AgentEffectReveal = Schema.Literals(["droplet", "caret", "fade", "none"]);
+export const AgentEffectReveal = Schema.Literals(["fade", "caret", "droplet", "none"]);
 export type AgentEffectReveal = typeof AgentEffectReveal.Type;
-export const AgentEffectIntensity = Schema.Literals(["subtle", "normal", "vivid"]);
-export type AgentEffectIntensity = typeof AgentEffectIntensity.Type;
 export const AGENT_EFFECT_CUSTOM_VERBS_MAX_LENGTH = 600;
 export const AgentEffectColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/));
 export const AgentEffectCustomColors = Schema.Tuple([AgentEffectColor, AgentEffectColor]);
@@ -269,39 +276,55 @@ export const AgentEffectEdgeWidth = Schema.Int.check(
 /** How the composer and live agent activity light up while the agent works. */
 export const AgentEffectsSettings = Schema.Struct({
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  palette: AgentEffectPalette.pipe(Schema.withDecodingDefault(Effect.succeed("aurora" as const))),
-  /** Strength of the glow around the composer. */
-  glow: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(70))),
-  /** How much of the colour shows through the composer's glass. */
-  insideColor: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(18))),
-  edgeWidth: AgentEffectEdgeWidth.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
-  speed: AgentEffectSpeed.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
-  /** Speeds the colours up while the agent streams text or calls tools, and calms them when it pauses. */
+  palette: replaceableChoice(AgentEffectPalette, "accent", {
+    ocean: "blue",
+    glacier: "blue",
+    mint: "teal",
+    forest: "green",
+    citrus: "amber",
+    sunset: "clay",
+    ember: "clay",
+    candy: "rose",
+    orchid: "violet",
+    neon: "violet",
+    mono: "graphite",
+  }),
+  frame: replaceableChoice(AgentEffectFrame, "light", {}),
+  /** Strength of the light around the composer. */
+  glow: AgentEffectPercent.pipe(Schema.withDecodingDefault(Effect.succeed(40))),
+  edgeWidth: AgentEffectEdgeWidth.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
+  speed: replaceableChoice(AgentEffectSpeed, "normal", {
+    slowest: "slow",
+    slower: "slow",
+    faster: "fast",
+    fastest: "fast",
+  }),
+  /** Speeds the effects up while the agent streams text or calls tools, and calms them when it pauses. */
   followActivity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  thinking: AgentEffectThinkingStyle.pipe(
-    Schema.withDecodingDefault(Effect.succeed("flow" as const)),
-  ),
+  thinking: replaceableChoice(AgentEffectThinkingStyle, "shimmer", {
+    scanner: "scan",
+    pulse: "breathe",
+    ember: "breathe",
+  }),
   /** How a running subagent's avatar and status spinner move, in threads and the Agent Hub. */
-  subagent: AgentEffectSubagentStyle.pipe(
-    Schema.withDecodingDefault(Effect.succeed("comet" as const)),
-  ),
+  subagent: replaceableChoice(AgentEffectSubagentStyle, "comet", {}),
   /** The small animated mark beside the working and thinking labels. */
-  glyph: AgentEffectGlyph.pipe(Schema.withDecodingDefault(Effect.succeed("bloom" as const))),
+  glyph: replaceableChoice(AgentEffectGlyph, "bloom", {
+    prism: "spark",
+    pixel: "braille",
+    constellation: "orbit",
+    ink: "dot",
+  }),
   verbs: AgentEffectVerbs.pipe(Schema.withDecodingDefault(Effect.succeed("off" as const))),
   /** Comma or line separated words for `verbs: "custom"`. */
   customVerbs: Schema.String.check(Schema.isMaxLength(AGENT_EFFECT_CUSTOM_VERBS_MAX_LENGTH)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
-  textEffect: AgentEffectTextEffect.pipe(
-    Schema.withDecodingDefault(Effect.succeed("style" as const)),
-  ),
-  reveal: AgentEffectReveal.pipe(Schema.withDecodingDefault(Effect.succeed("droplet" as const))),
-  intensity: AgentEffectIntensity.pipe(
-    Schema.withDecodingDefault(Effect.succeed("normal" as const)),
-  ),
-  /** The two colors of the `custom` palette. */
+  textEffect: replaceableChoice(AgentEffectTextEffect, "style", {}),
+  reveal: replaceableChoice(AgentEffectReveal, "fade", {}),
+  /** The `custom` palette's color on light themes, then on dark ones. */
   customColors: AgentEffectCustomColors.pipe(
-    Schema.withDecodingDefault(Effect.succeed(["#7c6cf5", "#2fc4a8"] as const)),
+    Schema.withDecodingDefault(Effect.succeed(["#4f5bd5", "#98a2ff"] as const)),
   ),
 });
 export type AgentEffectsSettings = typeof AgentEffectsSettings.Type;
@@ -774,6 +797,10 @@ export const ClientSettingsSchema = Schema.Struct({
   // Thread details card section ids, top first. Sections missing here take their default place,
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  // Usage limits the thread details card leaves out, as `<driver>:<window id>`.
+  threadDetailsHiddenLimits: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
@@ -2892,6 +2919,7 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
+  threadDetailsHiddenLimits: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),

@@ -3624,7 +3624,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       : null;
   const openOmpMenuPanel = (panel: OmpPanelId) => {
-    if (panel === "compact") openOmpCompactDialog(routeThreadRef, "compact");
+    if (panel === "compact") openOmpCompactDialog(routeThreadRef);
     else openOmpPanel(composerDraftTargetKey, panel);
   };
   const composerControls = (

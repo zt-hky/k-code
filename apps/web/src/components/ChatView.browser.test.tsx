@@ -14,8 +14,11 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
   ProviderThreadId,
+  ProviderTurnId,
+  RunAttemptId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -23,6 +26,9 @@ import {
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -1826,4 +1832,160 @@ it("an Oh My Pi popup opened from the resting phone composer stays open", async 
   await act(() => (accounts.element() as HTMLElement).click());
 
   await expect.element(page.getByRole("dialog", { name: "Accounts" })).toBeVisible();
+});
+
+// The thread details show only at widths the stylesheet decides, so these tests load it.
+const ompUsageAccount = (name: string, session: number, weekly: number, weekResetsAt: string) => ({
+  id: name,
+  driver: "ohmypi",
+  nativeProvider: "anthropic",
+  nativeProviderLabel: "Claude",
+  email: `${name}@example.com`,
+  usageLimits: {
+    checkedAt: "2026-12-26T00:00:00.000Z",
+    windows: [
+      ["anthropic:5h", "session", "Claude 5 Hour", session, "2099-01-01T03:00:00.000Z"],
+      ["anthropic:7d", "weekly", "Claude 7 Day", weekly, weekResetsAt],
+      ["anthropic:7d:fable", "weekly", "Claude 7 Day (Fable)", weekly + 5, weekResetsAt],
+    ].map(([id, kind, label, usedPercent, resetsAt]) => ({
+      id,
+      kind,
+      label,
+      usedPercent,
+      resetsAt,
+    })),
+  },
+});
+const OMP_PROVIDER = {
+  ...CODEX_PROVIDER,
+  driver: "ohmypi",
+  displayName: "Oh My Pi",
+  agentControl: true,
+  usageLimitAccounts: [
+    ompUsageAccount("later", 65, 81, "2099-01-06T00:00:00.000Z"),
+    ompUsageAccount("sooner", 20, 40, "2099-01-01T12:00:00.000Z"),
+  ],
+};
+
+it("names the account on Automatic, and hides a limit until it is chosen again", async () => {
+  const thread = threadWithHistory("thread-limits", 1);
+  using _environment = installFakeEnvironment([thread], { providers: [OMP_PROVIDER] });
+  await import("~/index.css");
+  await page.viewport(1600, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+
+  const chooser = page.getByRole("button", { name: /automatic, sooner@example\.com/ });
+  await expect.element(chooser.getByText("Auto · likely")).toBeVisible();
+  // The limits are that account's, not the first one's.
+  await expect.element(page.getByLabelText(/^5 Hour: 80% left/)).toBeVisible();
+
+  const fable = page.getByLabelText(/^7 Day \(Fable\): /);
+  await expect.element(fable).toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Choose which limits to show" }));
+  const item = page.getByRole("menuitemcheckbox", { name: "7 Day (Fable)" });
+  await userEvent.click(item);
+  await expect.element(fable).not.toBeInTheDocument();
+  await expect.element(page.getByLabelText(/^7 Day: /)).toBeInTheDocument();
+  await userEvent.click(item);
+  await expect.element(fable).toBeInTheDocument();
+});
+
+it("shows input, output and cached tokens for the run and for each agent", async () => {
+  const history = threadWithHistory("thread-tokens", 1);
+  const run = history.runs[0]!;
+  const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+  const attemptId = RunAttemptId.make("attempt-tokens");
+  const thread = {
+    ...history,
+    attempts: [{ id: attemptId, runId: run.id } as OrchestrationV2RunAttempt],
+    providerTurns: [
+      {
+        id: ProviderTurnId.make("turn-tokens"),
+        providerThreadId: ProviderThreadId.make("provider-thread-tokens"),
+        nodeId: NodeId.make("node-tokens"),
+        runAttemptId: attemptId,
+        nativeTurnRef: null,
+        ordinal: 1,
+        status: "completed",
+        startedAt: at,
+        completedAt: at,
+        tokenUsage: {
+          usedTokens: 310_000,
+          maxTokens: 1_000_000,
+          autoCompactThreshold: 500_000,
+          contextBreakdown: {
+            fixed: [{ id: "systemPrompt", label: "System prompt", tokens: 10_000 }],
+            conversation: [{ id: "toolResults", label: "Tool results", tokens: 200_000 }],
+          },
+          updatedAt: "2026-03-17T19:12:28.000Z",
+        },
+        turnTokenUsage: {
+          usageScope: "main_agent",
+          usageStatus: "complete",
+          hasSubagents: true,
+          inputTokens: 2_000_000,
+          cachedInputTokens: 1_900_000,
+          cacheCreationTokens: 90_000,
+          outputTokens: 40_000,
+        },
+      } satisfies OrchestrationV2ProviderTurn,
+    ],
+    subagents: [
+      {
+        id: NodeId.make("agent-tokens"),
+        threadId: history.id,
+        runId: run.id,
+        parentNodeId: NodeId.make("node-tokens"),
+        origin: "provider_native",
+        createdBy: "agent",
+        driver: ProviderDriverKind.make("ohmypi"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerThreadId: null,
+        childThreadId: null,
+        nativeTaskRef: null,
+        prompt: "Check it",
+        title: "Checker",
+        model: "claude-sonnet-5-5",
+        status: "completed",
+        result: "Done",
+        startedAt: at,
+        completedAt: at,
+        updatedAt: at,
+        usage: {
+          tokens: 571_000,
+          inputTokens: 15_750_000,
+          cachedInputTokens: 15_290_000,
+          outputTokens: 109_000,
+          toolCount: 96,
+        },
+      } satisfies OrchestrationV2Subagent,
+    ],
+  };
+  using _environment = installFakeEnvironment([thread], { providers: [OMP_PROVIDER] });
+  await import("~/index.css");
+  await page.viewport(1600, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+
+  const strip = page.getByRole("button", { name: "Run details" });
+  await expect.element(strip.getByText("17.8M")).toBeVisible();
+  await expect.element(strip.getByText("149K")).toBeVisible();
+  await expect.element(strip.getByText("17.2M")).toBeVisible();
+  await userEvent.click(strip);
+  const main = page.getByRole("row", { name: /Main agent/ });
+  await expect.element(main.getByRole("cell", { name: "40K" })).toBeVisible();
+  await expect.element(main.getByRole("cell", { name: /^1\.90M/ })).toBeVisible();
+  const checker = page.getByRole("row", { name: /Checker/ });
+  await expect.element(checker.getByRole("cell", { name: "15.8M" })).toBeVisible();
+  await expect.element(checker.getByRole("cell", { name: "109K" })).toBeVisible();
+  await expect.element(checker.getByRole("cell", { name: /^15\.3M/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  // One row; hovering it offers the breakdown, clicking it opens everything with the settings.
+  const context = page.getByRole("button", { name: /^Context: 31% used/ });
+  await userEvent.hover(context);
+  await userEvent.click(page.getByRole("button", { name: "Breakdown" }));
+  await expect.element(page.getByText("Tool results")).toBeVisible();
+  await userEvent.click(context);
+  const dialog = page.getByRole("dialog", { name: "Context window" });
+  await expect.element(dialog.getByRole("heading", { name: "Compaction" })).toBeVisible();
 });

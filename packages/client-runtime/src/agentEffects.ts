@@ -1,6 +1,17 @@
-import type { AgentEffectsSettings, AgentEffectVerbs } from "@t3tools/contracts/settings";
+import type {
+  AgentEffectSpeed,
+  AgentEffectsSettings,
+  AgentEffectVerbs,
+} from "@t3tools/contracts/settings";
 
 export type AgentStatusPhase = "thinking" | "working";
+
+/** What each speed multiplies an animation's duration by. */
+export const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, number> = {
+  slow: 1.6,
+  normal: 1,
+  fast: 0.65,
+};
 
 /** A word holds for this long before the next one replaces it. */
 export const STATUS_WORD_INTERVAL_MS = 4500;
@@ -73,6 +84,22 @@ export function statusWordsFor(
   return VERB_SETS[effects.verbs][phase];
 }
 
+/**
+ * The words a label hands to the word effect. An effect of its own also paints the `original`
+ * wording, so it works whichever status words are chosen. Empty keeps the whole label, which the
+ * thinking style paints.
+ */
+export function paintedStatusWords(
+  effects: Pick<AgentEffectsSettings, "enabled" | "verbs" | "customVerbs" | "textEffect">,
+  phase: AgentStatusPhase,
+  original: string,
+): ReadonlyArray<string> {
+  const words = statusWordsFor(effects, phase);
+  return words.length > 0 || !effects.enabled || effects.textEffect === "style"
+    ? words
+    : [original];
+}
+
 function hashSeed(seed: string): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < seed.length; index += 1) {
@@ -119,6 +146,7 @@ type AgentEffectPresetValues = Omit<AgentEffectsSettings, "customVerbs" | "custo
 export const AGENT_EFFECT_PRESET_IDS = [
   "kcode",
   "claude",
+  "gemini",
   "minimal",
   "playful",
   "terminal",
@@ -126,84 +154,69 @@ export const AGENT_EFFECT_PRESET_IDS = [
 ] as const;
 export type AgentEffectPresetId = (typeof AGENT_EFFECT_PRESET_IDS)[number];
 
+/** The defaults: one color, one light on the composer, and everything else quiet. */
 const BASE: AgentEffectPresetValues = {
   enabled: true,
-  palette: "aurora",
-  glow: 70,
-  insideColor: 18,
-  edgeWidth: 2,
+  palette: "accent",
+  frame: "light",
+  glow: 40,
+  edgeWidth: 1,
   speed: "normal",
   followActivity: true,
-  thinking: "flow",
+  thinking: "shimmer",
   subagent: "comet",
   glyph: "bloom",
   verbs: "off",
   textEffect: "style",
-  reveal: "droplet",
-  intensity: "normal",
+  reveal: "fade",
 };
 
 /** Each preset sets every option except the user's own custom words and colors. */
 const AGENT_EFFECT_PRESETS: Record<AgentEffectPresetId, AgentEffectPresetValues> = {
-  kcode: {
-    ...BASE,
-    palette: "kcode",
-    glow: 60,
-    insideColor: 14,
-    thinking: "aurora",
-    glyph: "bloom",
-    verbs: "craft",
-    textEffect: "wave",
-    reveal: "droplet",
-  },
+  kcode: BASE,
   claude: {
     ...BASE,
-    palette: "ember",
-    glow: 30,
-    insideColor: 8,
-    edgeWidth: 1,
-    thinking: "shimmer",
+    palette: "clay",
+    frame: "still",
+    glow: 0,
     subagent: "orbit",
-    glyph: "asterisk",
+    glyph: "claude",
     verbs: "playful",
-    textEffect: "shimmer",
-    reveal: "caret",
-    intensity: "subtle",
+  },
+  gemini: {
+    ...BASE,
+    palette: "blue",
+    glow: 60,
+    glyph: "gemini",
+    textEffect: "blur",
   },
   minimal: {
     ...BASE,
-    palette: "mono",
+    palette: "graphite",
+    frame: "off",
     glow: 0,
-    insideColor: 0,
-    edgeWidth: 0,
     speed: "slow",
     thinking: "breathe",
-    subagent: "off",
-    glyph: "orbit",
-    textEffect: "none",
-    reveal: "fade",
-    intensity: "subtle",
+    subagent: "ring",
+    glyph: "dot",
   },
   playful: {
     ...BASE,
-    palette: "candy",
-    glow: 90,
-    insideColor: 26,
-    speed: "fast",
-    thinking: "ripple",
+    palette: "violet",
+    glow: 70,
+    edgeWidth: 2,
     subagent: "twin",
     glyph: "spark",
     verbs: "playful",
-    textEffect: "lift",
-    intensity: "vivid",
+    textEffect: "jump",
+    reveal: "droplet",
   },
   terminal: {
     ...BASE,
-    palette: "forest",
-    glow: 20,
-    insideColor: 6,
-    edgeWidth: 1,
-    thinking: "scanner",
+    palette: "green",
+    frame: "still",
+    glow: 0,
+    thinking: "still",
     subagent: "ring",
     glyph: "braille",
     verbs: "plain",
@@ -215,7 +228,6 @@ const AGENT_EFFECT_PRESETS: Record<AgentEffectPresetId, AgentEffectPresetValues>
     enabled: false,
     glyph: "none",
     textEffect: "none",
-    reveal: "fade",
   },
 };
 

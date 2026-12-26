@@ -4,11 +4,8 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type {
-  AgentEffectIntensity,
-  AgentEffectSpeed,
-  ClientSettings,
-} from "@t3tools/contracts/settings";
+import { AGENT_EFFECT_SPEED_SCALE } from "@t3tools/client-runtime/agent-effects";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
@@ -90,21 +87,15 @@ import {
 } from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
-const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, string> = {
-  slowest: "2.8",
-  slower: "2",
-  slow: "1.4",
-  normal: "1",
-  fast: "0.7",
-  faster: "0.5",
-  fastest: "0.35",
-};
-
-const AGENT_EFFECT_INTENSITY_SCALE: Record<AgentEffectIntensity, number> = {
-  subtle: 0.6,
-  normal: 1,
-  vivid: 1.4,
-};
+/** Marks the document while another window has the focus, which rests the large decorative loops. */
+function startWindowFocusMark(): void {
+  const mark = () => {
+    document.documentElement.toggleAttribute("data-window-blurred", !document.hasFocus());
+  };
+  window.addEventListener("blur", mark);
+  window.addEventListener("focus", mark);
+  mark();
+}
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
 function startClientAppearance(): void {
@@ -147,17 +138,15 @@ function startClientAppearance(): void {
     if (previous?.agentEffects !== settings.agentEffects) {
       const effects = settings.agentEffects;
       root.dataset.agentEffects = effects.enabled ? effects.palette : "off";
+      root.dataset.agentFrame = effects.frame;
       root.dataset.agentThinking = effects.thinking;
       root.dataset.agentSubagent = effects.subagent;
       root.dataset.agentReveal = effects.reveal;
-      const intensity = AGENT_EFFECT_INTENSITY_SCALE[effects.intensity];
-      root.style.setProperty("--agent-live-intensity", String(intensity));
-      root.style.setProperty("--agent-custom-a", effects.customColors[0]);
-      root.style.setProperty("--agent-custom-b", effects.customColors[1]);
-      root.style.setProperty("--agent-live-glow", String((effects.glow / 100) * intensity));
-      root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
+      root.style.setProperty("--agent-custom-light", effects.customColors[0]);
+      root.style.setProperty("--agent-custom-dark", effects.customColors[1]);
+      root.style.setProperty("--agent-live-glow", String(effects.glow / 100));
       root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
-      root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);
+      root.style.setProperty("--agent-live-speed", String(AGENT_EFFECT_SPEED_SCALE[effects.speed]));
       setAgentLiveTempoEnabled(effects.enabled && effects.followActivity);
     }
     if (
@@ -345,6 +334,7 @@ export function startAppServices(): AppRouter {
   guardDomAgainstPageTranslation();
 
   startClientAppearance();
+  startWindowFocusMark();
   startI18n();
   if (isElectron && !isLocalEnvironmentDisabled()) {
     const writeConnectionLabel = async () => {
