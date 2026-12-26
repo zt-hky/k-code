@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  Project,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { Project } from "@t3tools/contracts/project";
 import {
   type ProjectThreadAwarenessV2Input,
   projectThreadAwarenessV2,

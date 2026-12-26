@@ -1,4 +1,4 @@
-import { UsageProviderKind } from "@t3tools/contracts";
+import { UsageProviderKind } from "@t3tools/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
@@ -8,6 +8,9 @@ const UsagePagePreferencesSchema = Schema.Struct({
   metric: Schema.Literals(["cost", "tokens", "limits"]),
   windowDays: Schema.Literals([1, 7, 30, 90]),
   hiddenProviders: Schema.optional(Schema.Array(UsageProviderKind)),
+  limitsView: Schema.optional(Schema.Literals(["accounts", "combined"])),
+  limitsSort: Schema.optional(Schema.Literals(["attention", "name", "reset"])),
+  limitsDensity: Schema.optional(Schema.Literals(["comfortable", "compact"])),
 });
 export type UsagePagePreferences = typeof UsagePagePreferencesSchema.Type;
 

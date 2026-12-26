@@ -1,13 +1,14 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { deriveThreadAgentHub } from "@t3tools/client-runtime/state/thread-subagents";
-import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { BotIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { useProjects, useThreadProjection, useThreadShells } from "../../state/entities";
+import { useProjects, useThreadProjection, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
@@ -94,7 +95,7 @@ export function RunningAgentsPage(props: {
 }) {
   const { environmentId, projectId } = props;
   const navigate = useNavigate();
-  const shells = useThreadShells();
+  const shells = useVisibleThreadShells();
   const projects = useProjects();
   const providersByEnvironment = useEnvironmentProviders();
   const [filter, setFilter] = useState<AgentGridFilter>("live");

@@ -4,8 +4,7 @@ import {
   AcpRegistryListProjectsResult,
   AcpRegistryOperationError,
   AcpRegistrySetExtensionSourceResult,
-  type ServerProviderUsageAccount,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
 import {
   boundedOpaqueValue,
   boundedText,
@@ -21,14 +20,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import {
   OMP_EXTENSIONS_METHOD,
   OMP_EXTENSIONS_TOGGLE_METHOD,
   OMP_PROJECTS_LIST_METHOD,
   OMP_SESSIONS_LIST_ALL_METHOD,
 } from "./acp.ts";
-import { OMP_USAGE_METHOD, ompUsageToAccounts } from "./usageAccounts.ts";
 
 const MANAGEMENT_TIMEOUT = Duration.seconds(60);
 
@@ -246,48 +243,5 @@ export const setAcpRegistryExtensionSource = Effect.fn("AcpRegistryProbe.setExte
           ),
       }),
       Effect.mapError((error) => managementFailure("extensions_toggle", error)),
-    ),
-);
-
-const OMP_USAGE_TIMEOUT = Duration.seconds(30);
-
-export interface AcpRegistryUsageRead {
-  readonly accounts: ReadonlyArray<ServerProviderUsageAccount>;
-  readonly sessionId: string;
-}
-
-/**
- * omp only reports usage once a session exists. Reuse one usage session via `session/resume`
- * so periodic reads don't add an empty session to the agent's resume list each time.
- * Best-effort: failures yield undefined so callers keep their last good accounts.
- */
-export const readAcpRegistryUsageAccounts = Effect.fn("AcpRegistryProbe.readUsageAccounts")(
-  function* (input: AcpRegistryManagementInput & { readonly usageSessionId?: string }) {
-    const read = Effect.fn("AcpRegistryProbe.readUsageAccountsOnce")(function* (
-      resumeSessionId: string | undefined,
-    ) {
-      const runtime = yield* makeAcpRegistryManagementRuntime({
-        ...input,
-        ...(resumeSessionId ? { resumeSessionId } : {}),
-      });
-      const started = yield* runtime.start();
-      const response = yield* runtime.request(OMP_USAGE_METHOD, {});
-      const now = yield* DateTime.now;
-      return {
-        accounts: ompUsageToAccounts(response, OHMYPI_DRIVER_KIND, now),
-        sessionId: started.sessionId,
-      } satisfies AcpRegistryUsageRead;
-    }, Effect.scoped);
-    return yield* input.usageSessionId === undefined
-      ? read(undefined)
-      : read(input.usageSessionId).pipe(Effect.catch(() => read(undefined)));
-  },
-  (effect) =>
-    effect.pipe(
-      Effect.timeoutOption(OMP_USAGE_TIMEOUT),
-      Effect.map(Option.getOrUndefined),
-      Effect.catch((error) =>
-        Effect.logWarning("could not read omp usage", { cause: error }).pipe(Effect.as(undefined)),
-      ),
     ),
 );

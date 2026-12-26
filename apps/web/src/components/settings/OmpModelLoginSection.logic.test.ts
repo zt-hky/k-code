@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type OmpLoginProvider, type OmpLoginState } from "@t3tools/contracts";
+import type { OmpLoginProvider, OmpLoginState } from "@t3tools/contracts/acpRegistry";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   authorizationHost,

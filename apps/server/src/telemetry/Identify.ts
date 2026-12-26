@@ -32,7 +32,7 @@ class TelemetryIdentityReadError extends Schema.TaggedError<TelemetryIdentityRea
   },
 ) {
   override get message(): string {
-    return `Failed to read anonymous telemetry identity at '${this.filePath}'.`;
+    return `Failed to read telemetry install ID at '${this.filePath}'.`;
   }
 }
 
@@ -44,7 +44,7 @@ export class TelemetryAnonymousIdGenerationError extends Schema.TaggedError<Tele
   },
 ) {
   override get message(): string {
-    return `Failed to generate anonymous telemetry identity for '${this.filePath}'.`;
+    return `Failed to generate telemetry install ID for '${this.filePath}'.`;
   }
 }
 
@@ -56,7 +56,7 @@ export class TelemetryAnonymousIdPersistenceError extends Schema.TaggedError<Tel
   },
 ) {
   override get message(): string {
-    return `Failed to persist anonymous telemetry identity at '${this.filePath}'.`;
+    return `Failed to persist telemetry install ID at '${this.filePath}'.`;
   }
 }
 
@@ -133,9 +133,8 @@ const upsertAnonymousId = Effect.gen(function* () {
 });
 
 /**
- * `distinctId` and `installId` are the same hash of a random id kept in the state
- * directory. Identity never comes from a provider's sign-in files or account. Both
- * names are sent because the ingest side reads each. Null disables telemetry.
+ * The install ID is the hash of a random ID in the state directory. Identity never
+ * comes from a provider's sign-in files or account. Null disables telemetry.
  */
 export const getTelemetryIdentity = upsertAnonymousId.pipe(
   Effect.map(hashTelemetryId),
@@ -153,7 +152,7 @@ export const getServerOwners = Effect.gen(function* () {
   const connectUser = yield* secrets.get(CLOUD_LINKED_USER_ID).pipe(
     Effect.map(Option.map((bytes) => new TextDecoder().decode(bytes))),
     Effect.catch((cause) =>
-      Effect.logWarning("Failed to read the linked T3 Connect account for telemetry", {
+      Effect.logWarning("Failed to read the linked K-code Connect account for telemetry", {
         errorTag: cause._tag,
       }).pipe(Effect.as(Option.none<string>())),
     ),

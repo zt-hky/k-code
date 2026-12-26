@@ -1,17 +1,17 @@
-import {
-  AcpRegistryOperationError,
-  type OmpMcpAddServerInput,
-  type OmpMcpAuthState,
-  type OmpMcpInspectResult,
-  type OmpMcpListResult,
-  type OmpMcpPrompt,
-  type OmpMcpResource,
-  type OmpMcpServer,
-  type OmpMcpSkill,
-  type OmpMcpTestServerResult,
-  type ProviderInstanceId,
-  type ServerProviderSlashSubcommand,
-} from "@t3tools/contracts";
+import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import type {
+  OmpMcpAddServerInput,
+  OmpMcpAuthState,
+  OmpMcpInspectResult,
+  OmpMcpListResult,
+  OmpMcpPrompt,
+  OmpMcpResource,
+  OmpMcpServer,
+  OmpMcpSkill,
+  OmpMcpTestServerResult,
+} from "@t3tools/contracts/ompMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderSlashSubcommand } from "@t3tools/contracts/server";
 import type { ProviderMcpManagement } from "@t3tools/provider-core/server/driver";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";

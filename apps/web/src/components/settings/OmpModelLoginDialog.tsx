@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { Dialog, DialogHeader, DialogPopup, DialogPanel, DialogTitle } from "../ui/dialog";
 import { OmpModelLoginSection } from "./OmpModelLoginSection";

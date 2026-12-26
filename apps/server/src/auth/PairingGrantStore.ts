@@ -1,18 +1,18 @@
 import {
   AuthAdministrativeClientScopes,
   AuthStandardClientScopes,
+  mcpApprovalCode,
+  PAIRING_CODE_ALPHABET,
+  PAIRING_CODE_LENGTH,
+  parseMcpApprovalCode,
+  connectDeviceVerificationCode,
   type AuthClientMetadata,
   type AuthConnectDevice,
   type AuthEnvironmentScope,
   type AuthMcpClientAccess,
   type AuthPairingLink,
-  mcpApprovalCode,
-  PAIRING_CODE_ALPHABET,
-  PAIRING_CODE_LENGTH,
-  parseMcpApprovalCode,
   type ServerAuthBootstrapMethod,
-  connectDeviceVerificationCode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   isValidDesktopBootstrapToken,
@@ -96,7 +96,7 @@ export class BootstrapCredentialConnectApprovalPendingError extends Schema.Tagge
   },
 ) {
   override get message(): string {
-    return "This T3 Connect device is waiting for approval.";
+    return "This K-code Connect device is waiting for approval.";
   }
 }
 
@@ -188,7 +188,7 @@ export class ConnectDevicesError extends Schema.TaggedError<ConnectDevicesError>
   },
 ) {
   override get message(): string {
-    return `Failed to ${this.operation} T3 Connect devices.`;
+    return `Failed to ${this.operation} K-code Connect devices.`;
   }
 }
 

@@ -2,12 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { subagentDetailPreview } from "@t3tools/client-runtime/state/subagent-display";
 import { isTerminalSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import { formatSubagentUsage } from "@t3tools/client-runtime/state/thread-subagents";
-import {
-  NodeId,
-  type EnvironmentId,
-  type OrchestrationV2Subagent,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { NodeId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { SquareIcon, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 

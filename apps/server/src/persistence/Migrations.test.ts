@@ -10,18 +10,24 @@ import * as Ref from "effect/Ref";
 import * as Logger from "effect/Logger";
 import * as Console from "effect/Console";
 import * as NodeUtil from "node:util";
-import type { DatabaseMigrationProgress as Progress } from "@t3tools/contracts";
+import type { DatabaseMigrationProgress as Progress } from "@t3tools/contracts/server";
 import {
   databaseMigrationProgress,
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
 } from "@t3tools/shared/databaseMigrationLog";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
-import { migrationManifest, runMigrations } from "./Migrations.ts";
-import WebPushSubscriptions from "./Migrations/136_WebPushSubscriptions.ts";
+import {
+  BUILD_MIGRATION_HEAD,
+  checkMigrationHistory,
+  migrationManifest,
+  runMigrations,
+} from "./Migrations.ts";
+import WebPushSubscriptions from "./Migrations/187_WebPushSubscriptions.ts";
+import { reconcileWebPushMigration, WEB_PUSH_MIGRATION_ID } from "./reconcileWebPushMigration.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
-const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+const newerMigrationId = BUILD_MIGRATION_HEAD + 1;
 
 const history = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -59,8 +65,8 @@ const expectedSchemaNames = [...activeTurnItemIndexNames, "web_push_subscription
 const migrationsAfter = (id: number) => migrationManifest.filter(([entryId]) => entryId > id);
 
 describe("Web Push migration id collisions", () => {
-  // Fork builds recorded Web Push at 73, then 74, 78, 80, 86, 117, then 127, before upstream took each id.
-  it.effect.each([73, 74, 78, 80, 86, 117, 127])(
+  // Fork builds recorded Web Push at 73, then 74, 78, 80, 86, 117, 127, then 136, before upstream took each id.
+  it.effect.each([73, 74, 78, 80, 86, 117, 127, 136])(
     "heals a database that recorded %i as WebPushSubscriptions",
     (staleId) =>
       Effect.gen(function* () {
@@ -102,7 +108,81 @@ describe("Web Push migration id collisions", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("refuses to reconcile a stale id when later migrations are recorded", () =>
+  it.effect(
+    "keeps a 0.1.14 database's push subscriptions and runs every upstream migration after 135",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 135 });
+        yield* WebPushSubscriptions;
+        yield* sql`
+        INSERT INTO web_push_subscriptions (endpoint, session_id, p256dh, auth, created_at)
+        VALUES
+          ('https://push.example/a', 'session-1', 'p', 'a', '2026-10-01T00:00:00.000Z'),
+          ('https://push.example/b', 'session-2', 'p', 'a', '2026-10-02T00:00:00.000Z')
+      `;
+        yield* sql`
+        INSERT INTO effect_sql_migrations (migration_id, name)
+        VALUES (136, 'WebPushSubscriptions')
+      `;
+        const recorded = yield* history;
+        const verdict = checkMigrationHistory(recorded.map(([id, name]) => ({ id, name })));
+        assert.isUndefined(verdict.reason);
+        assert.strictEqual(verdict.latest, 135);
+
+        const executed = yield* runMigrations();
+
+        assert.deepStrictEqual(executed, migrationsAfter(135));
+        assert.deepStrictEqual(executed.slice(0, 2), [
+          [136, "DropUnusedNodeAndTurnItemIndexes"],
+          [137, "EffectClaimIndex"],
+        ]);
+        assert.deepStrictEqual(executed.at(-1), [WEB_PUSH_MIGRATION_ID, "WebPushSubscriptions"]);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+        assert.deepStrictEqual(
+          (yield* sql<{ readonly endpoint: string }>`
+          SELECT endpoint FROM web_push_subscriptions ORDER BY endpoint
+        `).map((row) => row.endpoint),
+          ["https://push.example/a", "https://push.example/b"],
+        );
+        assert.deepStrictEqual(yield* runMigrations(), []);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("does not read a Web Push row recorded at its current id as stale", () =>
+    Effect.gen(function* () {
+      yield* runMigrations();
+      assert.deepStrictEqual(migrationManifest.at(-1), [
+        WEB_PUSH_MIGRATION_ID,
+        "WebPushSubscriptions",
+      ]);
+      const recorded = (yield* history).map(([id, name]) => ({ id, name }));
+      const verdict = checkMigrationHistory(recorded);
+      assert.isUndefined(verdict.reason);
+      assert.isFalse(verdict.webPush);
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("refuses to start on a stale id when later migrations are recorded", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 72 });
+      yield* sql`
+        INSERT INTO effect_sql_migrations (migration_id, name)
+        VALUES (73, 'WebPushSubscriptions'), (74, 'ExcludeAttachmentPlaceholdersFromSearch')
+      `;
+      const before = yield* history;
+
+      const exit = yield* Effect.exit(runMigrations());
+
+      assert.isTrue(Exit.isFailure(exit));
+      assert.include(String(exit), "73_ActiveTurnItemIndexes (recorded: WebPushSubscriptions)");
+      assert.deepStrictEqual(yield* history, before);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("refuses to forget a stale row when later migrations are recorded", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 72 });
@@ -112,7 +192,7 @@ describe("Web Push migration id collisions", () => {
       `;
       const before = yield* history;
 
-      const exit = yield* Effect.exit(runMigrations());
+      const exit = yield* Effect.exit(reconcileWebPushMigration());
 
       assert.isTrue(Exit.isFailure(exit));
       assert.include(String(exit), "Cannot reconcile Web Push migration 73");
@@ -171,9 +251,10 @@ describe("runMigrations", () => {
         v2Migrations,
       );
       assert.deepStrictEqual(
-        steps,
+        steps.map((step) => step && { current: step.current, total: step.total }),
         v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
       );
+      assert.isTrue(steps.some((step) => step?.long));
       assert.deepStrictEqual(loggedSteps, steps);
       assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(
@@ -215,16 +296,98 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("still starts after a newer build recorded a later V2 migration", () =>
+  it.effect("rejects unknown migrations but permits a lower partial target", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 55 }), []);
       yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
         VALUES (${newerMigrationId}, 'NewerV2Migration')
       `;
 
-      assert.deepStrictEqual(yield* runMigrations(), []);
+      const failure = yield* Effect.flip(runMigrations());
+      assert.equal(failure._tag, "MigrationError");
+      assert.include(failure.message, `${newerMigrationId}_NewerV2Migration`);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("seeks one webhook task's claimed deliveries in delivery order", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      const rows = yield* sql<{ readonly detail: string }>`
+        EXPLAIN QUERY PLAN
+        SELECT delivery_id, task_json, request_json, state FROM scheduled_task_webhook_pending
+        WHERE task_id = 'task' AND state IN ('dispatching', 'running', 'completed', 'failed')
+        ORDER BY due_at, rowid LIMIT 1
+      `;
+      const details = rows.map((row) => row.detail);
+      assert.isTrue(
+        details.some(
+          (detail) =>
+            detail.includes("idx_webhook_pending_task_due") && detail.includes("task_id=?"),
+        ),
+        details.join("\n"),
+      );
+      assert.isFalse(
+        details.some((detail) => detail.includes("TEMP B-TREE")),
+        details.join("\n"),
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("seeks the provider thread that owns a native id, past malformed payloads", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 163 });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_provider_threads
+          (provider_thread_id, thread_id, provider, status, updated_at, payload_json, driver, provider_instance_id)
+        VALUES
+          ('owned', 'thread-a', 'codex', 'idle', '2026-01-01', '{"nativeThreadRef":{"nativeId":"n1"}}', 'codex', 'codex'),
+          ('broken', 'thread-b', 'codex', 'idle', '2026-01-01', 'not json', 'codex', 'codex')
+      `;
+      yield* runMigrations();
+      const rows = yield* sql<{ readonly detail: string }>`
+        EXPLAIN QUERY PLAN
+        SELECT 1 FROM orchestration_v2_projection_provider_threads
+        WHERE driver = 'codex'
+          AND provider_instance_id = 'codex'
+          AND thread_id IS NOT 'thread-c'
+          AND (
+            CASE
+              WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId')
+            END
+          ) = 'n1'
+        LIMIT 1
+      `;
+      const details = rows.map((row) => row.detail).join("\n");
+      assert.include(details, "orchestration_v2_projection_provider_threads_native_id_idx");
+      assert.include(details, "<expr>=?");
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("builds the authored and resuming message indexes past a malformed user message", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 183 });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_messages
+          (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+        VALUES ('broken', 'thread-a', 'user', 0, '2026-01-01', '2026-01-01', 'not json')
+      `;
+
+      yield* runMigrations({ toMigrationInclusive: 186 });
+
+      const indexes = yield* sql`PRAGMA index_list(orchestration_v2_projection_messages)`;
+      assert.includeMembers(
+        indexes.map((index) => index.name),
+        [
+          "orchestration_v2_projection_messages_latest_authored_idx",
+          "orchestration_v2_projection_messages_resuming_idx",
+        ],
+      );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

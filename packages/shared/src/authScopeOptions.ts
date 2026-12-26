@@ -5,7 +5,6 @@ import {
   AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
-  type AuthGrantScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
@@ -17,8 +16,9 @@ import {
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-} from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+  type AuthGrantScope,
+} from "@t3tools/contracts/auth";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
@@ -104,13 +104,13 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthRelayWriteScope,
     title: msg("Manage relay"),
-    description: msg("Update relay preferences or unlink T3 Connect."),
+    description: msg("Update relay preferences or unlink K-code Connect."),
   },
   {
     scope: AuthRelayConfigureScope,
     title: msg("Configure relay (admin)"),
     description: msg(
-      "Set up or replace T3 Connect, including its trusted pairing credential issuer.",
+      "Set up or replace K-code Connect, including its trusted pairing credential issuer.",
     ),
   },
 ];
@@ -124,7 +124,7 @@ export function sessionPermissionsUnavailableMessage(
     /** The environment answered that this session is not signed in; retrying will not change that. */
     readonly rejected: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (!input.connected)
     return resolve(msg("Connect to this environment to view this session’s permissions."));

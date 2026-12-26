@@ -13,13 +13,13 @@ import {
   resolveSubagentPillSegment,
   type ThreadTurnSubagents,
 } from "@t3tools/client-runtime/state/thread-subagents";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   OrchestrationV2PlanStep,
   OrchestrationV2Subagent,
-  ScopedThreadRef,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   BotIcon,
   ChevronRightIcon,

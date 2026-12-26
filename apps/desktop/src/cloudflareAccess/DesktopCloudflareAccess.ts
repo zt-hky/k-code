@@ -1,7 +1,7 @@
 import type {
   DesktopCloudflareAccessRecovery,
   DesktopCloudflareAccessSession,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import type { Cookie, Session } from "electron";
 import { BrowserWindow, session } from "electron";
 import * as Context from "effect/Context";

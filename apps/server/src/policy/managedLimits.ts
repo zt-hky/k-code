@@ -4,11 +4,8 @@
  *
  * @module managedLimits
  */
-import type {
-  ManagedPolicyClient,
-  ManagedPolicyDocument,
-  ServerAuthPolicy,
-} from "@t3tools/contracts";
+import type { ServerAuthPolicy } from "@t3tools/contracts/auth";
+import type { ManagedPolicyClient, ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import {
   disableTailscaleServe,
   disableTailscaleServeTcp,
@@ -83,7 +80,7 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
-export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "T3 Connect");
+export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "K-code Connect");
 
 const isEnotdir = (cause: unknown) =>
   cause instanceof Error && "code" in cause && cause.code === "ENOTDIR";

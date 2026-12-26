@@ -35,7 +35,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
+  [WS_METHODS.serverSetTelemetryTier]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckSecretSource]: AuthSettingsWriteScope,
+  // The agent's commands can read the stored key, as they can read what a sent message names.
+  [WS_METHODS.secretsStorePasted]: AuthOrchestrationOperateScope,
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
@@ -101,12 +104,30 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.ompMcpAuthStart]: AuthProvidersManageScope,
   [WS_METHODS.ompMcpAuthCallback]: AuthProvidersManageScope,
   [WS_METHODS.ompMcpAuthCancel]: AuthProvidersManageScope,
+  // omp's own configuration: settings can allow commands, and plugins and skills carry code.
+  [WS_METHODS.ompControlSetSetting]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlSetItemEnabled]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlInstallPlugin]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlSetPluginEnabled]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlUninstallPlugin]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlUpgradePlugin]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlInstallSkill]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlUninstallSkill]: AuthProvidersManageScope,
+  [WS_METHODS.ompControlRecheckAccounts]: AuthProvidersManageScope,
+  // The host's token opens every model account stored on it.
+  [WS_METHODS.ompSyncStartHost]: AuthProvidersManageScope,
+  [WS_METHODS.ompSyncStopHost]: AuthProvidersManageScope,
+  [WS_METHODS.ompSyncHostAccess]: AuthProvidersManageScope,
+  [WS_METHODS.ompSyncConnect]: AuthProvidersManageScope,
+  [WS_METHODS.ompSyncDisconnect]: AuthProvidersManageScope,
 
   // Starts an agent session on this environment that can read its logs and database.
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsApplyEdits]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,

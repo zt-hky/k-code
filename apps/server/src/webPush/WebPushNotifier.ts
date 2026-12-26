@@ -1,10 +1,9 @@
+import type { AuthSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AuthSessionId,
-  type ThreadId,
   WebPushError,
   type WebPushSubscribeInput,
   type WebPushUnsubscribeInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/webPush";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -24,6 +23,7 @@ import webpush from "web-push";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as WebPushSubscriptions from "../persistence/WebPushSubscriptions.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -358,9 +358,10 @@ export const make = Effect.gen(function* () {
   const start: WebPushNotifier["Service"]["start"] = Effect.fn("WebPushNotifier.start")(
     function* () {
       yield* refreshHasSubscribers;
+      const isForegroundItem = makeForegroundWorkTracker();
       yield* forkParked(
         Stream.runForEach(threads.streamDomainEvents, (event) =>
-          shouldPublishAgentAwarenessEvent(event)
+          shouldPublishAgentAwarenessEvent(event, isForegroundItem(event))
             ? Ref.get(hasSubscribers).pipe(
                 Effect.flatMap((present) => (present ? enqueue(event.threadId) : Effect.void)),
               )

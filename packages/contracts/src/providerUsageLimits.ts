@@ -19,6 +19,8 @@ export const ServerProviderUsageWindow = Schema.Struct({
   providerIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
   resetsAt: Schema.optional(IsoDateTime),
+  /** The account keeps working past this limit, at extra cost. */
+  overageAllowed: Schema.optional(Schema.Boolean),
   windowDurationMins: Schema.optional(NonNegativeInt),
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
@@ -68,6 +70,20 @@ export const ServerProviderUsageLimits = Schema.Struct({
 });
 export type ServerProviderUsageLimits = typeof ServerProviderUsageLimits.Type;
 
+/** Why a stored account cannot serve requests now. Absent: nothing keeps it from being used. */
+export const ServerProviderAccountAccess = Schema.Struct({
+  /**
+   * `org_rejected`: its organization refuses it, as when its team seat moved to someone else; the
+   * sign-in itself is fine. `sign_in_needed`: the provider revoked the sign-in. `no_usage`: signed
+   * in, but its limits could not be read, so whether it works is unknown.
+   */
+  state: Schema.Literals(["org_rejected", "sign_in_needed", "no_usage"]),
+  /** When the agent tries the account again by itself. */
+  retryAt: Schema.optional(IsoDateTime),
+  message: Schema.optional(TrimmedNonEmptyString),
+});
+export type ServerProviderAccountAccess = typeof ServerProviderAccountAccess.Type;
+
 /** One upstream account surfaced by a hub provider (e.g. an agent multiplexing several logins). */
 export const ServerProviderUsageAccount = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -77,6 +93,10 @@ export const ServerProviderUsageAccount = Schema.Struct({
   nativeAccountId: Schema.optional(TrimmedNonEmptyString),
   /** omp's `credential_pin` hash of this login; matches a thread's `nativeMetadata.accountPins`. */
   credentialPin: Schema.optional(TrimmedNonEmptyString),
+  /** omp's id of the stored credential, which signs this one account out. */
+  credentialId: Schema.optional(NonNegativeInt),
+  organization: Schema.optional(TrimmedNonEmptyString),
+  access: Schema.optional(ServerProviderAccountAccess),
   email: Schema.optional(TrimmedNonEmptyString),
   plan: Schema.optional(TrimmedNonEmptyString),
   usageLimits: ServerProviderUsageLimits,

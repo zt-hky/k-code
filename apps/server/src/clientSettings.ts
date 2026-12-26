@@ -4,7 +4,7 @@ import {
   type ClientSettingsSyncUpdateInput,
   SyncedClientSettingsSchema,
   type SyncedClientSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";

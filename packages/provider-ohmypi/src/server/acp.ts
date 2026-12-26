@@ -1,25 +1,25 @@
+import { NonNegativeInt, PositiveInt } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2SubagentUsage } from "@t3tools/contracts/orchestrationV2";
 import {
   ContextWindowBreakdown,
-  NonNegativeInt,
-  PositiveInt,
-  type OrchestrationV2SubagentUsage,
   type ThreadTokenUsageSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerRuntime";
 import type {
-  AcpAdapterV2Flavor,
+  AcpAdapterFlavor,
   AcpChildTranscriptEntry,
 } from "@t3tools/provider-acp/server/adapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as EffectAcpErrors from "effect-acp/errors";
+import type * as EffectAcpSchema from "effect-acp/schema";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-import { scanOmpContextTokens } from "./contextAnchor.ts";
+import { addOmpTokenUsage, scanOmpContextTokens } from "./contextAnchor.ts";
 import { type OmpAccountPin, readOmpAccountPins } from "./credentialPin.ts";
 import { ompSubagentStopMarkerName } from "./stopExtension.ts";
 
@@ -54,7 +54,7 @@ let ompCompactionSequence = 0;
  * resends K-code's instructions. A skipped compaction (no usable model) is cancelled.
  * Its automatic retries of a failed request become the turn's provider retry row.
  */
-export const registerOmpAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> = (
+export const registerOmpAcpExtensions: NonNullable<AcpAdapterFlavor["registerExtensions"]> = (
   context,
 ) => {
   const open = new Map<string, string>();
@@ -141,7 +141,7 @@ const nonEmptyString = (value: unknown): string | undefined =>
 
 // omp writes the plan through its write tool (`local://…-plan.md`) and revises it with edit calls.
 export const extractOmpProposedPlanMarkdown: NonNullable<
-  AcpAdapterV2Flavor["extractProposedPlanMarkdown"]
+  AcpAdapterFlavor["extractProposedPlanMarkdown"]
 > = (toolCall) => {
   const rawInput = asRecord(toolCall.data.rawInput);
   const inputPath = nonEmptyString(rawInput?.path);
@@ -162,7 +162,7 @@ export const extractOmpProposedPlanMarkdown: NonNullable<
 
 // omp's native approval gate; T3's Implement action replaces it in plan mode.
 export const extractOmpPlanApprovalElicitation: NonNullable<
-  AcpAdapterV2Flavor["planApprovalElicitation"]
+  AcpAdapterFlavor["planApprovalElicitation"]
 > = (request) => {
   if (request.mode !== "form" || !OMP_PLAN_APPROVAL_MESSAGE.test(request.message)) return undefined;
   const values = asRecord(asRecord(asRecord(request.requestedSchema)?.properties)?.value);
@@ -202,6 +202,8 @@ const finiteNumber = (value: unknown): number | undefined =>
 // Resource totals add up across a task's progress entries; context is per agent.
 const ompSubagentUsage = (
   progress: ReadonlyArray<Record<string, unknown>>,
+  // omp's session ledger counts exactly a task result's `details.usage`, which background tasks lack.
+  inParentTurn: boolean,
 ): OrchestrationV2SubagentUsage | undefined => {
   const sum = (key: string): number | undefined =>
     progress.reduce<number | undefined>((total, entry) => {
@@ -229,7 +231,8 @@ const ompSubagentUsage = (
   const usage: OrchestrationV2SubagentUsage = Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   );
-  return Object.keys(usage).length === 0 ? undefined : usage;
+  if (Object.keys(usage).length === 0) return undefined;
+  return inParentTurn ? { ...usage, inParentTurn: true } : usage;
 };
 
 type OmpSubagentStatus = "pending" | "running" | "failed" | "cancelled" | "completed";
@@ -316,7 +319,7 @@ const ompEntryAt = (
     : entries[index];
 
 // omp sends no tool name; the `task` tool is recognized by its argument shape.
-export const extractOmpSubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSubagentUpdate"]> = (
+export const extractOmpSubagentUpdate: NonNullable<AcpAdapterFlavor["extractSubagentUpdate"]> = (
   tool,
 ) => {
   const rawInput = asRecord(tool.data.rawInput);
@@ -332,6 +335,7 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSu
   const results = recordList(details?.results);
   const progress = recordList(details?.progress);
   const asyncState = asRecord(details?.async)?.state;
+  const inParentTurn = asRecord(details?.usage) !== undefined;
 
   if (!isSingle) {
     const tasks = (batch ?? []).map((entry) => asRecord(entry) ?? {});
@@ -354,7 +358,10 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSu
         terminal && entryResult !== undefined
           ? (nonEmptyString(entryResult.output) ?? nonEmptyString(entryResult.error) ?? null)
           : null;
-      const usage = ompSubagentUsage(entryProgress === undefined ? [] : [entryProgress]);
+      const usage = ompSubagentUsage(
+        entryProgress === undefined ? [] : [entryProgress],
+        inParentTurn,
+      );
       const transcriptAgentIds = ompTranscriptAgentIds([entryProgress, entryResult]);
       return {
         nativeTaskId: `${tool.toolCallId}:batch:${index}`,
@@ -430,7 +437,7 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSu
       parts.length > 0 ? parts.join("\n\n") : (ompToolContentText(rawOutput?.content) ?? null);
   }
 
-  const usage = ompSubagentUsage(progress);
+  const usage = ompSubagentUsage(progress, inParentTurn);
   const transcriptAgentIds = ompTranscriptAgentIds([...progress, ...results]);
 
   return {
@@ -575,18 +582,21 @@ interface OmpLiveSessionProgress {
   readonly offset: number;
   readonly pins: Readonly<Record<string, OmpAccountPin>>;
   readonly tailTokens: number | undefined;
+  /** Model usage appended since the first read. */
+  readonly sessionTokens: EffectAcpSchema.Usage | undefined;
   /** Which source the last returned context usage came from, so a reread of it is not news. */
   readonly reportedSource: string | undefined;
 }
 
 /**
  * Reads what omp has not sent over ACP: context usage from the K-code extension's file, else from
- * the newest assistant anchor in the session file, and the `credential_pin` account entries.
+ * the newest assistant anchor in the session file, the `credential_pin` account entries, and the
+ * tokens spent since the first read. That first read may be a long history, so it counts none.
  * The session file only grows, so reads resume where they stopped; a shorter file is reread.
  */
 export function makeOmpLiveSessionStateReader(
   input: OmpSessionDirectoryInput & { readonly liveDir?: string | undefined },
-): NonNullable<AcpAdapterV2Flavor["readLiveSessionState"]> {
+): NonNullable<AcpAdapterFlavor["readLiveSessionState"]> {
   const { fileSystem, path } = input;
   const findSessionFile = makeOmpSessionPathFinder(
     input,
@@ -634,13 +644,15 @@ export function makeOmpLiveSessionStateReader(
         Effect.orElseSucceed(() => ({ key: known?.liveKey, live: known?.live })),
       );
       const file = yield* findSessionFile(sessionId).pipe(Effect.orElseSucceed(() => undefined));
-      let { offset = 0, pins = {}, tailTokens } = known ?? {};
+      let { offset = 0, pins = {}, tailTokens, sessionTokens } = known ?? {};
+      let countsTokens = known !== undefined;
       if (file !== undefined) {
         const size = Number((yield* fileSystem.stat(file)).size);
         if (size < offset) {
           offset = 0;
           pins = {};
           tailTokens = undefined;
+          countsTokens = false;
         }
         if (size > offset) {
           const bytes = yield* Effect.scoped(
@@ -658,6 +670,7 @@ export function makeOmpLiveSessionStateReader(
             pins = readOmpAccountPins(complete, { ...pins });
             const scanned = scanOmpContextTokens(complete);
             if (scanned !== undefined) tailTokens = scanned ?? undefined;
+            if (countsTokens) sessionTokens = addOmpTokenUsage(sessionTokens, complete);
             offset += lastNewline + 1;
           }
         }
@@ -677,14 +690,19 @@ export function makeOmpLiveSessionStateReader(
         offset,
         pins,
         tailTokens,
+        sessionTokens,
         reportedSource: reportsUsage ? source : known?.reportedSource,
       });
       const contextUsage = !reportsUsage
         ? undefined
         : (live ?? (tailTokens === undefined ? undefined : { usedTokens: tailTokens }));
       const accountPins = Object.keys(pins).length === 0 ? undefined : pins;
-      if (contextUsage === undefined && accountPins === undefined) return undefined;
+      const tokensGrew = sessionTokens !== known?.sessionTokens;
+      if (contextUsage === undefined && accountPins === undefined && !tokensGrew) {
+        return undefined;
+      }
       return {
+        ...(tokensGrew && sessionTokens !== undefined ? { sessionTokens } : {}),
         ...(contextUsage === undefined ? {} : { contextUsage }),
         ...(accountPins === undefined ? {} : { nativeMetadata: { accountPins } }),
       };
@@ -697,7 +715,7 @@ export function makeOmpLiveSessionStateReader(
  */
 export function makeOmpSubagentTranscriptReader(
   input: OmpSessionDirectoryInput,
-): NonNullable<AcpAdapterV2Flavor["readChildAgentTranscript"]> {
+): NonNullable<AcpAdapterFlavor["readChildAgentTranscript"]> {
   const { fileSystem, path } = input;
   const findSessionDir = makeOmpSessionDirectoryFinder(input);
 
@@ -724,7 +742,8 @@ export function makeOmpSubagentTranscriptReader(
         .decode(bytes.subarray(0, end))
         .split("\n")
         .flatMap((line) => ompTranscriptEntries(agentId, line));
-      return { entries, nextByte: fromByte + end + 1 };
+      const usage = addOmpTokenUsage(undefined, bytes.subarray(0, end));
+      return { entries, nextByte: fromByte + end + 1, ...(usage === undefined ? {} : { usage }) };
     }).pipe(Effect.orElseSucceed(() => ({ entries: [], nextByte: fromByte })));
 }
 
@@ -734,7 +753,7 @@ export function makeOmpSubagentTranscriptReader(
  */
 export function makeOmpSubagentStopper(
   input: OmpSessionDirectoryInput & { readonly stopDir: string },
-): NonNullable<AcpAdapterV2Flavor["stopSubagent"]> {
+): NonNullable<AcpAdapterFlavor["stopSubagent"]> {
   const { fileSystem, path } = input;
   const findSessionDir = makeOmpSessionDirectoryFinder(input);
 

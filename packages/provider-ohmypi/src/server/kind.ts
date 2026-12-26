@@ -1,4 +1,7 @@
-import { defaultInstanceIdForDriver, ProviderDriverKind } from "@t3tools/contracts";
+import {
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@t3tools/contracts/providerInstance";
 
 export const OHMYPI_DRIVER_KIND = ProviderDriverKind.make("ohmypi");
 export const OHMYPI_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(OHMYPI_DRIVER_KIND);

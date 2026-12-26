@@ -1,5 +1,6 @@
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Cause from "effect/Cause";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -52,6 +53,8 @@ export interface OmpChild {
   readonly write: (text: string) => Effect.Effect<void>;
   /** Ends stdin, for commands that read until end of input. */
   readonly endInput: Effect.Effect<void>;
+  /** Sends SIGTERM and waits for the exit, forcing it after `grace`; for processes that save state on stop. */
+  readonly stop: (grace: Duration.Input) => Effect.Effect<void>;
   readonly exitCode: Effect.Effect<number>;
 }
 
@@ -90,6 +93,7 @@ export const spawnOmp = Effect.fn("OmpProcess.spawn")(function* (
     stderr: Stream.decodeText(child.stderr).pipe(Stream.orDie),
     write: (text) => Queue.offer(stdin, encoder.encode(text)).pipe(Effect.asVoid),
     endInput: Queue.end(stdin).pipe(Effect.asVoid),
+    stop: (grace) => child.kill({ forceKillAfter: grace }).pipe(Effect.ignore),
     exitCode: child.exitCode.pipe(
       Effect.map(Number),
       Effect.orElseSucceed(() => -1),

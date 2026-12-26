@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  NodeId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

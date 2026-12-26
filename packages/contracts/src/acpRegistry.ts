@@ -504,7 +504,7 @@ export const AcpRegistryProbeResult = Schema.Struct({
   icon: Schema.NullOr(Schema.String.check(Schema.isMaxLength(ACP_REGISTRY_ICON_MAX_LENGTH))),
   agentVersion: Schema.optionalKey(AcpRegistryProbeText),
   authMethods: Schema.Array(AcpRegistryProbeAuthMethod).check(Schema.isMaxLength(32)),
-  models: Schema.Array(AcpRegistryProbeModel).check(Schema.isMaxLength(256)),
+  models: Schema.Array(AcpRegistryProbeModel),
   currentModelId: Schema.NullOr(AcpRegistryProbeText),
   configOptions: Schema.Array(ProviderOptionDescriptor).check(Schema.isMaxLength(16)),
   // configOptions ids that describe only the current model (ACP thought_level / model_config).
@@ -572,6 +572,10 @@ export const AcpRegistryOperationErrorReason = Schema.Literals([
   "mcp_unsupported",
   "mcp_failed",
   "mcp_auth_stale_flow",
+  "control_unsupported",
+  "control_failed",
+  "sync_unsupported",
+  "sync_failed",
 ]);
 export type AcpRegistryOperationErrorReason = typeof AcpRegistryOperationErrorReason.Type;
 

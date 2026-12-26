@@ -5,15 +5,11 @@ import {
 } from "@t3tools/client-runtime/state/projects";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type AcpRegistryNativeProject,
-  type AcpRegistrySession,
-  type EnvironmentId,
-  type ProjectId,
-  ProviderInstanceId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AcpRegistryNativeProject, AcpRegistrySession } from "@t3tools/contracts/acpRegistry";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useRouter } from "@tanstack/react-router";
 import { FolderPlusIcon, HistoryIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -32,7 +28,8 @@ import { projectEnvironment } from "../state/projects";
 import { useAtomCommand } from "../state/use-atom-command";
 import { newProjectId } from "../lib/utils";
 import { useEnvironmentScope } from "~/state/session";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { buildThreadRouteParams } from "../threadRoutes";
 import {
   ITEM_ICON_CLASS,
@@ -371,7 +368,7 @@ function ResumeSessionContent(props: {
               }),
           ...(session.updatedAt === null
             ? {}
-            : { timestamp: formatRelativeTimeLabel(session.updatedAt) }),
+            : { timestamp: formatRelativeTimeLabel(session.updatedAt, mSource) }),
           run: () => resume(entry.instanceId, session, scope),
         };
       });
@@ -424,7 +421,7 @@ function ResumeSessionContent(props: {
           ),
           ...(project.lastActivityAt === null
             ? {}
-            : { timestamp: formatRelativeTimeLabel(project.lastActivityAt) }),
+            : { timestamp: formatRelativeTimeLabel(project.lastActivityAt, mSource) }),
           run: () => addProject(project.cwd, title),
         };
       });

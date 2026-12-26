@@ -4,7 +4,8 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import type { OmpServiceAccount } from "@t3tools/client-runtime/ompLoginAccounts";
-import type { OmpLoginProvider, OmpLoginState, ServerProvider } from "@t3tools/contracts";
+import type { OmpLoginProvider, OmpLoginState } from "@t3tools/contracts/acpRegistry";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 

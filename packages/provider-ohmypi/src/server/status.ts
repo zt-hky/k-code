@@ -1,11 +1,13 @@
-import {
-  type AcpRegistryOperationError,
-  type AcpRegistryProbeModel,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import type {
+  AcpRegistryOperationError,
+  AcpRegistryProbeModel,
+} from "@t3tools/contracts/acpRegistry";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProvider,
+  ServerProviderAuth,
+  ServerProviderModel,
+} from "@t3tools/contracts/server";
 import type {
   AcpRegistryConfigurationProbeResult,
   AcpRegistryLiveConfiguration,
@@ -187,6 +189,8 @@ function buildOhMyPiSnapshotBase(input: OhMyPiSnapshotInput): ServerProvider {
     showInteractionModeToggle: true,
     modelProviderLogin: true,
     mcpManagement: true,
+    agentControl: true,
+    accountSync: true,
     slashCommands: input.probe?.slashCommands ?? [],
     skills: input.probe?.skills ?? [],
   } satisfies Partial<ServerProvider>;

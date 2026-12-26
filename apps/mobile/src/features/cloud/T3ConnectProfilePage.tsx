@@ -6,7 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -17,7 +17,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
 import { Menu } from "../../components/ui/Menu";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -46,10 +46,14 @@ function endpointLabel(
     : resolve(msg("Activity publishing only"));
 }
 
-function confirmDeregister(environment: RelayClientEnvironmentRecord, onConfirm: () => void) {
+function confirmDeregister(
+  m: MessageResolver,
+  environment: RelayClientEnvironmentRecord,
+  onConfirm: () => void,
+) {
   const title = m(msg("Deregister server?"));
   const message = m(
-    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "T3 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "K-code Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
   );
   Dialog.confirm({
     title,
@@ -178,7 +182,7 @@ Trace ID: ${{ traceId }}`
       {environmentsState.error ? (
         <>
           <ClerkRow
-            title={gt`Could not load ${{ product: "T3 Connect" }} environments`}
+            title={gt`Could not load ${{ product: "K-code Connect" }} environments`}
             subtitle={environmentsState.error}
           />
           {errorTraceId ? (
@@ -215,7 +219,7 @@ Trace ID: ${{ traceId }}`
                     actions={environmentMenuActions}
                     isAnchoredToRight
                     onPressAction={() =>
-                      confirmDeregister(environment, () => void handleDeregister(environment))
+                      confirmDeregister(m, environment, () => void handleDeregister(environment))
                     }
                   >
                     <Pressable
@@ -242,7 +246,7 @@ Trace ID: ${{ traceId }}`
       ) : (
         <ClerkRow
           title={gt`No servers registered`}
-          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "T3 Connect" }}.`}
+          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "K-code Connect" }}.`}
         />
       )}
 
@@ -255,8 +259,8 @@ Trace ID: ${{ traceId }}`
 
 function ClerkSectionHeader(props: { readonly children: string }) {
   return (
-    <Text className="min-h-4 border-b border-clerk-border px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted uppercase">
-      {props.children}
+    <Text className="min-h-4 border-b border-clerk-border px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted">
+      {props.children.toUpperCase()}
     </Text>
   );
 }

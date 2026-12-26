@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
@@ -14,7 +14,7 @@ export const contextWindowDialogThreadKeyAtom = Atom.make<string | null>(null).p
   Atom.withLabel("context-window:dialog-thread"),
 );
 
-/** Whether thread details shows the context breakdown; it stays as set across threads. */
+/** Whether the Context row's hover card shows the breakdown; it stays as set across threads. */
 export const contextBreakdownExpandedAtom = Atom.make(false).pipe(
   Atom.keepAlive,
   Atom.withLabel("context-window:breakdown-expanded"),

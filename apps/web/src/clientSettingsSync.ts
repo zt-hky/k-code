@@ -5,7 +5,7 @@ import {
   type ClientSettingsPatch,
   type ClientSettingsSyncSnapshot,
   type SyncedClientSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { stableStringify } from "@t3tools/shared/relaySigning";
 
 /** Keeps only the keys that sync through the server; the rest stay on this device. */

@@ -1,14 +1,12 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  isUnconfiguredDefaultInstanceEnabled,
-  ProviderInstanceId,
   resolveProviderInstanceEnabled,
-  SecretProviderId,
   SecretProviderKind,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -36,7 +34,6 @@ describe("deriveProviderInstanceConfigMap", () => {
 
     expect(instance).toEqual({ driver: ProviderDriverKind.make("ohmypi") });
     expect(resolveProviderInstanceEnabled(instance!)).toBe(true);
-    expect(isUnconfiguredDefaultInstanceEnabled(ProviderInstanceId.make("ohmypi"))).toBe(true);
     // Providers that need a binary the user chose stay off until added.
     expect(resolveProviderInstanceEnabled(merged[ProviderInstanceId.make("cursor")]!)).toBe(false);
   });

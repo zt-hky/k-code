@@ -543,7 +543,7 @@ describe("omp live session state", () => {
         { flag: "a" },
       );
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 1_005 } });
+      expect((yield* read("s1"))?.contextUsage).toEqual({ usedTokens: 1_005 });
 
       // omp's own anchor wins over the request's token counts.
       yield* fileSystem.writeFileString(
@@ -552,7 +552,7 @@ describe("omp live session state", () => {
         { flag: "a" },
       );
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 4_520 } });
+      expect((yield* read("s1"))?.contextUsage).toEqual({ usedTokens: 4_520 });
 
       // A compaction leaves the earlier size stale until the next reply.
       yield* fileSystem.writeFileString(file, `{"type":"compaction","summary":"s"}\n`, {
@@ -566,7 +566,43 @@ describe("omp live session state", () => {
         { flag: "a" },
       );
       yield* TestClock.adjust("1 second");
-      expect(yield* read("s1")).toEqual({ contextUsage: { usedTokens: 310 } });
+      expect((yield* read("s1"))?.contextUsage).toEqual({ usedTokens: 310 });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("counts the tokens replies and finished tasks add after the first read", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, agentDir, file } = yield* setup;
+      yield* fileSystem.writeFileString(
+        file,
+        `{"type":"session"}\n${assistant({ input: 9_000, output: 9_000 })}`,
+      );
+      const read = makeOmpLiveSessionStateReader({ fileSystem, path, agentDir });
+      expect((yield* read("s1"))?.sessionTokens).toBeUndefined();
+
+      const task = (toolName: string) =>
+        `${JSON.stringify({
+          type: "message",
+          message: {
+            role: "toolResult",
+            toolName,
+            details: { usage: { input: 1, output: 2, cacheRead: 30, cacheWrite: 4 } },
+          },
+        })}\n`;
+      yield* fileSystem.writeFileString(
+        file,
+        `${assistant({ input: 5, output: 50, cacheRead: 700, cacheWrite: 60, reasoningTokens: 20 })}${task("task")}${task("read")}`,
+        { flag: "a" },
+      );
+      yield* TestClock.adjust("1 second");
+      expect((yield* read("s1"))?.sessionTokens).toEqual({
+        totalTokens: 852,
+        inputTokens: 6,
+        outputTokens: 52,
+        cachedReadTokens: 730,
+        cachedWriteTokens: 64,
+        thoughtTokens: 20,
+      });
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 

@@ -9,7 +9,8 @@ const TICK_MILLIS = 500;
 const CHARS_PER_UNIT = 4;
 const UNITS_PER_NEW_ENTRY = 24;
 const IDLE_RATE = 0.75;
-const MAX_RATE = 2.4;
+// Loops are stepped, so a higher rate also draws more frames per second.
+const MAX_RATE = 1.6;
 /** Units per second at which the tempo doubles over idle; streaming prose runs about 40-80. */
 const UNITS_FOR_DOUBLE = 60;
 const SMOOTHING = 0.35;

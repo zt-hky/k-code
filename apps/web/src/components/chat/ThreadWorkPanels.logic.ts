@@ -1,5 +1,8 @@
 import { isTerminalSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2PlanStep, OrchestrationV2Subagent } from "@t3tools/contracts";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 
 const TODO_WINDOW_SIZE = 5;
 

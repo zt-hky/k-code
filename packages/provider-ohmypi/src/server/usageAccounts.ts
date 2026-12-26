@@ -1,15 +1,14 @@
-import {
-  ProviderDriverKind,
-  type ServerProviderUsageAccount,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderAccountAccess,
+  ServerProviderUsageAccount,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { ompCredentialPinHash } from "./credentialPin.ts";
-
-export const OMP_USAGE_METHOD = "_omp/usage";
 
 const OmpUsageWindow = Schema.Struct({
   id: Schema.String,
@@ -38,11 +37,34 @@ const OmpUsageReport = Schema.Struct({
   resetCredits: Schema.optional(Schema.Struct({ availableCount: Schema.Number })),
 });
 
-const OmpUsageResponse = Schema.Struct({ reports: Schema.Array(Schema.Unknown) });
+// `omp usage --json` carries the stored accounts that have no report beside the reports.
+const OmpUsageResponse = Schema.Struct({
+  reports: Schema.Array(Schema.Unknown),
+  generatedAt: Schema.optional(Schema.Number),
+  accountsWithoutUsage: Schema.optional(Schema.Array(Schema.Unknown)),
+  orgPolicyRejectedAccounts: Schema.optional(Schema.Array(Schema.Unknown)),
+  disabledCredentials: Schema.optional(Schema.Array(Schema.Unknown)),
+});
+
+// A stored account without a report: blocked by its organization, unreadable, or signed out.
+const OmpStoredAccount = Schema.Struct({
+  provider: Schema.NonEmptyString,
+  type: Schema.optional(Schema.String),
+  email: Schema.optional(Schema.String),
+  accountId: Schema.optional(Schema.String),
+  projectId: Schema.optional(Schema.String),
+  orgId: Schema.optional(Schema.String),
+  orgName: Schema.optional(Schema.String),
+  blockedUntilMs: Schema.optional(Schema.Number),
+  usageAuthRejected: Schema.optional(Schema.Number),
+  cause: Schema.optional(Schema.String),
+});
+type StoredAccount = typeof OmpStoredAccount.Type;
 
 const decodeResponse = Schema.decodeUnknownOption(OmpUsageResponse);
 const decodeReport = Schema.decodeUnknownOption(OmpUsageReport);
 const decodeLimit = Schema.decodeUnknownOption(OmpUsageLimit);
+const decodeStoredAccount = Schema.decodeUnknownOption(OmpStoredAccount);
 
 const UPSTREAM_DRIVERS: Readonly<Record<string, string>> = {
   anthropic: "claudeAgent",
@@ -65,6 +87,18 @@ const WINDOW_KINDS: Readonly<Record<string, ServerProviderUsageWindow["kind"]>> 
   "30d": "monthly",
 };
 
+const ACCESS_RANK: Readonly<Record<ServerProviderAccountAccess["state"], number>> = {
+  org_rejected: 3,
+  sign_in_needed: 2,
+  no_usage: 1,
+};
+
+const ACCESS_MESSAGES: Readonly<Record<ServerProviderAccountAccess["state"], string>> = {
+  org_rejected: "Its organization refuses this account, so Oh My Pi skips it until it retries.",
+  sign_in_needed: "The provider revoked this sign-in.",
+  no_usage: "Signed in, but its limits could not be read.",
+};
+
 const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
 
 const metadataText = (
@@ -76,6 +110,11 @@ const metadataText = (
     if (typeof value === "string" && value.trim().length > 0) return value.trim();
   }
   return undefined;
+};
+
+const lower = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim().toLowerCase();
+  return trimmed === "" ? undefined : trimmed;
 };
 
 const isoFromMs = (value: number | undefined): string | undefined =>
@@ -117,7 +156,48 @@ function toWindow(limit: typeof OmpUsageLimit.Type): ServerProviderUsageWindow |
   };
 }
 
-/** Malformed reports or limits are skipped so one bad upstream cannot hide the others. */
+/** A credential id omp reports in a report's metadata, when it does. */
+function metadataCredentialId(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): number | undefined {
+  const raw = metadata?.credentialId;
+  const value = typeof raw === "string" ? Number(raw) : raw;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+interface AccountRecord {
+  readonly account: ServerProviderUsageAccount;
+  readonly email: string | undefined;
+  readonly accountId: string | undefined;
+  readonly orgId: string | undefined;
+}
+
+/** The account a stored one is, or undefined when none or several could be. */
+function findRecord(
+  records: ReadonlyArray<AccountRecord>,
+  stored: StoredAccount,
+  pin: string | undefined,
+): AccountRecord | undefined {
+  const email = lower(stored.email);
+  const accountId = lower(stored.accountId);
+  const orgId = lower(stored.orgId);
+  const candidates = records.filter(
+    (record) =>
+      record.account.nativeProvider === stored.provider &&
+      ((pin !== undefined && record.account.credentialPin === pin) ||
+        (accountId !== undefined && lower(record.accountId) === accountId) ||
+        (email !== undefined && record.email === email)),
+  );
+  if (candidates.length === 1) return candidates[0];
+  const sameOrg = candidates.filter((record) => orgId !== undefined && record.orgId === orgId);
+  return sameOrg.length === 1 ? sameOrg[0] : undefined;
+}
+
+/**
+ * Every stored OAuth account: those with a report carry their windows; those blocked by their
+ * organization, signed out, or unreadable stay listed with `access` saying why. Malformed reports
+ * or limits are skipped so one bad upstream cannot hide the others.
+ */
 export function ompUsageToAccounts(
   response: unknown,
   fallbackDriver: ProviderDriverKind,
@@ -126,9 +206,15 @@ export function ompUsageToAccounts(
   const decoded = decodeResponse(response);
   if (Option.isNone(decoded)) return [];
   const seen = new Map<string, number>();
-  return decoded.value.reports.flatMap((rawReport): ServerProviderUsageAccount[] => {
+  const uniqueId = (base: string) => {
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence === 0 ? base : `${base}#${occurrence}`;
+  };
+  const records: Array<AccountRecord> = [];
+  for (const rawReport of decoded.value.reports) {
     const report = decodeReport(rawReport);
-    if (Option.isNone(report)) return [];
+    if (Option.isNone(report)) continue;
     const { provider, metadata } = report.value;
     // One shared allowance (e.g. Antigravity's "Claude & GPT") is reported once per model family.
     const sharedGroups = new Set<string>();
@@ -145,27 +231,31 @@ export function ompUsageToAccounts(
     });
     const email = metadataText(metadata, "email");
     const nativeAccountId = metadataText(metadata, "accountId");
-    const identity = nativeAccountId ?? email;
+    const orgId = metadataText(metadata, "orgId");
     const credentialPin = ompCredentialPinHash(provider, {
       accountId: nativeAccountId,
       email,
-      orgId: metadataText(metadata, "orgId"),
+      orgId,
       projectId: metadataText(metadata, "projectId"),
     });
-    const base = `${provider}:${identity ?? "default"}`;
-    const occurrence = seen.get(base) ?? 0;
-    seen.set(base, occurrence + 1);
     const plan = metadataText(metadata, "subscriptionPlan", "plan", "planType", "orgName");
+    const organization = metadataText(metadata, "orgName", "organization");
+    const credentialId = metadataCredentialId(metadata);
     const credits = report.value.resetCredits;
     const upstreamDriver = UPSTREAM_DRIVERS[provider];
-    return [
-      {
-        id: occurrence === 0 ? base : `${base}#${occurrence}`,
+    records.push({
+      email: lower(email),
+      accountId: nativeAccountId,
+      orgId: lower(orgId),
+      account: {
+        id: uniqueId(`${provider}:${nativeAccountId ?? email ?? "default"}`),
         driver: upstreamDriver ? ProviderDriverKind.make(upstreamDriver) : fallbackDriver,
         nativeProvider: provider,
         ...(UPSTREAM_LABELS[provider] ? { nativeProviderLabel: UPSTREAM_LABELS[provider] } : {}),
         ...(nativeAccountId ? { nativeAccountId } : {}),
         ...(credentialPin ? { credentialPin } : {}),
+        ...(credentialId === undefined ? {} : { credentialId }),
+        ...(organization ? { organization } : {}),
         ...(email ? { email } : {}),
         ...(plan ? { plan } : {}),
         usageLimits: {
@@ -176,6 +266,120 @@ export function ompUsageToAccounts(
             : {}),
         },
       },
-    ];
+    });
+  }
+
+  const checkedAt = isoFromMs(decoded.value.generatedAt) ?? DateTime.formatIso(now);
+  const addStored = (
+    rawAccounts: ReadonlyArray<unknown> | undefined,
+    classify: (stored: StoredAccount) => ServerProviderAccountAccess | undefined,
+  ) => {
+    for (const raw of rawAccounts ?? []) {
+      const stored = decodeStoredAccount(raw);
+      if (Option.isNone(stored) || stored.value.type === "api_key") continue;
+      const value = stored.value;
+      const access = classify(value);
+      if (access === undefined) continue;
+      const email = value.email?.trim() || undefined;
+      const nativeAccountId = value.accountId?.trim() || undefined;
+      const pin = ompCredentialPinHash(value.provider, {
+        accountId: nativeAccountId,
+        email,
+        orgId: value.orgId?.trim() || undefined,
+        projectId: value.projectId?.trim() || undefined,
+      });
+      const existing = findRecord(records, value, pin);
+      if (existing !== undefined) {
+        const current = existing.account.access;
+        if (current === undefined || ACCESS_RANK[access.state] > ACCESS_RANK[current.state]) {
+          records[records.indexOf(existing)] = {
+            ...existing,
+            account: { ...existing.account, access },
+          };
+        }
+        continue;
+      }
+      const organization = value.orgName?.trim() || undefined;
+      const upstreamDriver = UPSTREAM_DRIVERS[value.provider];
+      records.push({
+        email: lower(email),
+        accountId: nativeAccountId,
+        orgId: lower(value.orgId),
+        account: {
+          id: uniqueId(
+            `${value.provider}:${nativeAccountId ?? email ?? "default"}${value.orgId ? `:${value.orgId}` : ""}`,
+          ),
+          driver: upstreamDriver ? ProviderDriverKind.make(upstreamDriver) : fallbackDriver,
+          nativeProvider: value.provider,
+          ...(UPSTREAM_LABELS[value.provider]
+            ? { nativeProviderLabel: UPSTREAM_LABELS[value.provider] }
+            : {}),
+          ...(nativeAccountId ? { nativeAccountId } : {}),
+          ...(pin ? { credentialPin: pin } : {}),
+          ...(organization ? { organization } : {}),
+          ...(email ? { email } : {}),
+          access,
+          usageLimits: { checkedAt, windows: [] },
+        },
+      });
+    }
+  };
+  const decide = (
+    state: ServerProviderAccountAccess["state"],
+    retryAtMs?: number,
+  ): ServerProviderAccountAccess => {
+    const retryAt = isoFromMs(retryAtMs);
+    return { state, ...(retryAt ? { retryAt } : {}), message: ACCESS_MESSAGES[state] };
+  };
+  addStored(decoded.value.orgPolicyRejectedAccounts, (stored) =>
+    decide("org_rejected", stored.blockedUntilMs),
+  );
+  // Managed MCP server logins are not model accounts, and replaced or deleted ones are not lost.
+  addStored(decoded.value.disabledCredentials, (stored) =>
+    stored.provider.startsWith("mcp_oauth:") ||
+    /^(replaced by|deleted by user)/i.test(stored.cause ?? "")
+      ? undefined
+      : decide("sign_in_needed"),
+  );
+  addStored(decoded.value.accountsWithoutUsage, (stored) =>
+    decide(stored.usageAuthRejected === undefined ? "no_usage" : "sign_in_needed"),
+  );
+  return records.map((record) => record.account);
+}
+
+interface LoginAccountsOfProvider {
+  readonly providerId: string;
+  readonly accounts?: ReadonlyArray<{
+    readonly credentialId: number;
+    readonly email?: string | undefined;
+    readonly label?: string | undefined;
+  }>;
+}
+
+/**
+ * Names the stored credential behind each account, matching omp's sign-in list by email and, when
+ * one email holds several, by organization or plan. An ambiguous account stays without an id.
+ */
+export function withCredentialIds(
+  accounts: ReadonlyArray<ServerProviderUsageAccount>,
+  providers: ReadonlyArray<LoginAccountsOfProvider>,
+): ReadonlyArray<ServerProviderUsageAccount> {
+  return accounts.map((account) => {
+    const email = lower(account.email);
+    if (account.credentialId !== undefined || email === undefined) return account;
+    const stored = providers.find((provider) => provider.providerId === account.nativeProvider);
+    const sameEmail = (stored?.accounts ?? []).filter((entry) => lower(entry.email) === email);
+    let match = sameEmail.length === 1 ? sameEmail[0] : undefined;
+    if (sameEmail.length > 1) {
+      const names = [lower(account.organization), lower(account.plan)].filter(
+        (name) => name !== undefined,
+      );
+      const byLabel = sameEmail.filter((entry) => {
+        const label = lower(entry.label);
+        return label !== undefined && names.includes(label);
+      });
+      match = byLabel.length === 1 ? byLabel[0] : undefined;
+    }
+    return match === undefined ? account : { ...account, credentialId: match.credentialId };
   });
 }

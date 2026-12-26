@@ -12,16 +12,17 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord, RelayHostRequest } from "@t3tools/contracts/relay";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { copyText } from "../../platform/native.ts";
-import { relativeTime } from "../home/threadRowStatus.ts";
+import { formatRelativeTimeSentence, requestedAgo } from "@t3tools/client-runtime/relative-time";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 import {
   decideManagedRelayHostRequestCommand,
@@ -76,7 +77,7 @@ function useManagedRelayEnvironments() {
   };
 }
 
-const accountSheetOpenAtom = Atom.make(false).pipe(
+export const accountSheetOpenAtom = Atom.make(false).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:t3-connect:account-sheet-open"),
 );
@@ -145,7 +146,7 @@ function HostRequestRows() {
         color={theme.clerkForegroundMuted}
         layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
       >
-        {m(msg("Machines waiting to join")).toLocaleUpperCase()}
+        {m(msg("Machines waiting to join")).toUpperCase()}
       </Text>
       <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
       {requests.error !== null ? (
@@ -158,6 +159,7 @@ function HostRequestRows() {
         const code = verifiedHostRequestCode(request);
         const observed = hostRequestObservedLabel(request);
         const { hostName, platform, arch, version } = request.reported;
+        const requested = formatRelativeTimeSentence(request.createdAt, requestedAgo, m, now);
         return (
           <ClerkCell key={request.requestId}>
             <View layout={{ flex: 1, gap: 4 }}>
@@ -172,11 +174,11 @@ function HostRequestRows() {
               {muted(
                 "reported",
                 m(
-                  msg`Reported: ${{ platform }} ${{ arch }}, ${{ product: "T3 Code" }} ${{ version }}`,
+                  msg`Reported: ${{ platform }} ${{ arch }}, ${{ product: "K-code" }} ${{ version }}`,
                 ),
               )}
               {observed ? muted("observed", m(msg`Seen from ${{ observed }}`)) : null}
-              {muted("age", m(msg`Requested ${{ time: relativeTime(request.createdAt, now, m) }}`))}
+              {requested ? muted("age", requested) : null}
               {code ? (
                 <>
                   <Text
@@ -294,7 +296,7 @@ Trace ID: ${{ traceId }}`)
     const confirmed = await confirmAlert({
       title: mNow(msg("Deregister server?")),
       message: mNow(
-        msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "T3 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+        msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "K-code Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
       ),
       confirmTitle: mNow(msg("Deregister")),
       destructive: true,
@@ -319,7 +321,7 @@ Trace ID: ${{ traceId }}`)
     rows.push(
       <ClerkRow
         key="error"
-        title={m(msg`Could not load ${{ product: "T3 Connect" }} environments`)}
+        title={m(msg`Could not load ${{ product: "K-code Connect" }} environments`)}
         subtitle={environmentsState.error}
       />,
     );
@@ -348,7 +350,7 @@ Trace ID: ${{ traceId }}`)
         key="empty"
         title={m(msg("No servers registered"))}
         subtitle={m(
-          msg`Link a server from its local Settings to reach it through ${{ product: "T3 Connect" }}.`,
+          msg`Link a server from its local Settings to reach it through ${{ product: "K-code Connect" }}.`,
         )}
       />,
     );
@@ -402,7 +404,7 @@ Trace ID: ${{ traceId }}`)
           color={theme.clerkForegroundMuted}
           layout={{ paddingLeft: 24, paddingRight: 24, paddingTop: 32, paddingBottom: 16 }}
         >
-          {m(msg("Registered servers")).toLocaleUpperCase()}
+          {m(msg("Registered servers")).toUpperCase()}
         </Text>
         <View layout={{ height: 1 }} style={{ background: theme.clerkBorder }} />
       </View>

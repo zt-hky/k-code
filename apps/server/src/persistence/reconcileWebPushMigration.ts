@@ -3,11 +3,29 @@ import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /** The fork's only migration; it stays after upstream's last id so upstream ids are never skipped. */
-export const WEB_PUSH_MIGRATION_ID = 136;
+export const WEB_PUSH_MIGRATION_ID = 187;
 
-// Earlier fork builds recorded Web Push at an id upstream later took (73, then 74, 78, 80, 86, 117, then 127). The migrator
-// skips every id up to the highest recorded one, so forget that stale row while it is still the
-// newest: the migrator then runs upstream's ids from there and Web Push again (CREATE IF NOT EXISTS).
+const WEB_PUSH_MIGRATION_NAME = "WebPushSubscriptions";
+
+type MigrationRow = { readonly id: number; readonly name: string };
+
+// Earlier fork builds recorded Web Push at an id upstream later took (73, then 74, 78, 80, 86, 117,
+// 127, then 136). The migrator skips every id up to the highest recorded one, so forget that stale
+// row while it is still the newest: the migrator then runs upstream's ids from there and Web Push
+// again at its current id (CREATE IF NOT EXISTS keeps the subscriptions).
+
+/** The history with a stale Web Push row dropped, or the same array when there is none. */
+export function reconciledWebPushHistory(
+  history: ReadonlyArray<MigrationRow>,
+): ReadonlyArray<MigrationRow> {
+  const newest = history.at(-1);
+  return newest !== undefined &&
+    newest.name === WEB_PUSH_MIGRATION_NAME &&
+    newest.id < WEB_PUSH_MIGRATION_ID
+    ? history.slice(0, -1)
+    : history;
+}
+
 export const reconcileWebPushMigration = Effect.fn("reconcileWebPushMigration")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const findStaleId = Effect.gen(function* () {
@@ -17,7 +35,7 @@ export const reconcileWebPushMigration = Effect.fn("reconcileWebPushMigration")(
     if (tables.length === 0) return undefined;
     const stale = yield* sql<{ readonly migration_id: number }>`
       SELECT migration_id FROM effect_sql_migrations
-      WHERE name = 'WebPushSubscriptions' AND migration_id < ${WEB_PUSH_MIGRATION_ID}
+      WHERE name = ${WEB_PUSH_MIGRATION_NAME} AND migration_id < ${WEB_PUSH_MIGRATION_ID}
     `;
     return stale[0]?.migration_id;
   });
@@ -38,7 +56,7 @@ export const reconcileWebPushMigration = Effect.fn("reconcileWebPushMigration")(
       }
       yield* sql`
         DELETE FROM effect_sql_migrations
-        WHERE migration_id = ${staleId} AND name = 'WebPushSubscriptions'
+        WHERE migration_id = ${staleId} AND name = ${WEB_PUSH_MIGRATION_NAME}
       `;
     }),
   );

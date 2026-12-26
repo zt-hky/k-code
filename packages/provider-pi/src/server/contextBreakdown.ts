@@ -1,4 +1,4 @@
-import type { ContextWindowBreakdownEntry } from "@t3tools/contracts";
+import type { ContextWindowBreakdownEntry } from "@t3tools/contracts/providerRuntime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

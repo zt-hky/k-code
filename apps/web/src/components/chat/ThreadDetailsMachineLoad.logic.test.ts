@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { machineLoadTone } from "./ThreadDetailsMachineLoad.logic";
+import { machineLoadTone } from "@t3tools/client-runtime/host-storage";
 
 const GIB = 1024 ** 3;
 

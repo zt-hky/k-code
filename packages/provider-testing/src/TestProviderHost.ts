@@ -1,10 +1,9 @@
 import {
   ChatAttachmentId,
-  DEFAULT_SERVER_SETTINGS,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import {
   noCompatibilityPolicy,
   type ProviderCompatibilityLookup,

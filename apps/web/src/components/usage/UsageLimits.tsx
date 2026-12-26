@@ -1,13 +1,13 @@
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
-  UsageProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import { ServerProvider } from "@t3tools/contracts/server";
+import { UsageProviderKind } from "@t3tools/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
@@ -41,6 +41,8 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
+import { LimitsViewToggle, UsageAccounts } from "./UsageAccounts";
+import type { UsagePagePreferences } from "./usagePagePreferences";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -285,16 +287,16 @@ export function useResetCredit(environmentId: EnvironmentId) {
   // Kept after close so the dialog's text survives its exit animation.
   const [choice, setChoice] = useState<ResetCreditChoice | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const redeem = async () => {
     setConfirming(false);
     if (!choice || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-    setBusy(true);
+    setBusyKey(choice.key);
     setStatus(null);
     const result = await consume({ environmentId, input: choice.input });
-    setBusy(false);
+    setBusyKey(null);
     if (result._tag === "Success") {
       setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
       return;
@@ -308,7 +310,16 @@ export function useResetCredit(environmentId: EnvironmentId) {
     setConfirming(true);
   };
 
-  return { canManageProviders, choice, confirming, setConfirming, confirm, busy, status, redeem };
+  return {
+    canManageProviders,
+    choice,
+    confirming,
+    setConfirming,
+    confirm,
+    busyKey,
+    status,
+    redeem,
+  };
 }
 
 /** Require confirmation because redemption spends credits. Mount outside popovers, which stack above
@@ -359,8 +370,16 @@ export function ResetCredits({
   readonly credits: ServerProviderResetCredits;
   readonly now: number;
 }) {
-  const { canManageProviders, choice, confirming, setConfirming, confirm, busy, status, redeem } =
-    useResetCredit(environmentId);
+  const {
+    canManageProviders,
+    choice,
+    confirming,
+    setConfirming,
+    confirm,
+    busyKey,
+    status,
+    redeem,
+  } = useResetCredit(environmentId);
   const gt = useGT();
   const m = useMessages();
   if (credits.availableCount === 0 && status === null) return null;
@@ -373,10 +392,10 @@ export function ResetCredits({
             <Button
               size="xs"
               variant="outline"
-              disabled={busy || !canManageProviders}
+              disabled={busyKey !== null || !canManageProviders}
               onClick={() => confirm(choice)}
             >
-              {busy ? gt`Using…` : choice.actionLabel}
+              {busyKey === choice.key ? gt`Using…` : choice.actionLabel}
             </Button>
           ) : null}
         </div>
@@ -398,10 +417,14 @@ export function UsageLimitsSection({
   selectedEnvironmentIds,
   hiddenProviders,
   now,
+  preferences,
+  onPreferencesChange,
 }: {
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
+  readonly preferences: UsagePagePreferences;
+  readonly onPreferencesChange: (patch: Partial<UsagePagePreferences>) => void;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
@@ -444,5 +467,57 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  const view = preferences.limitsView ?? "accounts";
+  if (view === "accounts") {
+    return (
+      <UsageAccounts
+        presentations={selected}
+        hiddenDrivers={hiddenDrivers}
+        now={now}
+        view={view}
+        onViewChange={(limitsView) => onPreferencesChange({ limitsView })}
+        sort={preferences.limitsSort ?? "attention"}
+        onSortChange={(limitsSort) => onPreferencesChange({ limitsSort })}
+        density={preferences.limitsDensity ?? "comfortable"}
+        onDensityChange={(limitsDensity) => onPreferencesChange({ limitsDensity })}
+      />
+    );
+  }
+  // Accounts their organization refuses are not capacity, so combined totals leave them out.
+  const pooled = new Map(
+    [...selected].map(([id, presentation]) => {
+      const config = presentation.serverConfig;
+      if (config === null) return [id, presentation] as const;
+      return [
+        id,
+        {
+          ...presentation,
+          serverConfig: {
+            ...config,
+            providers: config.providers.map((provider) =>
+              provider.usageLimitAccounts
+                ? {
+                    ...provider,
+                    usageLimitAccounts: provider.usageLimitAccounts.filter(
+                      (account) => account.access === undefined,
+                    ),
+                  }
+                : provider,
+            ),
+          },
+        },
+      ] as const;
+    }),
+  );
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex">
+        <LimitsViewToggle
+          view={view}
+          onViewChange={(limitsView) => onPreferencesChange({ limitsView })}
+        />
+      </div>
+      <UsageLimitsPooled presentations={pooled} now={now} />
+    </div>
+  );
 }

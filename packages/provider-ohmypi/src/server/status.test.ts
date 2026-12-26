@@ -1,9 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  AcpRegistryOperationError,
-  AcpRegistryProbeResult,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { AcpRegistryOperationError, AcpRegistryProbeResult } from "@t3tools/contracts/acpRegistry";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 
 import { OhMyPiSettings } from "../settings.ts";

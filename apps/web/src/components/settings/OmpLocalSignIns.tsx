@@ -1,4 +1,6 @@
-import type { EnvironmentId, OmpLoginProvider, ProviderInstanceId } from "@t3tools/contracts";
+import type { OmpLoginProvider } from "@t3tools/contracts/acpRegistry";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useEffect, useRef, useState } from "react";
 
 import { reportAcpFailure } from "../../hooks/useAcpNativeSessions";

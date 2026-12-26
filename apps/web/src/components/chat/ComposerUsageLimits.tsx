@@ -1,10 +1,11 @@
-import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { GaugeIcon } from "lucide-react";
+import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { CheckIcon, GaugeIcon, PinIcon } from "lucide-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -13,13 +14,19 @@ import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { isPinnableAccount, sessionPinCommandText } from "@t3tools/client-runtime/sessionPin";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import {
+  accountSelector,
+  findChosenAccount,
+  isPinnableAccount,
+} from "@t3tools/client-runtime/sessionPin";
 
 export interface UsageLimitsPin {
-  /** Upstream provider of the thread's current model; only its accounts can be pinned. */
+  /** Upstream provider of the thread's current model; only its accounts can be chosen. */
   readonly upstream: string | null;
-  readonly disabled: boolean;
-  readonly onPin: (commandText: string) => void;
+  /** The email or account id the thread uses now. */
+  readonly selected: string | undefined;
+  readonly onChoose: (selector: string) => void;
 }
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
@@ -61,7 +68,7 @@ export function usageLimitsBannerItem(
   environmentId: EnvironmentId,
   onDismiss: () => void,
   pin?: UsageLimitsPin,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const [first] = report.accounts;
   const single = report.accounts.length === 1 && first ? first : null;
@@ -108,7 +115,7 @@ export function modelFallbackBannerItem(
     readonly onUseDefault: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fallback-model",
@@ -136,6 +143,37 @@ export function modelFallbackBannerItem(
     dismissLabel: resolve(msg("Dismiss fallback model notice")),
     onDismiss,
   };
+}
+
+function UseAccountButton({
+  selected,
+  onChoose,
+}: {
+  readonly selected: boolean;
+  readonly onChoose: () => void;
+}) {
+  const gt = useGT();
+  const label = selected ? gt`Used by this thread` : gt`Use for this thread`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="self-start"
+            aria-label={label}
+            aria-pressed={selected}
+            disabled={selected}
+            onClick={onChoose}
+          />
+        }
+      >
+        {selected ? <CheckIcon aria-hidden /> : <PinIcon aria-hidden />}
+      </TooltipTrigger>
+      <TooltipPopup>{label}</TooltipPopup>
+    </Tooltip>
+  );
 }
 
 function UsageLimitsBannerBody({
@@ -177,15 +215,10 @@ function UsageLimitsBannerBody({
                 />
               )}
               {pin && isPinnableAccount(account, pin.upstream) ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="self-start"
-                  disabled={pin.disabled}
-                  onClick={() => pin.onPin(sessionPinCommandText(account))}
-                >
-                  <T>Pin to thread</T>
-                </Button>
+                <UseAccountButton
+                  selected={findChosenAccount([account], pin.upstream, pin.selected) !== undefined}
+                  onChoose={() => pin.onChoose(accountSelector(account)!)}
+                />
               ) : null}
               {externalUsage ? (
                 <Button

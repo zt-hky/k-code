@@ -30,7 +30,9 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Agent effects
 
-While an agent works, the composer glows, the Thinking and Working labels flow through a color palette, and a running subagent (in the thread and in the agent hub) shows the same colors circling its avatar or status icon. **Settings → Appearance → Agent effects** shows a live preview and turns them off or sets the palette, how far the glow spreads, how much color shows inside the composer, edge width, speed, the label style (flowing colors, a short sweep like Oh My Pi's, a scanner, a shimmer, a color pulse, a soft breathe, or still colors), and how a running subagent moves (a comet, an orbiting dot, twin comets, a spinning ring, or a pulse). With **Follow the agent's pace** on, the colors move faster while the agent streams text or calls tools and slow down while it waits. These settings belong to the device. With OS reduced motion on, the colors stay still.
+While an agent works, one light passes along the composer's edge, an animated mark sits beside the Thinking and Working labels, a soft shimmer crosses those labels, and an arc circles a running subagent's avatar or status icon, in the thread and in the agent hub. Everything is drawn in one color, which follows your theme unless you pick another.
+
+**Settings → Appearance → Agent effects** keeps a live preview in view while you change things, and each list shows its options running. Start from a preset (K-code, Claude-like, Gemini-like, Minimal, Playful, Terminal, or Off), then change the color, what the composer does, the working mark, the status words (including your own), how the word moves, the labels, running subagents, and how streaming text arrives. **Advanced** holds the glow, the line width, the speed, and whether the effects follow the agent's pace. These apply to web and desktop. The composer's light rests while another window has the focus, and all motion stops when your system asks for reduced motion. Choices saved in an earlier version move to the nearest current option.
 
 ## Custom themes
 
@@ -47,7 +49,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle K-code for you (for example, "give K-code a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle K-code for you (for example, "give K-code a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance** (mobile: **Settings → Thread rows**) win.
 
 ## Environment themes
 

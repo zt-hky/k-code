@@ -1,5 +1,5 @@
 import type { SDKControlGetContextUsageResponse } from "@anthropic-ai/claude-agent-sdk";
-import type { ContextWindowBreakdown } from "@t3tools/contracts";
+import type { ContextWindowBreakdown } from "@t3tools/contracts/providerRuntime";
 
 /** What a `get_context_usage` answer says about the context window, in K-code's terms. */
 export interface ClaudeContextUsageReading {

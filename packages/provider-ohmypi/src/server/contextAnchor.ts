@@ -1,5 +1,7 @@
 import * as NodeBuffer from "node:buffer";
 
+import type * as EffectAcpSchema from "effect-acp/schema";
+
 const USAGE_MARKER = NodeBuffer.Buffer.from('"usage"');
 const COMPACTION_MARKER = NodeBuffer.Buffer.from('"type":"compaction"');
 const NEWLINE = 0x0a;
@@ -66,3 +68,53 @@ export function scanOmpContextTokens(bytes: Uint8Array): number | null | undefin
   if (buffer.indexOf(COMPACTION_MARKER, anchorEnd) >= 0) return null;
   return tokens;
 }
+
+/**
+ * Adds the model usage recorded in a chunk of complete session-file lines to `total`, counting what
+ * omp's own ledger counts: assistant replies, and the usage a finished task reports.
+ */
+export function addOmpTokenUsage(
+  total: EffectAcpSchema.Usage | undefined,
+  bytes: Uint8Array,
+): EffectAcpSchema.Usage | undefined {
+  const buffer = NodeBuffer.Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let sum = total;
+  let at = buffer.indexOf(USAGE_MARKER);
+  while (at >= 0) {
+    const newline = buffer.indexOf(NEWLINE, at);
+    const end = newline < 0 ? buffer.length : newline;
+    const usage = ompLineUsage(
+      textDecoder.decode(buffer.subarray(buffer.lastIndexOf(NEWLINE, at) + 1, end)),
+    );
+    if (usage !== undefined) {
+      const count = (key: string) => Math.round(finite(usage[key]) ?? 0);
+      const [input, output, read, write] = [
+        count("input"),
+        count("output"),
+        count("cacheRead"),
+        count("cacheWrite"),
+      ];
+      sum = {
+        totalTokens: (sum?.totalTokens ?? 0) + input + output + read + write,
+        inputTokens: (sum?.inputTokens ?? 0) + input,
+        outputTokens: (sum?.outputTokens ?? 0) + output,
+        cachedReadTokens: (sum?.cachedReadTokens ?? 0) + read,
+        cachedWriteTokens: (sum?.cachedWriteTokens ?? 0) + write,
+        thoughtTokens: (sum?.thoughtTokens ?? 0) + count("reasoningTokens"),
+      };
+    }
+    at = buffer.indexOf(USAGE_MARKER, end);
+  }
+  return sum;
+}
+
+const ompLineUsage = (line: string): Record<string, unknown> | undefined => {
+  try {
+    const message = record(record(JSON.parse(line))?.message);
+    if (message?.role === "assistant") return record(message.usage);
+    if (message?.role !== "toolResult" || message.toolName !== "task") return undefined;
+    return record(record(message.details)?.usage);
+  } catch {
+    return undefined;
+  }
+};

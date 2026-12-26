@@ -1,19 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { AcpRegistryCatalog } from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { OhMyPiSettings } from "@t3tools/provider-ohmypi/settings";
-import { makeOhMyPiAdapterV2 } from "@t3tools/provider-ohmypi/testing";
+import { makeOhMyPiAdapter } from "@t3tools/provider-ohmypi/testing";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +27,7 @@ import {
   decodeAcpReplayTranscript,
   makeAcpReplayRuntime,
   makeTurnInput,
-} from "./AcpAdapterV2.testkit.ts";
+} from "./AcpAdapter.testkit.ts";
 import { OMP_ASYNC_BATCH_FRAMES } from "./OmpAsyncBatchFrames.fixture.ts";
 
 const OMP_SETTINGS = Schema.decodeSync(OhMyPiSettings)({});
@@ -147,7 +143,7 @@ const replayBatch = (
       { retargetProvider: true },
     );
     const instanceId = ProviderInstanceId.make(`omp-${name}`);
-    const adapter = yield* makeOhMyPiAdapterV2({
+    const adapter = yield* makeOhMyPiAdapter({
       instanceId,
       selfInvocation: yield* resolveSelfInvocation(),
       settings: OMP_SETTINGS,
@@ -168,7 +164,7 @@ const replayBatch = (
     );
     const threadId = ThreadId.make(`omp-${name}-thread`);
     const modelSelection = { instanceId, model: "default" } as const;
-    const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+    const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
       runtimeMode: "full-access",
       interactionMode: "default",
       cwd: directory,
@@ -179,7 +175,7 @@ const replayBatch = (
       runtimePolicy,
       providerSessionId: ProviderSessionId.make(`omp-${name}-session`),
     });
-    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
     yield* runtime.events.pipe(
       Stream.runForEach((event) => Queue.offer(events, event)),
       Effect.forkScoped,

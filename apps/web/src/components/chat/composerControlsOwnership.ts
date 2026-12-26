@@ -1,6 +1,6 @@
 /**
  * Where the permissions chip shows, which blocks overflow, and which control answers the
- * composer.mode shortcut. Blocks are ordered [mode, options]; the last block overflows first. The
+ * composer.mode shortcut. Blocks are ordered [mode, omp, options]; the last block overflows first. The
  * model picker's footer always holds Permissions, so the chip only shows while the mode differs
  * from the default. The rule: composer.mode has one target.
  */
@@ -9,6 +9,8 @@ export function resolveComposerControlsOwnership(input: {
   readonly matchesDefault: boolean;
   /** The options block (plan, loop, …), always last; it overflows first and always has content. */
   readonly hasOptions?: boolean;
+  /** The Oh My Pi button, present only while an Oh My Pi model is selected. */
+  readonly hasOmp?: boolean;
   readonly collapsed: boolean;
   /** How many trailing blocks the width measurement moved into the overflow menu. */
   readonly measuredHiddenBlockCount: number;
@@ -21,6 +23,7 @@ export function resolveComposerControlsOwnership(input: {
   const showModeBlock = accessDisplay !== "hidden";
   const blockIds = [
     ...(showModeBlock ? ["mode" as const] : []),
+    ...(input.hasOmp === true ? ["omp" as const] : []),
     ...(input.hasOptions === true ? ["options" as const] : []),
   ];
   const hiddenBlockCount = Math.min(input.measuredHiddenBlockCount, blockIds.length);

@@ -1,9 +1,6 @@
 // Shared with the client settings form; keep schema code browser-safe.
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@t3tools/contracts";
+import { CustomModelSetting } from "@t3tools/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -31,22 +28,22 @@ export const OhMyPiSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
-    autoCompaction: Schema.Boolean.pipe(
+    autoRecoverAccounts: Schema.Boolean.pipe(
       Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({
-        title: "Auto-compaction",
+        title: "Reuse accounts when their seat returns",
         description:
-          "When off, omp no longer compacts the conversation on its own, whatever omp's own config says. When on, omp's config decides; it compacts by default.",
+          "When a Claude account's organization refuses it (a team seat moved away), omp skips it for 7 days. When on, K-code lifts that block as soon as the account's limits can be read again.",
         providerSettingsForm: { control: "switch" },
       }),
     ),
     instructionInteractionMode: instructionToggle(
       "Interaction mode instructions",
-      "Tells the agent whether T3 is in Default or Plan mode.",
+      "Tells the agent whether K-code is in Default or Plan mode.",
     ),
     instructionT3Tools: instructionToggle(
-      "T3 tool instructions",
-      "Explains when to use T3 tools such as delegation, browser preview, and visuals. The tools stay available when this is off.",
+      "K-code tool instructions",
+      "Explains when to use K-code tools such as delegation, browser preview, and visuals. The tools stay available when this is off.",
     ),
     instructionRuntimeInfo: instructionToggle(
       "Runtime info",
