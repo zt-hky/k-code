@@ -42,6 +42,20 @@ describe("uiDocument", () => {
     expect(await inertMarkup(markup)).toBe("<p>{n &lt;b ? 'few' : 'many'}</p>");
   });
 
+  it("draws a Mermaid block however its class is written, and no other code block", async () => {
+    const source = "flowchart LR\na --> b";
+    for (const block of [
+      `<pre class="mermaid">${source}</pre>`,
+      `<pre id='x' class='big mermaid'>${source}</pre>`,
+      `<pre class=mermaid>${source}</pre>`,
+      `<pre><code class="language-mermaid">${source}</code></pre>`,
+    ]) {
+      expect(await inertMarkup(block), block).toMatch(/^<flow[^>]* diagram="0">/);
+    }
+    const code = '<pre><code class="language-ts">mermaid.run()</code></pre>';
+    expect(await inertMarkup(code)).toBe(code);
+  });
+
   it("never lets the markup end its inert part", async () => {
     const page = await uiDocument({
       markup: "<p>a</p></temp</templatelate><script>parent.x()</script>",

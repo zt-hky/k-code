@@ -603,7 +603,6 @@ describe("AcpAdapter", () => {
     Effect.gen(function* () {
       const host = yield* ProviderHost.ProviderHost;
       const ask = Effect.fn("lateForm.ask")(function* (sendsForm: boolean) {
-        const allSent = yield* Deferred.make<void>();
         const acp = yield* openAcpHarness({
           flavor: {
             userInputFormHtml: ({ data }) => {
@@ -629,7 +628,6 @@ describe("AcpAdapter", () => {
                 ctrl.emitSessionUpdate(u.tc(id, "ask", "other", "pending", { rawInput: { html } }));
               yield* call("other", '<form><input name="size"></form>');
               if (sendsForm) yield* call("ask", '<form><input name="color"></form>');
-              yield* Deferred.succeed(allSent, undefined);
               yield* Fiber.join(answer);
               return END_TURN;
             }),
@@ -645,11 +643,10 @@ describe("AcpAdapter", () => {
         const waiting = yield* turn
           .awaitRequest((request) => request.status === "pending")
           .pipe(Effect.forkChild);
-        if (!sendsForm) {
-          yield* Deferred.await(allSent);
-          yield* TestClock.adjust("1 second");
-        }
-        const request = yield* Fiber.join(waiting);
+        const request = yield* Effect.raceFirst(
+          Fiber.join(waiting),
+          Effect.forever(TestClock.adjust("20 millis")),
+        );
         yield* turn.respond({ requestId: request.id, answers: { color: "red" } });
         yield* turn.awaitTerminal();
         return acp.harness

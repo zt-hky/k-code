@@ -67,6 +67,7 @@
     "./htmlRender": "./src/htmlRender.ts",
     "./htmlRenderThemes": "./src/htmlRender/ui/themes.ts",
     "./htmlRenderUi": "./src/htmlRender/ui/document.ts",
+    "./htmlRenderDiagramSource": "./src/htmlRender/ui/diagramSource.ts",
     "./favicon": "./src/favicon.ts",
     "./Struct": "./src/Struct.ts",
     "./serverSettings": "./src/serverSettings.ts",

@@ -148,6 +148,7 @@ import {
   parseElicitationForm,
   withOptionalChoices,
   type ElicitationQuestionForm,
+  withoutDiagramLabels,
 } from "./elicitationForm.ts";
 import {
   makeAcpClientTerminals,
@@ -3611,7 +3612,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         );
         const pendingRuntimeRequests = yield* Ref.make(new Map<string, PendingRuntimeRequest>());
         const nextElicitationOrdinal = yield* Ref.make(0);
-        const questionFormWaiters = new Set<Deferred.Deferred<void>>();
         const snapshot = yield* Ref.make(emptySnapshotState());
 
         const runRuntimeCallbackAtGeneration = <A, E, R>(
@@ -7283,11 +7283,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             yield* captureProposedPlan({ planMarkdown: proposedPlanMarkdown });
           }
           context.tools.set(toolCall.toolCallId, toolCall);
-          if (questionFormWaiters.size > 0 && flavor.userInputFormHtml?.(toolCall) !== undefined) {
-            // A woken question may wait again, which would extend the set being walked.
-            const waiters = Array.from(questionFormWaiters);
-            for (const waiter of waiters) yield* Deferred.succeed(waiter, undefined);
-          }
           // The question card already shows this tool's questions and answers.
           if (flavor.isUserInputTool?.(toolCall) === true) return;
           // A failure racing Stop needs the provider's cancellation signal before relabeling it.
@@ -9377,28 +9372,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             return;
           }
           if (!(yield* awaitRequestTurn(generation))) return;
-          const nextForm = Effect.gen(function* () {
-            const waiter = yield* Deferred.make<void>();
-            const context = yield* Ref.get(activeTurn);
-            if (context === null || findQuestionForm(context, questions) !== undefined) return true;
-            questionFormWaiters.add(waiter);
-            yield* Deferred.await(waiter).pipe(
-              Effect.ensuring(Effect.sync(() => questionFormWaiters.delete(waiter))),
-            );
-            return false;
-          });
-          yield* nextForm.pipe(
-            Effect.repeat({ until: (found) => found }),
-            Effect.timeoutOption(QUESTION_FORM_WAIT),
-          );
+          yield* Effect.gen(function* () {
+            while (true) {
+              const context = yield* Ref.get(activeTurn);
+              if (context === null || findQuestionForm(context, questions) !== undefined) return;
+              yield* Effect.sleep("20 millis");
+            }
+          }).pipe(Effect.timeoutOption(QUESTION_FORM_WAIT));
         });
 
         const publishQuestionForm = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+          html: string,
         ) {
-          const html = findQuestionForm(context, questions);
-          if (host.publishQuestionForm === undefined || html === undefined) return null;
+          if (host.publishQuestionForm === undefined) return null;
           return yield* host.publishQuestionForm({
             threadId: context.input.threadId,
             html,
@@ -10415,11 +10403,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     );
                     // An ACP session survives a restart, but this counter starts over.
                     const nativeRequestId = `${context.nativeTurnId}:elicitation:${ordinal}`;
-                    const page = yield* publishQuestionForm(context, form.questions);
+                    const html = findQuestionForm(context, form.questions);
+                    const page =
+                      html === undefined
+                        ? null
+                        : yield* publishQuestionForm(context, form.questions, html);
                     return {
                       nativeItemId: nativeRequestId,
                       nativeRequestId,
-                      questions: form.questions,
+                      questions:
+                        html === undefined
+                          ? form.questions
+                          : withoutDiagramLabels(form.questions, html),
                       ...(page === null ? {} : { form: page }),
                     };
                   }),

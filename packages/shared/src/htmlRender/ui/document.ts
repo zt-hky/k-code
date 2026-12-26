@@ -1,5 +1,6 @@
 import { ui, uiFonts, uiIcons, uiStyle } from "./kit.generated.ts";
 import { parseDiagram, type Diagram } from "./diagram.ts";
+import { DIAGRAM, unescapeMarkup } from "./diagramSource.ts";
 import { placeDiagram, type PlacedDiagram } from "./diagramLayout.ts";
 import {
   splitUiAssignments,
@@ -23,14 +24,6 @@ const LITERAL_TEXT =
   /<!--[\s\S]*?-->|<(pre|code|samp|textarea|flow|chart|data-table)\b([^>]*)>[\s\S]*?<\/\1\s*>/gi;
 const START_TAG = /<([a-z][\w-]*)((?:[^"'<>]|"[^"]*"|'[^']*')*)>/gi;
 const ATTRIBUTE = /([^\s"'/<=>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-
-const unescape = (text: string) =>
-  text
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
 
 /**
  * Names what the page would drop, so the agent can fix it. The page itself decides what is safe:
@@ -66,7 +59,7 @@ export function uiMarkupProblems(source: string): ReadonlyArray<string> {
       continue;
     }
     for (const [, key = "", double, single] of attributes.matchAll(ATTRIBUTE)) {
-      const value = unescape(double ?? single ?? "");
+      const value = unescapeMarkup(double ?? single ?? "");
       if (/^on[a-z]+$/i.test(key))
         problems.add(`${key} is not run here: use set="name = expression".`);
       else if (key === "each") {
@@ -137,7 +130,7 @@ function escapeComparisons(markup: string): string {
       if (typeof part === "string") return part;
       if (!part.source.includes("<")) return `{${part.source}}`;
       try {
-        compileUiExpression(unescape(part.source));
+        compileUiExpression(unescapeMarkup(part.source));
         return `{${part.source.replaceAll("<", "&lt;")}}`;
       } catch {
         return `{${part.source}}`;
@@ -160,9 +153,6 @@ const closeTags = (markup: string) =>
     )
     .replace(LEFT_OPEN, "<$1$2></$1>");
 
-const DIAGRAM =
-  /<(flow)\b((?:[^"'<>]|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/flow\s*>|<(pre)\b((?:[^"'<>]|"[^"]*"|'[^']*')*\bmermaid\b(?:[^"'<>]|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/pre\s*>/gi;
-
 /** Numbers each diagram in the markup and works out where its parts go. */
 async function placeDiagrams(markup: string) {
   const placed: Array<Promise<({ readonly diagram: Diagram } & Partial<PlacedDiagram>) | null>> =
@@ -179,7 +169,7 @@ async function placeDiagrams(markup: string) {
       preAttributes = "",
       preText = "",
     ) => {
-      const source = unescape(
+      const source = unescapeMarkup(
         (flow === undefined ? preText : flowText).replace(/<\/?code[^>]*>/gi, ""),
       );
       const diagram = parseDiagram(source);
