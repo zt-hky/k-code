@@ -2,6 +2,7 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import type { WorkLogPresentationEntry } from "./presentation.ts";
 import {
+  canTraceGroup,
   deriveWorkTrace,
   workTraceCommandLabel,
   workTraceExcerpt,
@@ -100,6 +101,18 @@ describe("deriveWorkTrace", () => {
     const trace = deriveWorkTrace([command("a"), failing("b"), command("c")]);
     expect(trace).toMatchObject({ stepCount: 3, failedCount: 1 });
     expect(trace.phases[0]?.steps.map((step) => step.failed)).toEqual([false, true, false]);
+  });
+});
+
+describe("canTraceGroup", () => {
+  it("leaves requests, errors and running calls to the group's own row", () => {
+    const entries = (...sources: ReadonlyArray<Extract<Source, { kind: "work" }>>) =>
+      sources.map((source) => source.entry);
+    const thought = work("t", { type: "reasoning" });
+    expect(canTraceGroup(entries(thought, command("a")))).toBe(true);
+    expect(canTraceGroup(entries(thought))).toBe(false);
+    expect(canTraceGroup(entries(command("a"), work("b", { type: "error" })))).toBe(false);
+    expect(canTraceGroup(entries(command("a", 0, { status: "inProgress" })))).toBe(false);
   });
 });
 

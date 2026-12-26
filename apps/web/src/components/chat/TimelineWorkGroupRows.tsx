@@ -13,6 +13,7 @@ import {
   workEntriesViewedImagePaths,
 } from "@t3tools/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
+import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
@@ -917,7 +918,7 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
-  if (!row.expanded && row.trace?.some((entry) => entry.itemType !== "reasoning")) {
+  if (!row.expanded && row.trace && canTraceGroup(row.trace)) {
     return (
       <>
         <GroupWorkTrace entries={row.trace} />
@@ -1044,9 +1045,7 @@ export function WorkGroupToggleTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
-  if (row.trace?.some((entry) => entry.itemType !== "reasoning")) {
-    return <GroupWorkTrace entries={row.trace} />;
-  }
+  if (row.trace) return <GroupWorkTrace entries={row.trace} />;
   return (
     <WorkGroupHeader
       label={row.summary}

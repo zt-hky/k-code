@@ -30,6 +30,7 @@ import {
   commandDisplayText,
   commandProgramName,
 } from "@t3tools/client-runtime/work-log/command-label";
+import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
 import {
   commandlessCommandLabel,
   workEntryCommandDescription,
@@ -2321,8 +2322,11 @@ export function deriveMessagesTimelineRows(
             ...(input.traceSteps
               ? {
                   trail: [],
-                  trace: visibleActiveToolEntries.flatMap(({ entry }) =>
-                    entry.toolLifecycleStatus === "inProgress" ? [] : [entry],
+                  trace: visibleActiveToolEntries.flatMap((item) =>
+                    item.entry.toolLifecycleStatus === "inProgress" ||
+                    item === (latestRunningToolEntry ?? latestVisibleToolEntry)
+                      ? []
+                      : [item.entry],
                   ),
                 }
               : { trail: finishedTurnTrail() }),
@@ -2775,7 +2779,9 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
-            ...(input.traceSteps && !expanded ? { trace: visibleGroupedEntries } : {}),
+            ...(input.traceSteps && !expanded && canTraceGroup(visibleGroupedEntries)
+              ? { trace: visibleGroupedEntries }
+              : {}),
           });
           if (expanded) {
             nextRows.push(

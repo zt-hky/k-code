@@ -2916,7 +2916,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     />,
   );
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
-  expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
+  expect(screen.container.querySelector("[data-work-trace]")?.textContent).toContain("pwd");
 
   await click(screen.button(/^Worked/));
   await vi.waitFor(() => {

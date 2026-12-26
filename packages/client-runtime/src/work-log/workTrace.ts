@@ -59,6 +59,30 @@ const MAX_PHASE_STEPS = 6;
 
 const EXPLORE_ACTIONS = new Set(["read", "file-search", "code-search", "search", "list-prs"]);
 
+const STEP_ITEM_TYPES = new Set<WorkLogPresentationEntry["itemType"]>([
+  "command_execution",
+  "file_change",
+  "file_search",
+  "web_search",
+  "dynamic_tool",
+]);
+
+/**
+ * Whether a trace can stand in for a closed group: only finished tool calls and thoughts. Requests,
+ * notices and errors keep the group's own row, which can say what they need.
+ */
+export function canTraceGroup(entries: ReadonlyArray<WorkLogPresentationEntry>): boolean {
+  let steps = 0;
+  for (const entry of entries) {
+    if (entry.itemType === "reasoning") continue;
+    if (!STEP_ITEM_TYPES.has(entry.itemType) || entry.toolLifecycleStatus === "inProgress") {
+      return false;
+    }
+    steps += 1;
+  }
+  return steps > 0;
+}
+
 function entryKind(entry: WorkLogPresentationEntry): WorkTraceKind {
   const action = toolGroupAction(entry);
   if (action === "edit") return "edit";
@@ -173,7 +197,7 @@ export function deriveWorkTrace<E extends WorkLogPresentationEntry>(
       if (title) phases.push({ id: source.id, title, kind: null, steps: [] });
       continue;
     }
-    if (source.kind === "work" && source.entry.itemType === "reasoning") continue;
+    if (source.kind === "work" && !STEP_ITEM_TYPES.has(source.entry.itemType)) continue;
     const step = sourceStep(source);
     stepCount += 1;
     if (step.failed) failedCount += 1;
