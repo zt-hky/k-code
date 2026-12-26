@@ -298,6 +298,8 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly kind: "labels" | "assignee";
     readonly scopes: ReadonlyArray<IssueCandidatesTarget>;
   };
+  /** Open threads in lanes by whose turn it is. */
+  Board: undefined;
   /** Standalone Workflows runs list across connected environments. */
   Workflows: undefined;
   /** apps/mobile's WorkflowRun: one workflow run; `title` names it until the run loads. */
