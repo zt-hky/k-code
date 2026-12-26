@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
+import type { ReactNode } from "react";
 import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -44,6 +45,8 @@ export function ThreadSubagentGroup(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
   readonly onToggle: (groupId: string, anchorKey: string) => void;
   readonly environmentId: EnvironmentId;
+  /** Replaces the elapsed time, for a reply style trace's step. */
+  readonly meta?: ReactNode;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -133,7 +136,7 @@ export function ThreadSubagentGroup(props: {
             >
               {presentation.title}
             </Text>
-            <AgentElapsed agent={agent} />
+            {props.meta ?? <AgentElapsed agent={agent} />}
             <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>

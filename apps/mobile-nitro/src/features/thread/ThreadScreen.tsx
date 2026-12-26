@@ -408,6 +408,18 @@ function expandedIdsForEntry(
     const rowId = automationRowId(entry.message.id);
     return expandedRows.has(rowId) ? [rowId] : NO_EXPANDED_ROWS;
   }
+  if (entry.type === "run-fold" || entry.type === "work-toggle") {
+    if (entry.trace === undefined) return NO_EXPANDED_ROWS;
+    const ids = [`trace-all:${entry.id}`];
+    for (const row of entry.trace) {
+      const activities =
+        "type" in row ? (row.type === "activity-group" ? row.activities : []) : [row];
+      for (const activity of activities) {
+        ids.push(activity.id, `trace:${activity.workEntry.id}`);
+      }
+    }
+    return ids.filter((id) => expandedRows.has(id));
+  }
   if (entry.type !== "activity-group") return NO_EXPANDED_ROWS;
   let matchingIds: Array<string> | undefined;
   if (expandedRows.has(entry.id)) matchingIds = [entry.id];
@@ -1592,6 +1604,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const loadError =
     projection === null && threadError !== null ? threadErrorText(threadError, m) : null;
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
+  const traceSteps =
+    useAtomValue(preferencesAtom, (p) => p.agentReplyStyle !== "classic") &&
+    toolCallVisibility === "showAll";
   const openAtLastUserMessage = useAtomValue(
     preferencesAtom,
     (p) => p.openThreadsAtLastUserMessage,
@@ -1752,6 +1767,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       feedCache,
       {
         toolCallVisibility,
+        traceSteps,
         revealedMessageId,
         windowsHost,
         cutOffRun: cutOffRun(hasMoreHistory ? items[0]?.item : undefined, projection?.runs ?? []),
@@ -2082,6 +2098,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     threadId,
     threadKey,
     toolCallVisibility,
+    traceSteps,
     windowsDrivePaths,
     windowsHost,
     worktreeSetupProps,
@@ -2137,6 +2154,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       toggleGroup: (groupId) => setExpandedGroups((current) => toggled(current, groupId)),
       openAgents,
       toggleFold: (runId, deferredWorkItemIds) => foldExpansion.toggle(runId, deferredWorkItemIds),
+      loadFold: (runId, deferredWorkItemIds) => foldExpansion.show(runId, deferredWorkItemIds),
       loadEarlier: () =>
         void runAtomCommand(appAtomRegistry, threadEnvironment.loadEarlierHistory, {
           environmentId,

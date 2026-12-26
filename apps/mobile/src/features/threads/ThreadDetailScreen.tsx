@@ -70,6 +70,7 @@ import {
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { DEFAULT_AGENT_REPLY_STYLE } from "@t3tools/contracts/settings";
 import type {
   EnvironmentId,
   MessageId,

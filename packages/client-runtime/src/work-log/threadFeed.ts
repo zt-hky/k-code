@@ -51,6 +51,12 @@ import {
   type WorkLogToolLifecycleStatus,
   workEntryHiddenByToolCallVisibility,
 } from "./presentation.ts";
+import {
+  deriveWorkTrace,
+  workTraceCommandLabel,
+  type WorkTracePhase,
+  type WorkTraceSource,
+} from "./workTrace.ts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
   resolveT3McpToolDefinition,
@@ -300,6 +306,8 @@ type ThreadFeedEntryContent =
       readonly shimmer: boolean;
       readonly thought?: string;
       readonly streamingThoughtItemId?: TurnItemId;
+      /** The closed group's finished steps, for reply styles that draw them. */
+      readonly trace?: ReadonlyArray<ThreadFeedActivity>;
     }
   | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
@@ -321,6 +329,8 @@ type ThreadFeedEntryContent =
       readonly runId: RunId;
       readonly label: string;
       readonly expanded: boolean;
+      /** The closed fold's hidden entries, for reply styles that draw the turn's steps. */
+      readonly trace?: ReadonlyArray<ThreadFeedEntry>;
     }
   | {
       readonly type: "thinking";
@@ -454,6 +464,7 @@ const presentedActivityGroupsCache = new WeakMap<
     readonly failedRun: boolean;
     readonly windowsHost: boolean;
     readonly locale: string | undefined;
+    readonly traceSteps: boolean;
     readonly rows: ReadonlyArray<ThreadFeedEntry>;
   }
 >();
@@ -2095,6 +2106,7 @@ function presentationRestart(
     previous.runlessWorkActive !== runlessWorkActive ||
     previous.display.toolCallVisibility !== display.toolCallVisibility ||
     previous.display.revealedMessageId !== display.revealedMessageId ||
+    previous.display.traceSteps !== display.traceSteps ||
     previous.display.windowsHost !== display.windowsHost ||
     previous.display.cutOffRun !== display.cutOffRun ||
     previous.display.hasSubagents !== display.hasSubagents ||
@@ -2364,6 +2376,8 @@ export interface ThreadFeedDisplay {
   /** Bare commands run in cmd or PowerShell, where `\` separates paths. */
   readonly windowsHost?: boolean;
   readonly cutOffRun?: CutOffRun | undefined;
+  /** Hands closed folds and groups their steps, for reply styles that draw them. */
+  readonly traceSteps?: boolean;
 }
 
 const DEFAULT_THREAD_FEED_DISPLAY: ThreadFeedDisplay = {
@@ -2481,6 +2495,7 @@ export function deriveThreadFeedPresentation(
   const retainedFeedIndices: number[] = [];
   const { toolCallVisibility, revealedMessageId } = display;
   const windowsHost = display.windowsHost ?? false;
+  const traceSteps = display.traceSteps ?? false;
   const isWorking = activeWorkStartedAt !== null && latestRun?.status !== "preparing";
   const activeRunId = unsettledRunId(latestRun);
   const failedRunIds = failedFeedRunIds(feed, latestRun);
@@ -2604,6 +2619,11 @@ export function deriveThreadFeedPresentation(
         display.hasSubagents === true,
         display.cutOffRun,
       );
+  // A closed fold's hidden entries, looked up by id when a reply style draws them.
+  const entriesById =
+    traceSteps && foldsByAnchorId.size > 0
+      ? new Map(sourceFeed.map((entry) => [entry.id, entry]))
+      : null;
   const collapsedEntryIds = new Set<string>();
   for (const fold of foldsByAnchorId.values()) {
     if (!fullTranscript && !expandedRunIds.has(fold.runId)) {
@@ -2706,6 +2726,10 @@ export function deriveThreadFeedPresentation(
       const historyEndOrdinal = expanded
         ? feedEntryHistoryEndOrdinal(entry)
         : fold.historyEndOrdinal;
+      const trace =
+        entriesById === null || expanded
+          ? undefined
+          : [...fold.hiddenEntryIds].flatMap((id) => entriesById.get(id) ?? []);
       let row = runFoldRowsCache.get(entry);
       if (
         !row ||
@@ -2716,6 +2740,7 @@ export function deriveThreadFeedPresentation(
         row.agents?.active !== agents?.counts.active ||
         row.agents?.total !== agents?.counts.total ||
         row.expanded !== expanded ||
+        !sameItems(row.trace, trace) ||
         row.deferredWorkItemIds?.join("|") !== fold.deferredWorkItemIds?.join("|")
       ) {
         row = {
@@ -2728,6 +2753,7 @@ export function deriveThreadFeedPresentation(
           label: fold.label,
           ...(agents && { agents: agents.counts }),
           expanded,
+          ...(trace && { trace }),
         };
         runFoldRowsCache.set(entry, row);
       }
@@ -2821,6 +2847,7 @@ export function deriveThreadFeedPresentation(
         windowsHost,
         resolve,
         locale,
+        traceSteps,
       );
     }
   }
@@ -3054,6 +3081,7 @@ function appendPresentedFeedEntry(
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
+  traceSteps: boolean,
 ): void {
   if (entry.type !== "activity-group") {
     result.push(entry);
@@ -3097,6 +3125,7 @@ function appendPresentedFeedEntry(
     cached.failedRun !== failedRun ||
     cached.windowsHost !== windowsHost ||
     cached.locale !== locale ||
+    cached.traceSteps !== traceSteps ||
     cached.rows.some(
       (row) => row.type === "work-toggle" && expandedWorkGroupIds.has(row.groupId) !== row.expanded,
     )
@@ -3113,8 +3142,18 @@ function appendPresentedFeedEntry(
       windowsHost,
       resolve,
       locale,
+      traceSteps,
     );
-    cached = { activeRunId, isWorking, activeTail, failedRun, windowsHost, locale, rows };
+    cached = {
+      activeRunId,
+      isWorking,
+      activeTail,
+      failedRun,
+      windowsHost,
+      locale,
+      traceSteps,
+      rows,
+    };
     presentedActivityGroupsCache.set(entry, cached);
   }
   for (const row of cached.rows) {
@@ -3133,6 +3172,7 @@ function appendActivityGroupRows(
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
+  traceSteps: boolean,
 ): void {
   const groupAnchorIdByActivityId = new Map<string, string>();
   let groupAnchorId: string | null = null;
@@ -3172,6 +3212,7 @@ function appendActivityGroupRows(
       windowsHost,
       resolve,
       locale,
+      traceSteps,
     );
     const images = workEntriesViewedImages(groupableRun.map((activity) => activity.workEntry));
     if (images.length > 0) {
@@ -3216,6 +3257,7 @@ function appendToolGroupRows(
   windowsHost: boolean,
   resolve: M,
   locale: string | undefined,
+  traceSteps: boolean,
 ): void {
   const expanded = expandedWorkGroupIds.has(groupId);
   const latestActiveActivity = latestRunningWork(activities, (activity) =>
@@ -3336,6 +3378,14 @@ function appendToolGroupRows(
     })(),
     live,
     shimmer,
+    // A live group draws what finished above its running row.
+    ...(traceSteps && !expanded
+      ? {
+          trace: live
+            ? activities.filter((activity) => activity.lifecycleStatus !== "inProgress")
+            : activities,
+        }
+      : {}),
   });
   if (!expanded) return;
   result.push({
@@ -3408,6 +3458,71 @@ function liveToolActivitySummary(
   );
 }
 
+/** Long turns open on their last phases; a button shows the rest. */
+export const THREAD_TRACE_SHOWN_PHASES = 6;
+/** Past this many edits, changed lines would bury the list they belong to. */
+const TRACE_MAX_EDITS_WITH_LINES = 4;
+
+/**
+ * A `trace` row's entries as the phases and steps the reply styles draw. `activities` finds the
+ * feed activity behind a step's entry, or behind a subagent step, by its id.
+ */
+export function deriveThreadFeedTrace(trace: ReadonlyArray<ThreadFeedEntry | ThreadFeedActivity>) {
+  const sources: WorkTraceSource<WorkLogPresentationEntry>[] = [];
+  const activities = new Map<string, ThreadFeedActivity>();
+  const add = (activity: ThreadFeedActivity) => {
+    const { item } = activity.projectedItem;
+    if (!threadFeedActivityIsVisible(activity) || turnItemIsWorkspacePreparation(item)) return;
+    const entry = activity.workEntry;
+    activities.set(entry.id, activity);
+    sources.push(
+      item.type === "subagent" ? { kind: "agent", id: entry.id, item } : { kind: "work", entry },
+    );
+  };
+  for (const row of trace) {
+    if (!("type" in row)) add(row);
+    else if (row.type === "activity-group") row.activities.forEach(add);
+    else if (row.type === "message" && row.message.role === "assistant") {
+      sources.push({ kind: "note", id: row.id, text: row.message.text });
+    }
+  }
+  const derived = deriveWorkTrace(sources);
+  let edits = 0;
+  for (const phase of derived.phases) {
+    for (const step of phase.steps) if (step.kind === "edit") edits += 1;
+  }
+  return { ...derived, activities, withLines: edits <= TRACE_MAX_EDITS_WITH_LINES };
+}
+
+/** What the agent said it was doing, or the kind of work when it said nothing. */
+export function threadTracePhaseTitle(
+  phase: WorkTracePhase<WorkLogPresentationEntry>,
+  resolve: M,
+): string {
+  if (phase.title !== null) return phase.title;
+  switch (phase.kind) {
+    case "explore":
+      return resolve(msg("Explored"));
+    case "edit":
+      return resolve(msg("Edited"));
+    case "agent":
+      return resolve(msg("Used subagents"));
+    default:
+      return resolve(msg("Ran commands"));
+  }
+}
+
+/** A step's command as one readable line, when the agent gave it no description. */
+export function threadTraceCommandLabel(
+  entry: WorkLogPresentationEntry,
+  resolve: M,
+): string | undefined {
+  if (entry.itemType !== "command_execution" || entry.command === undefined) return undefined;
+  return workEntryCommandDescription(entry, resolve)
+    ? undefined
+    : workTraceCommandLabel(entry.command);
+}
+
 interface ThreadFeedBuild {
   readonly rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly locale: string | undefined;
@@ -3431,6 +3546,12 @@ export interface ThreadFeedCache {
 
 export function createThreadFeedCache(): ThreadFeedCache {
   return { feedBuild: null, presentation: null };
+}
+
+function sameItems<T>(a: ReadonlyArray<T> | undefined, b: ReadonlyArray<T> | undefined) {
+  if (a === b) return true;
+  if (a === undefined || b === undefined || a.length !== b.length) return false;
+  return a.every((item, index) => item === b[index]);
 }
 
 function setsEqual<T>(left: ReadonlySet<T>, right: ReadonlySet<T>): boolean {

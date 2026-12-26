@@ -69,7 +69,17 @@ import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
-import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  memo,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
@@ -135,6 +145,7 @@ import {
 import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./SubagentMeta.tsx";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
+import { ThreadWorkTrace } from "./ThreadWorkTrace.tsx";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
 
 /** What a row needs from the screen besides its own entry: toggles, copy and history. */
@@ -152,6 +163,8 @@ export interface TimelineActions {
   readonly toggleGroup: (groupId: string) => void;
   readonly openAgents: () => void;
   readonly toggleFold: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;
+  /** Loads a closed fold's deferred work, so its trace can draw. */
+  readonly loadFold: (runId: RunId, deferredWorkItemIds: ReadonlyArray<string>) => void;
   readonly loadEarlier: () => void;
 }
 
@@ -301,6 +314,7 @@ const FLEX_SHRINK = { flexShrink: 1 } as const;
 const FLEX_SHRINK_MIN_ZERO = { flexShrink: 1, minWidth: 0 } as const;
 const NO_SHRINK = { flexShrink: 0 } as const;
 const FLEX_GROW = { flexGrow: 1 } as const;
+const BARE_GROUP = {} as const;
 const ICON_SLOT = { width: 20 } as const;
 const ICON_SLOT_TOP = { width: 20, paddingTop: 3 } as const;
 const CHEVRON_SLOT = { width: 16, alignItems: "center" } as const;
@@ -1073,16 +1087,60 @@ function Chevron(props: {
   );
 }
 
+/** The reply style's steps under the feed row `anchorKey`. */
+function TraceBlock(props: {
+  readonly trace: ComponentProps<typeof ThreadWorkTrace>["trace"];
+  readonly variant: "turn" | "group";
+  readonly anchorKey: string;
+  readonly expandedRowIds: ReadonlyArray<string>;
+}) {
+  const { toggleRow } = useActions();
+  const expanded = new Set(props.expandedRowIds);
+  return (
+    <ThreadWorkTrace
+      trace={props.trace}
+      variant={props.variant}
+      anchorKey={props.anchorKey}
+      expanded={expanded}
+      toggle={toggleRow}
+      symbol={summarySymbol}
+      renderRow={(activity, meta, label) => (
+        <WorkRow row={activity} expanded={expanded.has(activity.id)} meta={meta} label={label} />
+      )}
+      renderAgent={(activity, meta) => (
+        <Subagents
+          entry={{
+            type: "activity-group",
+            id: props.anchorKey,
+            createdAt: activity.createdAt,
+            runId: activity.runId,
+            activities: [activity],
+          }}
+          meta={meta}
+          bare
+        />
+      )}
+    />
+  );
+}
+
 const RunFold = memo(function RunFold(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
+  readonly expandedRowIds: ReadonlyArray<string>;
   readonly foldLoadFailed?: boolean;
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
   const m = useMessages();
-  const { threadRef, toggleFold, openAgents } = useActions();
+  const { threadRef, toggleFold, loadFold, openAgents } = useActions();
   const { entry } = props;
+  // Rows mount as they near the screen, so only folds in view load their deferred work.
+  useEffect(() => {
+    if (entry.trace !== undefined && entry.deferredWorkItemIds !== undefined) {
+      loadFold(entry.runId, entry.deferredWorkItemIds);
+    }
+  }, [entry.trace, entry.deferredWorkItemIds, entry.runId, loadFold]);
   const active = !entry.expanded && entry.agents?.active;
   const count = !entry.expanded && (active || entry.agents?.total);
   const agentsLabel = entry.agentsOnly
@@ -1109,7 +1167,8 @@ const RunFold = memo(function RunFold(props: {
     !working && hasDeferredWork && props.foldLoadFailed === true
       ? m(msg("Couldn't load work. Tap to retry."))
       : null;
-  const loading = !working && entry.expanded && hasDeferredWork && error === null;
+  const wantsWork = entry.expanded || entry.trace !== undefined;
+  const loading = !working && wantsWork && hasDeferredWork && error === null;
   const workingLabel = () => {
     const serverNowMs = toServerClock(threadRef.environmentId, nowMs);
     const duration = formatWholeSecondsDuration(
@@ -1196,6 +1255,14 @@ const RunFold = memo(function RunFold(props: {
         </View>
       ) : null}
       <View layout={RUN_FOLD_DIVIDER} style={styles.divider} />
+      {entry.trace === undefined || hasDeferredWork ? null : (
+        <TraceBlock
+          trace={entry.trace}
+          variant="turn"
+          anchorKey={entry.id}
+          expandedRowIds={props.expandedRowIds}
+        />
+      )}
     </View>
   );
 });
@@ -1292,6 +1359,7 @@ const ThinkingRow = memo(function ThinkingRow(props: {
 
 const WorkToggle = memo(function WorkToggle(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "work-toggle" }>;
+  readonly expandedRowIds: ReadonlyArray<string>;
 }) {
   const theme = useTheme();
   const { threadRef, toggleGroup } = useActions();
@@ -1309,7 +1377,7 @@ const WorkToggle = memo(function WorkToggle(props: {
     ? (ACTIVITY_SYMBOL[entry.toolSurface as ThreadFeedActivity["icon"]] ??
       summarySymbol(entry.summaryKind))
     : summarySymbol(entry.summaryKind);
-  return (
+  const toggle = (
     <View layout={WORK_TOGGLE_OUTER}>
       {thought ? (
         <Pressable onPress={() => toggleGroup(entry.groupId)} layout={WORK_TOGGLE_THOUGHT}>
@@ -1330,6 +1398,19 @@ const WorkToggle = memo(function WorkToggle(props: {
         />
         <Chevron expanded={entry.expanded} collapsed="down" size={11} />
       </Pressable>
+    </View>
+  );
+  if (!entry.trace?.some((activity) => activity.workEntry.itemType !== "reasoning")) return toggle;
+  // A live group keeps its running row under what already finished.
+  return (
+    <View>
+      <TraceBlock
+        trace={entry.trace}
+        variant="group"
+        anchorKey={entry.id}
+        expandedRowIds={props.expandedRowIds}
+      />
+      {entry.live ? toggle : null}
     </View>
   );
 });
@@ -1633,6 +1714,10 @@ function ThreadReadLink(props: { readonly target: ScopedThreadRef }) {
 const WorkRow = memo(function WorkRow(props: {
   readonly row: ThreadFeedActivity;
   readonly expanded: boolean;
+  /** A reply style trace's step, drawn at the end of the row. */
+  readonly meta?: ReactNode;
+  /** Replaces the row's label. */
+  readonly label?: string | undefined;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -1681,7 +1766,9 @@ const WorkRow = memo(function WorkRow(props: {
   const answerPreview = answer
     ? getQuestionAnswerHistory(answer, userInputRequestQuestions(item), m).preview
     : null;
-  const label = readTitle || (row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, m));
+  const label =
+    readTitle ||
+    (row.groupStandIn?.label ?? props.label ?? workEntryRowLabel(workEntry, expanded, m));
   const commandNotice =
     !expanded && item.type === "notification" && item.summary === label
       ? commandNotificationLabel(item)
@@ -1820,6 +1907,7 @@ const WorkRow = memo(function WorkRow(props: {
       {failed ? (
         <Icon name="xmark" size={11} color={colorWithAlpha(theme.danger, 0x66 / 255)} />
       ) : null}
+      {props.meta}
       <View layout={CHEVRON_SLOT}>
         {canExpand ? <Chevron expanded={expanded} collapsed="down" size={11} /> : null}
       </View>
@@ -1959,8 +2047,13 @@ function AgentMark(props: {
 
 function Subagents({
   entry,
+  meta,
+  bare,
 }: {
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
+  readonly meta?: ReactNode;
+  /** Inside a trace, which already pads its steps. */
+  readonly bare?: boolean;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -1972,7 +2065,7 @@ function Subagents({
   );
   const reach = useLinkedThreadReach(threadRef.environmentId, agents);
   return (
-    <View layout={ACTIVITY_GROUP_END}>
+    <View layout={bare ? BARE_GROUP : ACTIVITY_GROUP_END}>
       {agents.map((agent) => {
         const target = subagentThreadTarget(
           agent,
@@ -2006,6 +2099,7 @@ function Subagents({
               {presentation.statusLabel}
             </Text>
             <SubagentStatusDot tone={presentation.tone} />
+            {meta}
           </Pressable>
         );
       })}
@@ -2150,6 +2244,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
       return (
         <RunFold
           entry={entry}
+          expandedRowIds={props.row.expandedRowIds}
           foldLoadFailed={props.row.foldLoadFailed}
           worktreeSetupFold={props.row.worktreeSetupFold}
         />
@@ -2157,7 +2252,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
     case "thinking":
       return <ThinkingRow entry={entry} />;
     case "work-toggle":
-      return <WorkToggle entry={entry} />;
+      return <WorkToggle entry={entry} expandedRowIds={props.row.expandedRowIds} />;
     case "activity-group":
       return <ActivityGroup row={props.row} entry={entry} />;
     case "sent-message":

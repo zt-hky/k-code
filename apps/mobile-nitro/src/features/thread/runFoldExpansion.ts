@@ -31,6 +31,8 @@ export function isRunFoldLoadFailed(
 export interface RunFoldExpansionController {
   readonly getState: () => RunFoldExpansionState;
   readonly toggle: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;
+  /** A closed fold on screen needs its work too; loads it once, without expanding. */
+  readonly show: (runId: RunId, deferredWorkItemIds: ReadonlyArray<string>) => void;
   readonly syncPresentedFolds: (presented: ReadonlyArray<ThreadFeedEntry>) => void;
   readonly activate: () => void;
   readonly dispose: () => void;
@@ -43,6 +45,7 @@ export function createRunFoldExpansionController(input: {
   let state: RunFoldExpansionState = INITIAL_RUN_FOLD_EXPANSION_STATE;
   const inFlight = new Map<RunId, { readonly anchorsKey: string; readonly token: number }>();
   const attemptedByRun = new Map<RunId, string>();
+  const shownRuns = new Set<RunId>();
   let nextToken = 0;
   let disposed = false;
 
@@ -65,7 +68,7 @@ export function createRunFoldExpansionController(input: {
     ).then((results) => {
       if (disposed || inFlight.get(runId)?.token !== token) return;
       inFlight.delete(runId);
-      if (!state.expandedRuns.has(runId)) return;
+      if (!state.expandedRuns.has(runId) && !shownRuns.has(runId)) return;
       const failed = results.some((ok) => !ok);
       if (failed) {
         if (state.failedAnchorsByRun.get(runId) === anchorsKey) return;
@@ -112,6 +115,10 @@ export function createRunFoldExpansionController(input: {
         loadAnchors(runId, anchors, true);
       }
     },
+    show: (runId, deferredWorkItemIds) => {
+      shownRuns.add(runId);
+      loadAnchors(runId, deferredWorkItemIds, false);
+    },
     syncPresentedFolds: (presented) => {
       if (disposed) return;
       const activeAnchorsByRun = new Map<RunId, string>();
@@ -140,6 +147,7 @@ export function createRunFoldExpansionController(input: {
       disposed = true;
       inFlight.clear();
       attemptedByRun.clear();
+      shownRuns.clear();
     },
   };
 }

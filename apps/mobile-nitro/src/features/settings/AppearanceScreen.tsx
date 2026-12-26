@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ToolCallVisibility } from "@t3tools/contracts/settings";
+import type { AgentReplyStyle, ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
   getMobileThemePreviewColors,
   MOBILE_THEME_OPTIONS,
@@ -67,6 +67,16 @@ const TOOL_CALL_VISIBILITY_OPTIONS: ReadonlyArray<{
   { value: "hideSuccessful", label: msg("Hide successful") },
   { value: "hideAll", label: msg("Hide all") },
   { value: "zen", label: msg({ context: "tool call visibility: only final answers" })`Zen` },
+];
+
+const AGENT_REPLY_STYLE_OPTIONS: ReadonlyArray<{
+  readonly value: AgentReplyStyle;
+  readonly label: string | Msg;
+}> = [
+  { value: "timeline", label: msg({ context: "agent reply style" })`Timeline` },
+  { value: "cards", label: msg({ context: "agent reply style" })`Cards` },
+  { value: "trace", label: msg({ context: "agent reply style" })`Trace` },
+  { value: "classic", label: msg({ context: "agent reply style" })`Classic` },
 ];
 
 interface FontChoice<Id extends string> {
@@ -652,6 +662,17 @@ export function AppearanceScreen() {
               )}
             </Note>
           </View>
+
+          <GroupedSection key="reply-style" title={m(msg("Reply style"))}>
+            {AGENT_REPLY_STYLE_OPTIONS.map((option) => (
+              <ChoiceRow
+                key={option.value}
+                title={m(option.label)}
+                selected={preferences.agentReplyStyle === option.value}
+                onPress={() => void savePreferences({ agentReplyStyle: option.value })}
+              />
+            ))}
+          </GroupedSection>
 
           <GroupedSection
             key="text"

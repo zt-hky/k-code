@@ -51,6 +51,7 @@ describe("decodePreferences", () => {
       lightThemeId: "grove",
       darkThemeId: "material-you",
       toolCallVisibility: "hideSuccessful",
+      agentReplyStyle: "cards",
       fontId: "dm-sans",
       monoFontId: "meslo",
       baseFontSize: 18,
