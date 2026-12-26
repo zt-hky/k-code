@@ -1963,10 +1963,16 @@ it("shows input, output and cached tokens for the run and for each agent", async
   };
   using _environment = installFakeEnvironment([thread], { providers: [OMP_PROVIDER] });
   await import("~/index.css");
-  await page.viewport(1600, 900);
+  await page.viewport(360, 740);
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
 
+  // The collapsed composer on a phone keeps every figure too.
   const strip = page.getByRole("button", { name: "Run details" });
+  await expect.element(strip.getByText("17.8M")).toBeVisible();
+  await expect.element(strip.getByText("149K")).toBeVisible();
+  await expect.element(strip.getByText("17.2M")).toBeVisible();
+
+  await page.viewport(1600, 900);
   await expect.element(strip.getByText("17.8M")).toBeVisible();
   await expect.element(strip.getByText("149K")).toBeVisible();
   await expect.element(strip.getByText("17.2M")).toBeVisible();

@@ -5714,7 +5714,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     ref={attachExpandedComposerControls}
                     data-chat-composer-controls="footer"
                     data-chat-composer-footer-controls="true"
-                    className={cn("relative flex min-w-0 flex-1 items-center justify-end gap-0.5")}
+                    className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5 max-sm:[&_button]:text-xs!"
                   >
                     {composerControls}
                   </div>
@@ -5773,22 +5773,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             )}
             {showInlineRestingControls ? (
               <div className="h-8">
-                <div
-                  ref={setInlineRestingControlsHost}
-                  className="absolute bottom-2 inset-x-4 min-w-0"
-                >
-                  <div
-                    ref={attachRestingComposerControls}
-                    data-chat-composer-resting-controls="true"
-                    aria-hidden={restingControlsVisible ? undefined : true}
-                    inert={restingControlsVisible ? undefined : true}
-                    className={cn(
-                      "relative flex w-max min-w-0 max-w-full items-center gap-1 text-muted-foreground/70 [&_button]:text-xs!",
-                      !restingControlsVisible && "invisible",
-                    )}
-                  >
-                    {composerControls}
+                <div className="@container/composer-footer absolute bottom-2 inset-x-4 flex items-center gap-1">
+                  <div ref={setInlineRestingControlsHost} className="min-w-0 flex-1">
+                    <div
+                      ref={attachRestingComposerControls}
+                      data-chat-composer-resting-controls="true"
+                      aria-hidden={restingControlsVisible ? undefined : true}
+                      inert={restingControlsVisible ? undefined : true}
+                      className={cn(
+                        "relative flex w-max min-w-0 max-w-full items-center gap-1 text-muted-foreground/70 [&_button]:text-xs!",
+                        !restingControlsVisible && "invisible",
+                      )}
+                    >
+                      {composerControls}
+                    </div>
                   </div>
+                  {activeThreadId === null ? null : (
+                    <ComposerRunStats environmentId={environmentId} threadId={activeThreadId} />
+                  )}
                 </div>
               </div>
             ) : null}
