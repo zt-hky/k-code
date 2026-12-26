@@ -376,6 +376,10 @@ import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { contextWindowDialogThreadKeyAtom } from "./contextWindowDialogState";
 import { ContextWindowDialog } from "./ContextWindowDialog";
+import { isLayoutCommand, LAYOUT_SHORTCUTS, runLayoutCommand } from "./layouts/layoutActions";
+import { LayoutHost } from "./layouts/LayoutHost";
+import { LayoutMenu } from "./layouts/LayoutMenu";
+import { StatusBar } from "./layouts/StatusBar";
 import { OmpCompactDialog, OmpContextCompaction } from "./omp/OmpCompactDialog";
 import { closeOmpCompactDialog, ompCompactDialogThreadKeyAtom } from "./omp/ompCompactDialogState";
 import {
@@ -2372,6 +2376,7 @@ export default function ChatView(props: ChatViewProps) {
     splitPanelTerminalStable,
     splitPanelTerminalVerticalStable,
     toggleTerminalVisibilityStable,
+    setTerminalVisibilityStable,
     shortcuts: terminalShortcuts,
   } = useChatTerminalActions({
     environmentId,
@@ -2957,6 +2962,7 @@ export default function ChatView(props: ChatViewProps) {
     onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
+    showLayoutPanelStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
@@ -3444,6 +3450,7 @@ export default function ChatView(props: ChatViewProps) {
     commands: {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
+      ...(!embedded && !poppedOut ? LAYOUT_SHORTCUTS : {}),
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
@@ -3524,6 +3531,7 @@ export default function ChatView(props: ChatViewProps) {
     if (embedded || backgroundThread || poppedOut) return;
     return window.desktopBridge?.onMenuAction((action) => {
       if (action === "rightPanel.toggle") toggleRightPanelStable();
+      else if (isLayoutCommand(action)) runLayoutCommand(action);
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
       else if (action === "rightPanel.close") closeActiveRightPanelSurfaceStable();
       else if (action === "thread.copyReference" && !isCommandPaletteOpen()) {
@@ -4244,9 +4252,11 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  const ownsWorkspace = !embedded && !poppedOut && !backgroundThread;
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
+      layoutControl={ownsWorkspace ? <LayoutMenu /> : null}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
       showFullTranscriptControl
       fullTranscriptShortcutLabel={shortcutLabelForCommand(
@@ -4328,7 +4338,7 @@ export default function ChatView(props: ChatViewProps) {
             {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-36 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
@@ -5072,6 +5082,24 @@ export default function ChatView(props: ChatViewProps) {
         )}
         {activeThreadRef && !embedded ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
+        ) : null}
+        {activeThreadRef && activeThreadKey && !embedded ? (
+          <StatusBar
+            threadRef={activeThreadRef}
+            threadKey={activeThreadKey}
+            detailRef={routeThreadDetailRef}
+            cwd={gitStatusCwd}
+          />
+        ) : null}
+        {activeThreadRef && ownsWorkspace ? (
+          <LayoutHost
+            threadRef={activeThreadRef}
+            projectAvailable={activeProject !== null}
+            terminalSessionsKnown={canReuseTerminal}
+            panelIsSheet={shouldUsePlanSidebarSheet}
+            showTerminal={(open) => setTerminalVisibilityStable(open, false)}
+            showPanel={showLayoutPanelStable}
+          />
         ) : null}
       </div>
 

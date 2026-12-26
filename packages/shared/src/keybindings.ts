@@ -7,6 +7,7 @@ import {
   type ResolvedKeybindingsConfig,
   MAX_KEYBINDINGS_COUNT,
   MAX_WHEN_EXPRESSION_DEPTH,
+  LAYOUT_KEYBINDING_COMMANDS,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts/keybindings";
@@ -72,6 +73,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+j", command: "terminal.toggle" },
   { key: "mod+alt+b", command: "rightPanel.toggle" },
   { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
+  // Ctrl on macOS too: Cmd+Shift+digit takes screenshots there.
+  ...LAYOUT_KEYBINDING_COMMANDS.map((command, index) => ({
+    key: `ctrl+shift+${index + 1}`,
+    command,
+  })),
   { key: "mod+shift+b", command: "threadPanel.toggle", when: "!terminalFocus" },
   { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },
   { key: "mod+d", command: "terminal.split", when: "terminalFocus" },

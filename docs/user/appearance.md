@@ -28,6 +28,18 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
 
+## Layouts and status bar
+
+On web and desktop, the **Layouts** button beside the panel buttons rearranges the window in one step:
+
+- **Focus** leaves only the chat.
+- **Review** shows the chat and the diff, with the status bar.
+- **Cockpit** adds the sidebar and the terminal drawer to Review.
+
+**Save current layout…** keeps your own arrangement of the sidebar, right panel, terminal drawer, and status bar. Press `Ctrl+Shift+1` to `Ctrl+Shift+6` to switch by position in the menu, or use the command palette. A layout arranges each thread the first time you open it; panels you change after that stay as you left them until you pick a layout again. **Stop using layout** turns this off.
+
+The status bar under the chat shows the branch, pull request, context used, current run, thread cost, other agents at work, and machine. Turn it on from the Layouts menu, and right-click it to choose what it shows. Layouts and the status bar are hidden on narrow screens.
+
 ## Agent effects
 
 While an agent works, one light passes along the composer's edge, an animated mark sits beside the Thinking and Working labels, a soft shimmer crosses those labels, and an arc circles a running subagent's avatar or status icon, in the thread and in the agent hub. Everything is drawn in one color, which follows your theme unless you pick another.

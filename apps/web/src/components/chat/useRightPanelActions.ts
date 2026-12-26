@@ -10,7 +10,7 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import type { DeviceServiceState } from "@t3tools/contracts/device";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { LayoutPanelKind, ServerSettings } from "@t3tools/contracts/settings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { readThreadShell } from "../../state/entities";
@@ -241,6 +241,32 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
   };
   const togglePreviewPanelStable = useStableCallback(togglePreviewPanel);
+  /** Puts the panel where a layout wants it: closed, or showing one surface that needs no target. */
+  const showLayoutPanel = (kind: LayoutPanelKind | null) => {
+    if (!activeThreadRef) return;
+    if (kind === null) {
+      closePreviewPanel();
+      return;
+    }
+    if (rightPanelMaximized) {
+      useRightPanelStore.getState().setMaximized(activeThreadRef, false);
+    }
+    switch (kind) {
+      case "diff":
+        return addDiffSurface();
+      case "files":
+        return addFilesSurface();
+      case "pull-requests":
+        return addPullRequestsSurface();
+      case "subagents":
+        return addSubagentsSurface();
+      case "device":
+        return addDeviceSurface();
+      case "agent-hub":
+        useRightPanelStore.getState().open(activeThreadRef, "agent-hub");
+    }
+  };
+  const showLayoutPanelStable = useStableCallback(showLayoutPanel);
   const activateRightPanelSurface = (surface: RightPanelSurface) => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().activateSurface(activeThreadRef, surface.id);
@@ -389,6 +415,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     onToggleDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
+    showLayoutPanelStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,

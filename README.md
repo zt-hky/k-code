@@ -26,6 +26,7 @@ K-code is an agent harness control surface. It drives the coding agents already 
 - **Board.** Every open thread in four columns by whose turn it is: needs you, working, in review, ready to merge.
 - **Agent Hub.** See every running agent and subagent in a live grid: current tool, progress, latest thinking, and replies, with room for as many panes as you have agents.
 - **Stop a single subagent.** Cancel one subagent without ending the whole turn, on agents that support it.
+- **Layouts.** Switch between Focus, Review, Cockpit, or your own arrangement with one key, with a status bar under the chat.
 - **Full transcript mode.** Switch on complete thinking and complete tool input and output, with no folds or truncation, when you need to audit exactly what an agent did.
 - **Resume sessions.** Pick up conversations that live in an agent's own session store, including ones started outside K-code.
 - **Settings sync.** Appearance and client preferences follow you across your connected environments.
