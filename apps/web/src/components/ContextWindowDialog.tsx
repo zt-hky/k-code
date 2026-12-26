@@ -1,5 +1,6 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { T, useGT, useLocale, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
 import { useNowMinute } from "../hooks/useNowMinute";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
@@ -62,7 +63,14 @@ function ContextWindowDetails({ usage }: { readonly usage: ContextWindowSnapshot
 }
 
 /** Rendered by the chat view of the thread the dialog was opened for, only while open. */
-export function ContextWindowDialog({ usage }: { readonly usage: ContextWindowSnapshot | null }) {
+export function ContextWindowDialog({
+  usage,
+  compaction = null,
+}: {
+  readonly usage: ContextWindowSnapshot | null;
+  /** Settings for when the context is compacted, for providers that offer them. */
+  readonly compaction?: ReactNode;
+}) {
   return (
     <Dialog
       open
@@ -70,7 +78,7 @@ export function ContextWindowDialog({ usage }: { readonly usage: ContextWindowSn
         if (!next) closeContextWindowDialog();
       }}
     >
-      <DialogPopup className="sm:max-w-md">
+      <DialogPopup className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             <T>Context window</T>
@@ -87,6 +95,7 @@ export function ContextWindowDialog({ usage }: { readonly usage: ContextWindowSn
           ) : (
             <ContextWindowDetails usage={usage} />
           )}
+          {compaction}
         </DialogPanel>
       </DialogPopup>
     </Dialog>
