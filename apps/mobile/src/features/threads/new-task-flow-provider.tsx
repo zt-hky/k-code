@@ -191,6 +191,9 @@ type NewTaskFlowContextValue = {
   readonly modelOptions: ReadonlyArray<ModelOption>;
   readonly selectedModel: ModelSelection | null;
   readonly selectedModelOption: ModelOption | null;
+  readonly autoModel:
+    | { readonly active: boolean; readonly set: (active: boolean) => void }
+    | undefined;
   readonly selectedProviderStatus: ServerProvider | null;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   /** `group` is the group a new draft's thread joins; an existing draft keeps its own. */
@@ -867,6 +870,9 @@ export function NewTaskFlowProvider(
       attachments: draft.attachments,
       context: draft.context,
       modelSelection: draftModelSelection,
+      ...(selectedEnvironmentServerConfig?.settings.modelRouting != null && draft.autoModel
+        ? { autoModel: true }
+        : {}),
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,
         defaultRuntimeMode,
@@ -1030,6 +1036,15 @@ export function NewTaskFlowProvider(
     selectedModelOption,
     selectedProviderStatus,
     providerGroups,
+    // Undefined while the environment has no routing set up.
+    autoModel:
+      selectedEnvironmentServerConfig?.settings.modelRouting != null && selectedProjectDraftKey
+        ? {
+            active: selectedProjectDraft.autoModel === true,
+            set: (autoModel: boolean) =>
+              updateComposerDraftSettings(selectedProjectDraftKey, { autoModel }),
+          }
+        : undefined,
     setProject,
     getSelectedProjectKey: () => {
       const { draftKey, projectKey } = readFlow();

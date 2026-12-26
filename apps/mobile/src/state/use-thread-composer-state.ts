@@ -25,6 +25,7 @@ import {
   threadSteersDuringCompaction,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
+import { threadUsesAuto } from "@t3tools/client-runtime/model-routing";
 import { threadAccountChoice } from "@t3tools/client-runtime/sessionPin";
 import {
   announcedRun,
@@ -784,7 +785,12 @@ export function useThreadComposerState(input: {
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
     const modelSelection =
       draft.modelSelection ?? resolveThreadModelSelection(serverConfig, thread);
+    const autoModel =
+      serverConfig?.settings.modelRouting != null &&
+      (draft.autoModel ?? threadUsesAuto(selectedThreadMessages ?? []));
+    // With Auto the server picks a model that can run, so this one need not.
     const modelUnavailable =
+      !autoModel &&
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       isModelSelectionUnavailable(serverConfig, modelSelection, thread.projectId);
     const alertModelUnavailable = () => {
@@ -1020,6 +1026,7 @@ export function useThreadComposerState(input: {
       attachments,
       context: draft.context,
       modelSelection,
+      ...(autoModel ? { autoModel } : {}),
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: resolveProviderInteractionMode(
         provider,

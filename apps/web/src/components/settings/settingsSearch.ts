@@ -1326,6 +1326,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "auto-model",
+    title: msg("Auto model"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("auto routing choose model for each message task kind fallback")],
+  },
+  {
     id: "prompt-suggestions",
     title: msg("Suggest next prompt"),
     to: "/settings/threads",

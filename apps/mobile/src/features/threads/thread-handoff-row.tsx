@@ -7,6 +7,8 @@ import {
   type HandoffEndpoints,
 } from "@t3tools/client-runtime/handoff";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+import { autoRouteLabel } from "@t3tools/client-runtime/model-routing";
+import type { AutoRoute } from "@t3tools/contracts/modelRouting";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -20,7 +22,7 @@ import type {
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { resolveEnvironmentMachineKind, type ServerProvider } from "@t3tools/contracts/server";
 import * as Atom from "effect/reactivity/Atom";
-import { useGT } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useMemo } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -116,6 +118,19 @@ export function ThreadModelSwitchNote(props: {
   const label = resolveModelSwitchLabel(props.modelSwitch, providers);
   if (label === null) return null;
   return <Text className="mt-1 pr-0.5 text-right text-xs text-foreground-muted">{label}</Text>;
+}
+
+/** Which model Auto chose for this message, and for which kind of task. */
+export function ThreadAutoRouteNote(props: { environmentId: EnvironmentId; route: AutoRoute }) {
+  const m = useMessages();
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(props.environmentId)) ?? [];
+  return (
+    <Text className="mt-1 pr-0.5 text-right text-xs text-foreground-muted">
+      <T>
+        Auto · <Var>{autoRouteLabel(props.route, providers, m)}</Var>
+      </T>
+    </Text>
+  );
 }
 
 export function ThreadHandoffRow(props: {

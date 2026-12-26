@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import type { ModelOption } from "../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
+import { SymbolView } from "./ui/AppSymbol";
 import { AppText as Text } from "./ui/AppText";
 import { ComposerInlineControl } from "./ComposerToolbar";
 import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
@@ -17,6 +18,8 @@ export function ComposerModelControl(props: {
   readonly provider: ProviderDriverKind | undefined;
   readonly reportedSelection?: ModelSelection | null | undefined;
   readonly prompt: string;
+  /** Auto is on, so the control names it in place of a model and its effort. */
+  readonly auto?: boolean;
   readonly surfaceColor: string;
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
@@ -42,6 +45,27 @@ export function ComposerModelControl(props: {
         m,
       ).label
     : "";
+  if (props.auto) {
+    return (
+      <ComposerInlineControl
+        accessibilityLabel={gt`Model and reasoning settings, Auto`}
+        size={props.size}
+        disabled={props.disabled}
+        emphasized
+        renderIcon={(size) => (
+          <SymbolView
+            name="arrow.triangle.branch"
+            size={size}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        )}
+        label={gt`Auto`}
+        iconOnly={props.iconOnly}
+        onPress={props.onPress}
+      />
+    );
+  }
   const badge = props.modelOption?.providerBadge;
   const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge

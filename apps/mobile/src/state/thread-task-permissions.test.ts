@@ -294,6 +294,7 @@ beforeEach(() => {
   state.thread.latestRun = null;
   state.projection = null;
   state.serverConfig = {
+    settings: DEFAULT_SERVER_SETTINGS,
     providers: [{ instanceId: "codex", driver: "codex", enabled: true }],
     environment: { capabilities: {} },
   } as unknown as ServerConfig;
@@ -526,6 +527,10 @@ describe("mobile task permissions", () => {
     vi.clearAllMocks();
     state.serverConfig = {
       ...state.serverConfig,
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { codex: { driver: "codex", enabled: false } },
+      },
       providers: [{ instanceId: "codex", driver: "codex", enabled: false }],
     } as unknown as ServerConfig;
     state.draft = { ...state.draft, attachments: [] };

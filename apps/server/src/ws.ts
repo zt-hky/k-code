@@ -195,6 +195,7 @@ import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import { listMods } from "./mods/Mods.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
+import * as ModelRouter from "./orchestration-v2/ModelRouter.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ClientSettings from "./clientSettings.ts";
@@ -360,6 +361,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
+import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
@@ -3285,6 +3287,8 @@ export const layerOrchestrationDispatchWsRpc = (options: {
         | ServerConfig.ServerConfig
         | ServerSettings.ServerSettingsService
         | DocumentText.DocumentText
+        | ProviderRegistry.ProviderRegistry
+        | TextGeneration.TextGeneration
       >();
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
@@ -3330,17 +3334,20 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                 .enqueueCommand(
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
-                    : ThreadMessageIntake.dispatchCommand(
+                    : ModelRouter.routeCommand(
                         ThreadManagementService.withCreationProvenance(command, {
                           createdBy: "user",
                           creationSource:
                             ("creationSource" in command ? command.creationSource : undefined) ??
                             "web",
                         }),
-                        {
-                          managesProviders:
-                            currentSession.scopes.includes(AuthProvidersManageScope),
-                        },
+                      ).pipe(
+                        Effect.flatMap((routed) =>
+                          ThreadMessageIntake.dispatchCommand(routed, {
+                            managesProviders:
+                              currentSession.scopes.includes(AuthProvidersManageScope),
+                          }),
+                        ),
                       )
                   ).pipe(
                     Effect.provide(intakeContext),
@@ -3487,6 +3494,8 @@ const layerWsRpc = (
           | ServerConfig.ServerConfig
           | ServerSettings.ServerSettingsService
           | DocumentText.DocumentText
+          | ProviderRegistry.ProviderRegistry
+          | TextGeneration.TextGeneration
         >();
         const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
         const projectStore = yield* ProjectStore.ProjectStoreV2;
@@ -4086,7 +4095,7 @@ const layerWsRpc = (
                         projectId: input.projectId,
                         workspaceStrategy,
                       });
-                      return yield* ThreadMessageIntake.launchThread({
+                      const launch = yield* ModelRouter.routeLaunch({
                         ...(projectCheckStartedAt && { projectCheckStartedAt }),
                         commandId: input.commandId,
                         ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
@@ -4120,6 +4129,7 @@ const layerWsRpc = (
                         createdBy: "user",
                         creationSource: input.creationSource ?? "web",
                       });
+                      return yield* ThreadMessageIntake.launchThread(launch);
                     }).pipe(Effect.provide(intakeContext)),
                   )
                   .pipe(

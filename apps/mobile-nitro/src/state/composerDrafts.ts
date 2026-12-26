@@ -58,6 +58,7 @@ const NewChat = Schema.Struct({
 const NewChatPicks = Schema.Struct({
   modelSelection: Schema.optionalKey(ModelSelection),
   runtimeMode: Schema.optionalKey(RuntimeMode),
+  autoModel: Schema.optionalKey(Schema.Boolean),
   attachments: Schema.Array(SavedDraftAttachment),
 });
 

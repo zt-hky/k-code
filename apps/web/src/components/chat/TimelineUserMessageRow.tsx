@@ -31,6 +31,9 @@ import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { autoRouteLabel } from "@t3tools/client-runtime/model-routing";
+import type { AutoRoute } from "@t3tools/contracts/modelRouting";
 import {
   type ChatFileAttachment,
   isFileAttachment,
@@ -1119,6 +1122,12 @@ function UserTimelineRow({
         floatActions ? "flex-wrap" : "shrink-0",
       )}
     >
+      {row.message.context?.autoRoute ? (
+        <AutoRouteNote
+          route={row.message.context.autoRoute}
+          environmentId={ctx.activeThreadEnvironmentId}
+        />
+      ) : null}
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
         label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
@@ -1425,6 +1434,25 @@ function UserTimelineRow({
 // An open tooltip sets aria-describedby on its trigger; hovering its portaled popup ends group-hover.
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100";
+
+/** Which model Auto chose for this message, and for which kind of task. */
+function AutoRouteNote({
+  route,
+  environmentId,
+}: {
+  route: AutoRoute;
+  environmentId: EnvironmentId;
+}) {
+  const m = useMessages();
+  const providers = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.providers;
+  return (
+    <p className="truncate text-muted-foreground text-xs">
+      <T>
+        Auto · <Var>{autoRouteLabel(route, providers ?? [], m)}</Var>
+      </T>
+    </p>
+  );
+}
 
 function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const gt = useGT();

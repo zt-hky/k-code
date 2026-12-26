@@ -14,7 +14,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { CheckIcon, RouteIcon } from "lucide-react";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
@@ -123,6 +125,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   /** Shows a + under the provider rail; the picker closes before this runs. */
   onAddProvider?: () => void;
+  /** The Auto choice above the list; present only where the server can route. */
+  auto?: { readonly active: boolean; readonly onSelect: () => void };
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
   /** Shown after the model name inside the same trigger, such as the effort level. */
@@ -245,6 +249,25 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     // The column renders the new model's levels on commit.
     window.requestAnimationFrame(() => focusEffort("levels"));
   };
+
+  const autoRow = props.auto ? (
+    <div className="border-b border-border/70 p-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-full justify-start"
+        aria-pressed={props.auto.active}
+        disabled={props.disabled}
+        onClick={() => {
+          props.auto?.onSelect();
+          setIsMenuOpen(false);
+        }}
+      >
+        {props.auto.active ? <CheckIcon /> : <RouteIcon />}
+        <T>Auto: pick a model for each message</T>
+      </Button>
+    </div>
+  ) : null;
 
   const shortcutLabel = props.keybindings
     ? shortcutLabelForCommand(props.keybindings, "modelPicker.toggle")
@@ -505,6 +528,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         {props.effortColumn ? (
           <DockedPickerContext value={{ modelLabel: triggerTitle }}>
             <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col">
+              {autoRow}
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
               <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
@@ -527,7 +551,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             </div>
           </DockedPickerContext>
         ) : (
-          picker
+          <>
+            {autoRow}
+            {picker}
+          </>
         )}
         {props.selectedModels === undefined && !docked ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
