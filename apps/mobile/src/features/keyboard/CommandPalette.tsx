@@ -111,6 +111,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   environments: "desktopcomputer",
   usage: "chart.bar.xaxis",
   wrapped: "star",
+  board: "square.grid.2x2",
   archive: "archivebox",
   files: "doc.text",
   agents: "person.2",
@@ -400,6 +401,13 @@ export function CommandPalette(props: {
         title: gt`MCP servers`,
         searchTerms: ["tools", "mcp", "sign in", "oauth"],
         run: () => openSettings(navigation, "SettingsTools"),
+      },
+      {
+        key: "board",
+        kind: "action",
+        title: gt`Open board`,
+        searchTerms: ["board", "kanban", "lanes", "review"],
+        run: () => navigation.navigate("ThreadBoard"),
       },
       {
         key: "wrapped",

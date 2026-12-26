@@ -13,6 +13,7 @@ import {
   type NavigationTab,
 } from "../../navigation/navigationTabs.ts";
 import {
+  openTabDetail,
   type SelectedSplitDetail,
   useSelectedSplitDetail,
 } from "../../navigation/rootNavigation.ts";
@@ -614,6 +615,17 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`open source licenses`,
           ],
           open: openPage("About"),
+        },
+        {
+          id: "board",
+          icon: "square.grid.2x2",
+          title: m(msg("Board")),
+          terms: [
+            msg({ context: "settings search keyword" })`kanban`,
+            msg({ context: "settings search keyword" })`lanes`,
+            msg({ context: "settings search keyword" })`review`,
+          ],
+          open: () => openTabDetail("Chats", "Board"),
         },
         {
           id: "archive",

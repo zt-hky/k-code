@@ -126,6 +126,7 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   scheduledTasks: "clock",
   usage: "chart.bar.xaxis",
   wrapped: "star",
+  board: "square.grid.2x2",
   archive: "archivebox",
   triage: "stethoscope",
   agents: "person.2",
@@ -473,6 +474,13 @@ function OpenCommandPaletteContent() {
         title: m(msg("Home Screen widgets")),
         searchTerms: ["widget"],
         run: () => openAppLink({ kind: "settings", screen: { name: "HomeWidgets" } }),
+      },
+      {
+        key: "board",
+        kind: "action",
+        title: m(msg("Open board")),
+        searchTerms: ["board", "kanban", "lanes", "review"],
+        run: () => openTabDetail("Chats", "Board"),
       },
       {
         key: "wrapped",

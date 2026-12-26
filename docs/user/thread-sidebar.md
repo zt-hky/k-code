@@ -51,6 +51,15 @@ Enabled by default (**Settings → General → Working section**, per device). U
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
+### Board
+
+Open **Board** from the bottom of the sidebar or the command palette (on mobile, from Settings) to see every open thread in four columns by whose turn it is. Threads move by themselves; settled and snoozed threads are left out.
+
+- **Needs you**: The agent asks for something, failed, or finished without a pull request. Threads that wait on an answer or hold an unread result come first.
+- **Working**: The agent, its subagents, or a watched pull request is still busy.
+- **In review**: The agent stopped and its pull request still needs something, such as a review, a passing check, or a conflict fix. A thread with several pull requests follows the one furthest from merging.
+- **Ready**: The pull request can be merged, or already is.
+
 ### Thread groups (beta)
 
 Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.

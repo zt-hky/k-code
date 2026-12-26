@@ -63,6 +63,7 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  SquareKanbanIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   GiftIcon,
@@ -2108,6 +2109,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:open-board",
+    searchTerms: ["board", "kanban", "lanes", "columns", "review", "needs you"],
+    title: gt`Open board`,
+    icon: <SquareKanbanIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/board" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
