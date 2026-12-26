@@ -1,13 +1,9 @@
-import {
-  NodeId,
-  PlanId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2PlanStep,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { NodeId, PlanId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { deriveThreadTurnSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";

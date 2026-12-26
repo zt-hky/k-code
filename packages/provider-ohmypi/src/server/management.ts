@@ -4,8 +4,8 @@ import {
   AcpRegistryListProjectsResult,
   AcpRegistryOperationError,
   AcpRegistrySetExtensionSourceResult,
-  type ServerProviderUsageAccount,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
+import type { ServerProviderUsageAccount } from "@t3tools/contracts/providerUsageLimits";
 import {
   boundedOpaqueValue,
   boundedText,

@@ -1,4 +1,5 @@
-import type { OrchestrationMessageContext, OrchestrationV2RunStatus } from "@t3tools/contracts";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 
 export interface LoopPrompt {
   readonly text: string;

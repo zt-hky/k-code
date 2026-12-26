@@ -4,10 +4,10 @@ import type {
   AcpRegistryListAllSessionsInput,
   AcpRegistryListProjectsInput,
   AcpRegistryListSessionsInput,
-  EnvironmentId,
-  ScopedProjectRef,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

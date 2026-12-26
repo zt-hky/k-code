@@ -1,11 +1,9 @@
 import { formatSubagentUsage } from "@t3tools/client-runtime/state/thread-subagents";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type {
-  EnvironmentId,
-  OrchestrationV2Subagent,
-  ScopedThreadRef,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import { CrosshairIcon, Maximize2Icon, Minimize2Icon, TerminalIcon } from "lucide-react";
 import { useEffect, useState } from "react";

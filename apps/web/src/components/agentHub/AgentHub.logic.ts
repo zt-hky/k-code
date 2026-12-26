@@ -9,14 +9,12 @@ import {
 import { getReasoningEffortOptionValue } from "@t3tools/client-runtime/state/thread-execution";
 import type { ThreadAgentHub } from "@t3tools/client-runtime/state/thread-subagents";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isLiveSubagentShell,
-  type EnvironmentId,
   type OrchestrationV2Subagent,
-  type ProjectId,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { workEntrySignalsSevereFailure, type WorkLogEntry } from "../../session-logic";
 

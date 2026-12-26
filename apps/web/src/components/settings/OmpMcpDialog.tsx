@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OmpMcpAuthState,
   OmpMcpInspectResult,
   OmpMcpListResult,
   OmpMcpServer,
   OmpMcpTestServerResult,
-  ProjectId,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ompMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   CheckIcon,
   ChevronRightIcon,

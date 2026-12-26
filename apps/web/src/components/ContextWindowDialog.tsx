@@ -2,7 +2,7 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { T, useGT, useLocale, useMessages } from "gt-react";
 
 import { useNowMinute } from "../hooks/useNowMinute";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ContextBreakdownBar, ContextBreakdownList } from "./chat/ContextBreakdownView";
 import { deriveContextBreakdown } from "./chat/contextBreakdown.logic";
 import { formatContextWindowCompactionMessage } from "./chat/compaction.logic";
@@ -20,7 +20,7 @@ function ContextWindowDetails({ usage }: { readonly usage: ContextWindowSnapshot
   const gt = useGT();
   const m = useMessages();
   const nowMinute = useNowMinute();
-  const when = formatRelativeTimeLabel(usage.updatedAt, Date.parse(`${nowMinute}:00Z`), m);
+  const when = formatRelativeTimeLabel(usage.updatedAt, m, Date.parse(`${nowMinute}:00Z`));
   const locale = useLocale();
   const breakdown = deriveContextBreakdown(usage);
   const { maxTokens, usedTokens } = breakdown;

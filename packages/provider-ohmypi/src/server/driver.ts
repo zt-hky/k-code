@@ -1,8 +1,8 @@
 import {
   AcpRegistryListSessionsResult,
   AcpRegistryOperationError,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 import {
@@ -24,7 +24,12 @@ import {
   enrichProviderSnapshotWithVersionAdvisory,
   type ProviderMaintenanceCapabilities,
 } from "@t3tools/provider-core/server/maintenanceResolver";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@t3tools/provider-core/server/lazyAdapter";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import {
@@ -48,7 +53,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { OhMyPiSettings } from "../settings.ts";
-import { OhMyPiAdapterV2Driver, type OhMyPiAdapterV2DriverEnv } from "./adapter.ts";
+import type { OhMyPiAdapterDriverEnv } from "./adapter.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import { makeOmpLogin } from "./login.ts";
 import { makeOmpMcp } from "./mcp.ts";
@@ -64,7 +69,6 @@ import { ompMaintenance } from "./maintenance.ts";
 import { toAcpRegistrySettings } from "./registrySettings.ts";
 import { makeOmpSessionFiles, ompAgentDir } from "./sessionFiles.ts";
 import { OMP_SKILL_PREFIXES } from "./skills.ts";
-import { makeOhMyPiTextGeneration } from "./textGeneration.ts";
 import {
   applyOhMyPiLiveConfiguration,
   buildOhMyPiSnapshot,
@@ -83,7 +87,7 @@ const ALL_SESSIONS_CACHE_TTL_MS = 30_000;
 const ALL_SESSIONS_PAGE_SIZE = 256;
 
 export type OhMyPiDriverEnv =
-  | OhMyPiAdapterV2DriverEnv
+  | OhMyPiAdapterDriverEnv
   | ProviderHost.ProviderHost
   | ProviderLatestVersions.ProviderLatestVersions
   | HttpClient.HttpClient;
@@ -140,24 +144,21 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
       environment,
       hostEnvironment,
     );
-    const orchestrationAdapter = yield* OhMyPiAdapterV2Driver.create({
+    const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
-      displayName,
-      accentColor,
-      environment,
-      enabled,
-      config,
-    }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProviderDriverError({
-            driver: OHMYPI_DRIVER_KIND,
-            instanceId,
-            detail: "Failed to build Oh My Pi orchestration adapter.",
-            cause,
-          }),
-      ),
-    );
+      driver: OHMYPI_DRIVER_KIND,
+      planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
+      loadModule: () => import("./adapter.ts"),
+      create: ({ OhMyPiAdapterDriver }) =>
+        OhMyPiAdapterDriver.create({
+          instanceId,
+          displayName,
+          accentColor,
+          environment,
+          enabled,
+          config,
+        }),
+    });
 
     const installation: ProviderMaintenanceCapabilities = ompMaintenance({
       executable: effectiveConfig.binaryPath || "omp",
@@ -256,18 +257,26 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(SecureRandom.SecureRandom, random),
     );
-    const textGeneration = yield* makeOhMyPiTextGeneration({
-      resolveSpawn: (cwd) =>
-        catalog.resolve(registrySettings, cwd, processEnvironment).pipe(
-          Effect.map(({ spawn }) => ({
-            command: spawn.command,
-            env: spawn.env ?? processEnvironment,
-            cwd,
-          })),
-          Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError),
-          Effect.provideService(Scope.Scope, instanceScope),
+    const textGeneration = yield* makeLazyProviderTextGeneration({
+      driver: OHMYPI_DRIVER_KIND,
+      load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+        Effect.flatMap(({ makeOhMyPiTextGeneration }) =>
+          makeOhMyPiTextGeneration({
+            resolveSpawn: (cwd) =>
+              catalog.resolve(registrySettings, cwd, processEnvironment).pipe(
+                Effect.map(({ spawn }) => ({
+                  command: spawn.command,
+                  env: spawn.env ?? processEnvironment,
+                  cwd,
+                })),
+                Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError),
+                Effect.provideService(Scope.Scope, instanceScope),
+              ),
+          }),
         ),
-    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      ),
+    });
     const mcp = yield* makeOmpMcp({
       instanceId,
       resolveSpawn: Effect.fn("OhMyPiDriver.resolveMcpSpawn")(function* (cwd: string | undefined) {

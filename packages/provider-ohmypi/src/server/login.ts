@@ -3,8 +3,8 @@ import {
   type AcpRegistryOperationErrorReason,
   type OmpLoginSignOutResult,
   type OmpLoginState,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/acpRegistry";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderModelLogin } from "@t3tools/provider-core/server/driver";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";

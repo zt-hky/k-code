@@ -2,7 +2,11 @@ import {
   type OmpServiceAccount,
   serviceLoginAccounts,
 } from "@t3tools/client-runtime/ompLoginAccounts";
-import type { OmpLoginPrompt, OmpLoginProvider, OmpLoginState } from "@t3tools/contracts";
+import type {
+  OmpLoginPrompt,
+  OmpLoginProvider,
+  OmpLoginState,
+} from "@t3tools/contracts/acpRegistry";
 import { parseLocalhostAuthRedirect } from "@t3tools/shared/localhostAuthRedirect";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 

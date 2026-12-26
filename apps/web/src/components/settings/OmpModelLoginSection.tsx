@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { OmpServiceAccount } from "@t3tools/client-runtime/ompLoginAccounts";
-import type {
-  EnvironmentId,
-  OmpLoginProvider,
-  OmpLoginState,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { OmpLoginProvider, OmpLoginState } from "@t3tools/contracts/acpRegistry";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 

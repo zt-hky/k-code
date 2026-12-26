@@ -1,7 +1,7 @@
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSelfInvocation, type SelfInvocation } from "@t3tools/shared/nodeRuntime";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,10 +19,10 @@ import {
 } from "@t3tools/provider-acp-registry/server/probe";
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2Flavor,
-  type AcpAdapterV2RuntimeInput,
+  AcpProviderCapabilities,
+  makeAcpAdapter,
+  type AcpAdapterFlavor,
+  type AcpAdapterRuntimeInput,
 } from "@t3tools/provider-acp/server/adapter";
 import { makeAcpNativeLoggerFactory } from "@t3tools/provider-acp/server/nativeLogging";
 import {
@@ -68,7 +68,6 @@ import {
   withOmpConfigOverlay,
 } from "./compactionOverlay.ts";
 
-const DEFAULT_SETTINGS = Schema.decodeSync(OhMyPiSettings)({});
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 
 const ompPromptFailure = (cause: unknown) =>
@@ -83,8 +82,8 @@ const ompPromptFailure = (cause: unknown) =>
       : { class: "provider_error" as const }),
   });
 
-export interface OhMyPiAdapterV2Options {
-  readonly instanceId: Parameters<typeof makeAcpAdapterV2>[0]["instanceId"];
+export interface OhMyPiAdapterOptions {
+  readonly instanceId: Parameters<typeof makeAcpAdapter>[0]["instanceId"];
   readonly settings: OhMyPiSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly selfInvocation: SelfInvocation;
@@ -95,28 +94,28 @@ export interface OhMyPiAdapterV2Options {
     readonly configPath: string;
     readonly platform: NodeJS.Platform;
   };
-  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
   readonly makeRuntime?: (
-    input: AcpAdapterV2RuntimeInput,
+    input: AcpAdapterRuntimeInput,
   ) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError,
-    ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+    ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
   >;
-  readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
+  readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
 }
 
 function makeOmpRuntime(
-  options: OhMyPiAdapterV2Options,
+  options: OhMyPiAdapterOptions,
   catalog: AcpRegistrySupport.AcpRegistryCatalog["Service"],
 ) {
   const registrySettings = toAcpRegistrySettings(options.settings);
   return (
-    input: AcpAdapterV2RuntimeInput,
+    input: AcpAdapterRuntimeInput,
   ): Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError,
-    ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+    ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
   > =>
     Effect.gen(function* () {
       const { processEnvironment, ...runtimeInput } = input;
@@ -173,8 +172,8 @@ function makeOmpRuntime(
     });
 }
 
-export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
-  options: OhMyPiAdapterV2Options,
+export const makeOhMyPiAdapter = Effect.fn("makeOhMyPiAdapter")(function* (
+  options: OhMyPiAdapterOptions,
 ) {
   const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
   const runtimeCoordinator = Option.getOrUndefined(
@@ -217,9 +216,9 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
           stopDir: options.stopExtension.stopDir,
         });
   const startupKey = `ohmypi:${options.instanceId}`;
-  const flavor: AcpAdapterV2Flavor = {
+  const flavor: AcpAdapterFlavor = {
     driver: OHMYPI_DRIVER_KIND,
-    capabilities: AcpProviderCapabilitiesV2,
+    capabilities: AcpProviderCapabilities,
     runtimeHarness: "Oh My Pi",
     customModels: readCustomModelEntries(options.settings.customModels).map((entry) => entry.slug),
     promptFailure: ompPromptFailure,
@@ -235,7 +234,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
     planApprovalElicitation: extractOmpPlanApprovalElicitation,
     interactionModeOptionIds: [OMP_MODE_OPTION_ID],
     supportsSessionSteering: true,
-    supportsCompaction: true,
+    compactViaAdvertisedCommand: true,
     registerExtensions: registerOmpAcpExtensions,
     extractSubagentUpdate: extractOmpSubagentUpdate,
     ...(readChildAgentTranscript === undefined ? {} : { readChildAgentTranscript }),
@@ -286,10 +285,11 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
             runtimeCoordinator.withForegroundStartup(startupKey, effect),
         }),
   };
-  return yield* makeAcpAdapterV2({
+  return yield* makeAcpAdapter({
     instanceId: options.instanceId,
     flavor,
     selfInvocation: options.selfInvocation,
+    environment: options.environment,
     ...(options.continuationRequests === undefined
       ? {}
       : { continuationRequests: options.continuationRequests }),
@@ -297,7 +297,7 @@ export const makeOhMyPiAdapterV2 = Effect.fn("makeOhMyPiAdapterV2")(function* (
   });
 });
 
-export type OhMyPiAdapterV2DriverEnv =
+export type OhMyPiAdapterDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
@@ -308,14 +308,8 @@ export type OhMyPiAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const OhMyPiAdapterV2Driver: ProviderAdapterDriver<
-  OhMyPiSettings,
-  OhMyPiAdapterV2DriverEnv
-> = {
-  driverKind: OHMYPI_DRIVER_KIND,
-  configSchema: OhMyPiSettings,
-  defaultConfig: (): OhMyPiSettings => DEFAULT_SETTINGS,
-  create: Effect.fn("OhMyPiAdapterV2Driver.create")(
+export const OhMyPiAdapterDriver: ProviderAdapterDriver<OhMyPiSettings, OhMyPiAdapterDriverEnv> = {
+  create: Effect.fn("OhMyPiAdapterDriver.create")(
     function* (input: ProviderAdapterDriverCreateInput<OhMyPiSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;
       const selfInvocation = yield* resolveSelfInvocation();
@@ -335,7 +329,7 @@ export const OhMyPiAdapterV2Driver: ProviderAdapterDriver<
             platform: yield* HostProcess.Platform,
           };
       const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
-      return yield* makeOhMyPiAdapterV2({
+      return yield* makeOhMyPiAdapter({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),

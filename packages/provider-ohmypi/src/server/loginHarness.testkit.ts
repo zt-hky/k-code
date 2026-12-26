@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type OmpLoginState } from "@t3tools/contracts";
+import type { OmpLoginState } from "@t3tools/contracts/acpRegistry";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

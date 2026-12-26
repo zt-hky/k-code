@@ -2,7 +2,11 @@ import {
   type OmpServiceAccount,
   serviceLoginAccounts,
 } from "@t3tools/client-runtime/ompLoginAccounts";
-import type { OmpLoginPrompt, OmpLoginProvider, OmpLoginState } from "@t3tools/contracts";
+import type {
+  OmpLoginPrompt,
+  OmpLoginProvider,
+  OmpLoginState,
+} from "@t3tools/contracts/acpRegistry";
 
 const POPULAR_LOGIN_PROVIDER_IDS: ReadonlyArray<string> = [
   "anthropic",

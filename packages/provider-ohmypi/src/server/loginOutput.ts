@@ -1,4 +1,4 @@
-import type { OmpLoginAccount, OmpLoginProvider } from "@t3tools/contracts";
+import type { OmpLoginAccount, OmpLoginProvider } from "@t3tools/contracts/acpRegistry";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

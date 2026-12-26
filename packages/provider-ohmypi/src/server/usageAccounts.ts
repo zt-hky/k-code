@@ -1,8 +1,8 @@
-import {
-  ProviderDriverKind,
-  type ServerProviderUsageAccount,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderUsageAccount,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

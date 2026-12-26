@@ -1,4 +1,5 @@
-import { AcpRegistryOperationError, TextGenerationError } from "@t3tools/contracts";
+import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";

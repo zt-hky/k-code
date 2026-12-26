@@ -1,12 +1,11 @@
+import { NonNegativeInt, PositiveInt } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2SubagentUsage } from "@t3tools/contracts/orchestrationV2";
 import {
   ContextWindowBreakdown,
-  NonNegativeInt,
-  PositiveInt,
-  type OrchestrationV2SubagentUsage,
   type ThreadTokenUsageSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerRuntime";
 import type {
-  AcpAdapterV2Flavor,
+  AcpAdapterFlavor,
   AcpChildTranscriptEntry,
 } from "@t3tools/provider-acp/server/adapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
@@ -54,7 +53,7 @@ let ompCompactionSequence = 0;
  * resends K-code's instructions. A skipped compaction (no usable model) is cancelled.
  * Its automatic retries of a failed request become the turn's provider retry row.
  */
-export const registerOmpAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> = (
+export const registerOmpAcpExtensions: NonNullable<AcpAdapterFlavor["registerExtensions"]> = (
   context,
 ) => {
   const open = new Map<string, string>();
@@ -141,7 +140,7 @@ const nonEmptyString = (value: unknown): string | undefined =>
 
 // omp writes the plan through its write tool (`local://…-plan.md`) and revises it with edit calls.
 export const extractOmpProposedPlanMarkdown: NonNullable<
-  AcpAdapterV2Flavor["extractProposedPlanMarkdown"]
+  AcpAdapterFlavor["extractProposedPlanMarkdown"]
 > = (toolCall) => {
   const rawInput = asRecord(toolCall.data.rawInput);
   const inputPath = nonEmptyString(rawInput?.path);
@@ -162,7 +161,7 @@ export const extractOmpProposedPlanMarkdown: NonNullable<
 
 // omp's native approval gate; T3's Implement action replaces it in plan mode.
 export const extractOmpPlanApprovalElicitation: NonNullable<
-  AcpAdapterV2Flavor["planApprovalElicitation"]
+  AcpAdapterFlavor["planApprovalElicitation"]
 > = (request) => {
   if (request.mode !== "form" || !OMP_PLAN_APPROVAL_MESSAGE.test(request.message)) return undefined;
   const values = asRecord(asRecord(asRecord(request.requestedSchema)?.properties)?.value);
@@ -316,7 +315,7 @@ const ompEntryAt = (
     : entries[index];
 
 // omp sends no tool name; the `task` tool is recognized by its argument shape.
-export const extractOmpSubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSubagentUpdate"]> = (
+export const extractOmpSubagentUpdate: NonNullable<AcpAdapterFlavor["extractSubagentUpdate"]> = (
   tool,
 ) => {
   const rawInput = asRecord(tool.data.rawInput);
@@ -586,7 +585,7 @@ interface OmpLiveSessionProgress {
  */
 export function makeOmpLiveSessionStateReader(
   input: OmpSessionDirectoryInput & { readonly liveDir?: string | undefined },
-): NonNullable<AcpAdapterV2Flavor["readLiveSessionState"]> {
+): NonNullable<AcpAdapterFlavor["readLiveSessionState"]> {
   const { fileSystem, path } = input;
   const findSessionFile = makeOmpSessionPathFinder(
     input,
@@ -697,7 +696,7 @@ export function makeOmpLiveSessionStateReader(
  */
 export function makeOmpSubagentTranscriptReader(
   input: OmpSessionDirectoryInput,
-): NonNullable<AcpAdapterV2Flavor["readChildAgentTranscript"]> {
+): NonNullable<AcpAdapterFlavor["readChildAgentTranscript"]> {
   const { fileSystem, path } = input;
   const findSessionDir = makeOmpSessionDirectoryFinder(input);
 
@@ -734,7 +733,7 @@ export function makeOmpSubagentTranscriptReader(
  */
 export function makeOmpSubagentStopper(
   input: OmpSessionDirectoryInput & { readonly stopDir: string },
-): NonNullable<AcpAdapterV2Flavor["stopSubagent"]> {
+): NonNullable<AcpAdapterFlavor["stopSubagent"]> {
   const { fileSystem, path } = input;
   const findSessionDir = makeOmpSessionDirectoryFinder(input);
 

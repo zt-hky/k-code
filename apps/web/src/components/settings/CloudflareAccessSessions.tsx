@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopCloudflareAccessSession } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopCloudflareAccessSession } from "@t3tools/contracts/ipc";
 import { useEffect, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";

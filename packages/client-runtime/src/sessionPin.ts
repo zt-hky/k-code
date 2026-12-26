@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderThread, UsageLimitsReport } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 
 type UsageLimitsAccount = UsageLimitsReport["accounts"][number];

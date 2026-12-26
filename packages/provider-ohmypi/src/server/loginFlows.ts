@@ -1,4 +1,4 @@
-import type { OmpLoginProvider, OmpLoginProviderFlow } from "@t3tools/contracts";
+import type { OmpLoginProvider, OmpLoginProviderFlow } from "@t3tools/contracts/acpRegistry";
 
 /**
  * How each subscription sign-in reaches the user, recorded from `omp login <id>` (omp 18.13.2).

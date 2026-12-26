@@ -1,8 +1,6 @@
-import type {
-  OrchestrationV2UserInputQuestion,
-  ProviderUserInputAnswers,
-} from "@t3tools/contracts";
-import type { AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import type { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import {
   type ElicitationChoices,
   elicitationChoices,
@@ -148,7 +146,7 @@ function answerContent(
  * The companion is folded into its question as the custom answer.
  */
 export const extractOmpAskElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form") return undefined;
   const properties = unknownRecord(unknownRecord(request.requestedSchema)?.properties);
@@ -197,7 +195,7 @@ export const extractOmpAskElicitationForm: NonNullable<
 };
 
 /** omp's `ask` tool call; its questions are answered through the elicitation above. */
-export const isOmpAskToolCall: NonNullable<AcpAdapterV2Flavor["isUserInputTool"]> = (toolCall) => {
+export const isOmpAskToolCall: NonNullable<AcpAdapterFlavor["isUserInputTool"]> = (toolCall) => {
   const rawInput = unknownRecord(toolCall.data.rawInput);
   const html = rawInput?.html;
   if (typeof html === "string" && /^\s*<form[\s>]/i.test(html)) return true;

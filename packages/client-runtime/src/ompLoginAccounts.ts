@@ -1,4 +1,4 @@
-import type { OmpLoginAccount, OmpLoginProvider } from "@t3tools/contracts";
+import type { OmpLoginAccount, OmpLoginProvider } from "@t3tools/contracts/acpRegistry";
 
 export interface OmpServiceAccount extends OmpLoginAccount {
   /** The way into the service that lists this account, which signs it out. */

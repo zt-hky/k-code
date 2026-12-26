@@ -1,3 +1,4 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   OmpMcpAddServerInput,
   OmpMcpAuthState,
@@ -5,9 +6,8 @@ import type {
   OmpMcpServer,
   OmpMcpSkill,
   OmpMcpTransport,
-  ProjectId,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ompMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { parseLocalhostAuthRedirect } from "@t3tools/shared/localhostAuthRedirect";
 
 import type { LoginLocality } from "./OmpModelLoginSection.logic";

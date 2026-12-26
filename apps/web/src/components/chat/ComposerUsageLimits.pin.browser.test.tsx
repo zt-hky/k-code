@@ -1,10 +1,7 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type UsageLimitsReport,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
@@ -107,6 +104,7 @@ const hubProvider = {
 function PanelHarness({ model }: { readonly model: string }) {
   const panel = useUsageLimitsPanel({
     environmentId,
+    providerEnvironmentId: environmentId,
     threadKey: "thread",
     panelKey: "key",
     providerInstanceId: instanceId,

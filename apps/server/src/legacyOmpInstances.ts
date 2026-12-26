@@ -1,8 +1,8 @@
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 const ACP_REGISTRY_DRIVER = ProviderDriverKind.make("acpRegistry");
 const OHMYPI_DRIVER = ProviderDriverKind.make("ohmypi");

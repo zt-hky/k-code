@@ -1,11 +1,7 @@
-import {
-  AuthOrchestrationReadScope,
-  AuthProvidersManageScope,
-  type AcpRegistryExtension,
-  type EnvironmentId,
-  type ProjectId,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { AcpRegistryExtension } from "@t3tools/contracts/acpRegistry";
+import { AuthOrchestrationReadScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
