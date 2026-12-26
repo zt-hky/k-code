@@ -25,6 +25,7 @@ import { ThreadFindTimelineContext } from "./ThreadFindProvider";
 import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock, WorkLogRow } from "./WorkLog";
+import { TurnWorkTrace } from "./WorkTrace";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import {
@@ -667,6 +668,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const toolCallVisibility =
     findActive && preferredToolCallVisibility === "zen" ? "hideAll" : preferredToolCallVisibility;
+  const traceSteps =
+    useClientSettings((settings) => settings.agentReplyStyle !== "classic") &&
+    !findActive &&
+    toolCallVisibility === "showAll";
   const revealedMessageId = citationRequest?.citation.messageId ?? null;
   // Imported turns and post-steer work fold under synthetic keys, not the entries' run ids.
   const findFoldRunIds = findActive
@@ -798,6 +803,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     availableRevertTurnCounts,
     worktreeSetup,
     toolCallVisibility,
+    traceSteps,
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
@@ -2378,6 +2384,8 @@ function ContextCompactionTimelineRow({
 function useDeferredWorkLoading(
   row: { expanded: boolean; deferredWorkItemIds?: ReadonlyArray<string> },
   onToggle: () => void,
+  /** The closed fold draws its steps too, so it loads them as soon as it is on screen. */
+  drawsSteps = false,
 ) {
   const gt = useGT();
   const ctx = use(TimelineRowCtx);
@@ -2400,10 +2408,11 @@ function useDeferredWorkLoading(
     );
   };
   const loadOnExpand = useEffectEvent(load);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Restored expanded folds load their deferred server history on mount.
+  const wantsWork = row.expanded || drawsSteps;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Folds on screen that show work load their deferred server history on mount.
   useEffect(() => {
-    if (row.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
-  }, [row.expanded, anchorsKey, environmentId, threadId]);
+    if (wantsWork && anchorsKey && environmentId && threadId) loadOnExpand();
+  }, [wantsWork, anchorsKey, environmentId, threadId]);
   const error = anchorsKey && failed ? gt`Couldn't load work. Click to retry.` : null;
   const loading = ref !== null && row.expanded && anchorsKey !== "" && !failed;
   const toggle = () => {
@@ -2434,8 +2443,10 @@ function WorkHistorySkeleton() {
 
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
   const ctx = use(TimelineRowCtx);
-  const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
-    ctx.onToggleTurnFold(row.runId),
+  const { loading, error, toggle } = useDeferredWorkLoading(
+    row,
+    () => ctx.onToggleTurnFold(row.runId),
+    row.trace !== undefined,
   );
 
   return (
@@ -2455,6 +2466,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
         />
       </div>
       {loading ? <WorkHistorySkeleton /> : null}
+      {row.trace && !row.deferredWorkItemIds ? <TurnWorkTrace entries={row.trace} /> : null}
     </div>
   );
 }

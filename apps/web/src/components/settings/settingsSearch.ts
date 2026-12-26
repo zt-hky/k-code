@@ -713,6 +713,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "agent-reply-style",
+    title: msg("Reply style"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("agent reply steps timeline cards trace classic duration work log activity layout look"),
+    ],
+  },
+  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",

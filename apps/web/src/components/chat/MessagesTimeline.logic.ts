@@ -30,6 +30,7 @@ import {
   commandDisplayText,
   commandProgramName,
 } from "@t3tools/client-runtime/work-log/command-label";
+import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
 import {
   commandlessCommandLabel,
   workEntryCommandDescription,
@@ -626,6 +627,8 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       /** Everything the turn already finished (tools, calls, thoughts), for the icon trail. */
       trail: WorkLogEntry[];
+      /** The group's finished steps, for reply styles that draw them. */
+      trace?: WorkLogEntry[];
       groupId: string;
       expanded: boolean;
       active: boolean;
@@ -663,6 +666,8 @@ type MessagesTimelineRowContent =
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
+      /** The group's steps, for reply styles that draw them while the group is closed. */
+      trace?: WorkLogEntry[];
     }
   | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
@@ -674,6 +679,8 @@ type MessagesTimelineRowContent =
   | {
       kind: "turn-fold";
       agents?: TurnAgents | undefined;
+      /** The hidden entries, for reply styles that draw the turn's steps while it is folded. */
+      trace?: ReadonlyArray<TimelineEntry>;
       deferredWorkItemIds?: ReadonlyArray<string>;
       id: string;
       createdAt: string;
@@ -1985,6 +1992,8 @@ export function deriveMessagesTimelineRows(
     availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
+    /** Hands closed folds and groups their steps, for reply styles that draw them. */
+    traceSteps?: boolean;
     revealedMessageId?: MessageId | null;
   },
   resolve: MessageResolver = mSource,
@@ -2310,7 +2319,17 @@ export function deriveMessagesTimelineRows(
             createdAt: activeWorkAnchor.createdAt,
             entry: (latestRunningToolEntry ?? latestVisibleToolEntry).entry,
             groupedEntries: visibleActiveToolEntries.map((entry) => entry.entry),
-            trail: finishedTurnTrail(),
+            ...(input.traceSteps
+              ? {
+                  trail: [],
+                  trace: visibleActiveToolEntries.flatMap((item) =>
+                    item.entry.toolLifecycleStatus === "inProgress" ||
+                    item === (latestRunningToolEntry ?? latestVisibleToolEntry)
+                      ? []
+                      : [item.entry],
+                  ),
+                }
+              : { trail: finishedTurnTrail() }),
             groupId,
             expanded: groupExpanded(groupId),
             active: latestToolKeepsActivityLive,
@@ -2487,6 +2506,11 @@ export function deriveMessagesTimelineRows(
         label: turnFold.label,
         agents: agentsByRun.get(turnFold.runId),
         expanded,
+        ...(input.traceSteps && !expanded
+          ? {
+              trace: [...turnFold.hiddenEntryIds].flatMap((id) => timelineEntryById.get(id) ?? []),
+            }
+          : {}),
       });
     }
 
@@ -2755,6 +2779,9 @@ export function deriveMessagesTimelineRows(
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
+            ...(input.traceSteps && !expanded && canTraceGroup(visibleGroupedEntries)
+              ? { trace: visibleGroupedEntries }
+              : {}),
           });
           if (expanded) {
             nextRows.push(
@@ -3310,7 +3337,9 @@ function replaceStreamingMessageRows(
     if (row.kind === "work-live") {
       const groupedEntries = patchGroup(row.groupedEntries);
       const trail = patchGroup(row.trail);
-      if (groupedEntries === row.groupedEntries && trail === row.trail) return row;
+      const trace = row.trace && patchGroup(row.trace);
+      if (groupedEntries === row.groupedEntries && trail === row.trail && trace === row.trace)
+        return row;
       for (const entry of groupedEntries) {
         if (thoughts.has(entry.id)) patchedLiveThoughtIds.add(entry.id);
       }
@@ -3319,6 +3348,7 @@ function replaceStreamingMessageRows(
         entry: patchThought(row.entry),
         groupedEntries,
         trail,
+        ...(trace ? { trace } : {}),
         ...(row.thought ? { thought: patchThought(row.thought) } : {}),
       };
     }
@@ -3454,7 +3484,10 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.createdAt === bf.createdAt &&
         a.label === bf.label &&
         a.expanded === bf.expanded &&
-        (a.kind !== "turn-fold" || (bf.kind === "turn-fold" && shallow(a.agents, bf.agents))) &&
+        (a.kind !== "turn-fold" ||
+          (bf.kind === "turn-fold" &&
+            shallow(a.agents, bf.agents) &&
+            shallow(a.trace, bf.trace))) &&
         anchors.length === nextAnchors.length &&
         anchors.every((id, index) => id === nextAnchors[index])
       );
@@ -3541,7 +3574,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.active === bw.active &&
         Equal.equals(a.entry, bw.entry) &&
         sameWorkEntries(a.groupedEntries, bw.groupedEntries) &&
-        sameWorkEntries(a.trail, bw.trail)
+        sameWorkEntries(a.trail, bw.trail) &&
+        sameWorkEntries(a.trace ?? [], bw.trace ?? [])
       );
     }
 
@@ -3557,7 +3591,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.summaryKind === bw.summaryKind &&
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
-        a.hasFailure === bw.hasFailure
+        a.hasFailure === bw.hasFailure &&
+        sameWorkEntries(a.trace ?? [], bw.trace ?? [])
       );
     }
 

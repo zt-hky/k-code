@@ -120,7 +120,7 @@ import {
 } from "@t3tools/client-runtime/user-message";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { ToolCallVisibility } from "@t3tools/contracts/settings";
+import type { AgentReplyStyle, ToolCallVisibility } from "@t3tools/contracts/settings";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import {
   hasThreadLinks,
@@ -181,6 +181,7 @@ import {
   useState,
   useSyncExternalStore,
   useId,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type Dispatch,
   type ReactNode,
@@ -356,6 +357,7 @@ import {
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
+import { type ThreadTraceStyle, ThreadWorkTrace } from "./thread-work-trace";
 import {
   appendGuestPendingMessages,
   appendPendingThreadMessages,
@@ -510,6 +512,7 @@ export interface ThreadFeedProps {
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
+  readonly replyStyle?: AgentReplyStyle;
   readonly windowsHost?: boolean;
   readonly cutOffRun?: ThreadFeedDisplay["cutOffRun"];
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
@@ -2143,15 +2146,17 @@ function RunFoldButton({
     );
   };
   const loadOnExpand = useEffectEvent(load);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Restored expanded folds load their deferred server history on mount.
+  // A closed fold that draws its steps needs them as much as an open one.
+  const wantsWork = entry.expanded || entry.trace !== undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Folds on screen that show work load their deferred server history on mount.
   useEffect(() => {
-    if (entry.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
-  }, [entry.expanded, anchorsKey, environmentId, threadId]);
+    if (wantsWork && anchorsKey && environmentId && threadId) loadOnExpand();
+  }, [wantsWork, anchorsKey, environmentId, threadId]);
   const error = anchorsKey && failed ? gt`Couldn't load work. Tap to retry.` : null;
-  const loading = entry.expanded && anchorsKey !== "" && !failed;
+  const loading = wantsWork && anchorsKey !== "" && !failed;
   const toggle = () => {
     setFailed(false);
-    if (error && entry.expanded) load();
+    if (error && wantsWork) load();
     else onToggle(entry.runId);
   };
 
@@ -2382,6 +2387,7 @@ function renderFeedEntry(
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
+    readonly traceStyle: ThreadTraceStyle;
     readonly fullTranscript: boolean;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
@@ -2464,6 +2470,39 @@ function renderFeedEntry(
     );
   }
 
+  // A reply style's steps, drawn as the work rows the feed row `anchorKey` would open.
+  const workTrace = (
+    trace: ComponentProps<typeof ThreadWorkTrace>["trace"],
+    variant: "turn" | "group",
+  ) => (
+    <ThreadWorkTrace
+      trace={trace}
+      variant={variant}
+      style={props.traceStyle}
+      log={{
+        onGroupResize: props.onWorkGroupResize,
+        anchorKey: entry.id,
+        detailRef: props.detailRef,
+        environmentId: props.environmentId,
+        workspaceRoot: props.workspaceRoot,
+        copiedRowId: props.copiedRowId,
+        expandedRows: props.expandedWorkRows,
+        fullTranscript: props.fullTranscript,
+        rowSizing: props.workRowSizing,
+        scrollPositions: props.workGroupScrollPositions,
+        expandedRowHeights: props.expandedWorkRowHeights,
+        iconSubtleColor,
+        edgeFadeColor: props.screenColor,
+        themeAppearance: props.themeAppearance,
+        onCopyRow: props.onCopyWorkRow,
+        onToggleRow: props.onToggleToolRow,
+        renderImage: props.renderViewedImage,
+        renderReasoning: props.renderReasoning,
+        onPressPreview: props.onPressPreview,
+      }}
+    />
+  );
+
   if (entry.type === "run-fold") {
     const active = !entry.expanded && entry.agents?.active;
     const count = !entry.expanded && (active || entry.agents?.total);
@@ -2478,7 +2517,7 @@ function renderFeedEntry(
           : m(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
-    return (
+    const header = (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
@@ -2522,6 +2561,14 @@ function renderFeedEntry(
           />
         ) : null}
       </View>
+    );
+    // Deferred steps draw once the fold's load brings them.
+    if (entry.trace === undefined || entry.deferredWorkItemIds !== undefined) return header;
+    return (
+      <>
+        {header}
+        <View className="px-2">{workTrace(entry.trace, "turn")}</View>
+      </>
     );
   }
 
@@ -2634,7 +2681,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "work-toggle") {
-    return (
+    const toggle = (
       <ThreadWorkGroupToggle
         detailRef={props.detailRef}
         environmentId={props.environmentId}
@@ -2655,6 +2702,18 @@ function renderFeedEntry(
         streamingThoughtItemId={entry.streamingThoughtItemId}
         onToggle={() => props.onToggleWorkGroup(entry.groupId, entry.id)}
       />
+    );
+    if (!entry.trace?.some((activity) => activity.workEntry.itemType !== "reasoning")) {
+      return toggle;
+    }
+    // A live group keeps its running row under what already finished.
+    return (
+      <>
+        <View className={entry.live || entry.continuesWorkLog ? undefined : "mb-1"}>
+          {workTrace(entry.trace, "group")}
+        </View>
+        {entry.live ? toggle : null}
+      </>
     );
   }
 
@@ -3618,6 +3677,8 @@ function useThreadFeedPresentation(
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
+        traceSteps:
+          (props.toolCallVisibility ?? "showAll") === "showAll" && props.replyStyle !== "classic",
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
         cutOffRun: props.cutOffRun,
@@ -4807,6 +4868,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {
     appearance: listAppearanceData,
+    replyStyle: props.replyStyle,
     pendingFoldMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
     setupFoldRowId,
@@ -5361,9 +5423,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     switch (entry.type) {
       case "run-fold":
         if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
+        if (entry.trace !== undefined) return undefined;
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
-        return entry.thought || entry.streamingThoughtItemId ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
+        if (entry.thought || entry.streamingThoughtItemId || entry.trace?.length) return undefined;
+        return WORK_GROUP_TOGGLE_HEIGHT;
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
@@ -5533,6 +5597,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             threadId: props.threadId,
             copiedRowId,
             expandedWorkRows,
+            // Folds and groups carry no steps in the classic style, so its value never draws.
+            traceStyle:
+              props.replyStyle === undefined || props.replyStyle === "classic"
+                ? "timeline"
+                : props.replyStyle,
             fullTranscript,
             workRowSizing,
             workGroupScrollPositions,
@@ -5646,6 +5715,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               const suffix = fullTranscript ? ":full" : "";
               // Same container as the live fold that replaces it.
               if (entry.type === "pending-fold") return `run-fold${suffix}`;
+              // Rows with a trace under them are far taller than bare ones.
+              if ((entry.type === "run-fold" || entry.type === "work-toggle") && entry.trace) {
+                return `${entry.type}:trace${suffix}`;
+              }
               if (entry.type !== "message") return `${entry.type}${suffix}`;
               if (isCompactionCommandFeedEntry(entry)) return `message:compaction${suffix}`;
               if (entry.message.role === "assistant" && !entry.terminalAssistant) {

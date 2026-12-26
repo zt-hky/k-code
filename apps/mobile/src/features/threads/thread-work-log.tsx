@@ -556,6 +556,10 @@ interface ThreadWorkLogProps {
   readonly renderImage: ViewedImageRenderer;
   readonly renderReasoning: RenderReasoning;
   readonly onPressPreview: (source: FilePreviewSource) => void;
+  /** A reply style trace's step: drawn at the end of each row. */
+  readonly meta?: ReactNode;
+  /** Replaces each row's label. */
+  readonly rowLabel?: string | undefined;
 }
 
 export function ThreadWorkLog(props: ThreadWorkLogProps) {
@@ -591,6 +595,8 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       renderReasoning={props.renderReasoning}
       onPressPreview={props.onPressPreview}
       themeAppearance={props.themeAppearance}
+      meta={props.meta}
+      rowLabel={props.rowLabel}
     />
   );
 
@@ -1447,13 +1453,19 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const toolPresentation = resolveWorkEntryToolPresentation(workEntry, undefined, messages);
   const answer = workEntry.questionAnswer;
   const previewText =
-    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(workEntry, false, messages);
+    readTitle ??
+    row.groupStandIn?.label ??
+    props.rowLabel ??
+    workEntryRowLabel(workEntry, false, messages);
   const history = answer
     ? getQuestionAnswerHistory(answer, userInputRequestQuestions(row.projectedItem.item), messages)
     : null;
   const answerPreview = history?.preview;
   const displayText =
-    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, messages);
+    readTitle ??
+    row.groupStandIn?.label ??
+    props.rowLabel ??
+    workEntryRowLabel(workEntry, expanded, messages);
   const expandedRetry = expanded && notice.type === "error" && notice.retry !== undefined;
   const accessiblePreview = [previewText, expandedRetry ? displayText : answerPreview]
     .filter(Boolean)
@@ -1637,6 +1649,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           </>
         )}
 
+        {props.meta}
         <View className="shrink-0 flex-row items-center gap-px">
           {props.copied ? (
             <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
@@ -2148,7 +2161,7 @@ function ToolActivityImage(props: {
   );
 }
 
-function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
+export function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
   switch (kind) {
     case "pull-request":
     case "link-pr":

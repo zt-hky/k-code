@@ -36,6 +36,7 @@ import {
   createThreadFeedCache,
   feedReplyIsInProgress,
   deriveThreadFeedPresentation,
+  deriveThreadFeedTrace,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
   type ThreadFeedCache,
@@ -4186,4 +4187,41 @@ it("holds back a run-less reply's footer only while run-less work is active", ()
     false,
   );
   expect(feedReplyIsInProgress(imported, { ...idle, runlessWorkActive: true })).toBe(true);
+});
+
+describe("reply style trace steps", () => {
+  const feed = buildThreadFeed([
+    projected(userMessage(), 0),
+    projected(command(), 1),
+    projected(assistantMessage(), 2),
+  ]);
+  const display = { toolCallVisibility: "showAll", revealedMessageId: null } as const;
+  const present = (cache: ThreadFeedCache, traceSteps: boolean, expanded = new Set<RunId>()) =>
+    deriveThreadFeedPresentation(feed, null, expanded, new Set(), null, false, cache, {
+      ...display,
+      traceSteps,
+    });
+  const fold = (rows: ReadonlyArray<ThreadFeedEntry>) =>
+    rows.find((entry) => entry.type === "run-fold");
+
+  it("hands a closed fold its hidden entries, and an open one none", () => {
+    const cache = createThreadFeedCache();
+    const trace = fold(present(cache, true))?.trace;
+    expect(trace && deriveThreadFeedTrace(trace).stepCount).toBe(1);
+    expect(fold(present(cache, true, new Set([runId])))).not.toHaveProperty("trace");
+  });
+
+  it("leaves the rows as they were with the option off", () => {
+    const plain = deriveThreadFeedPresentation(feed, null, new Set());
+    const off = present(createThreadFeedCache(), false);
+    expect(off).toEqual(plain);
+    expect(fold(off)).not.toHaveProperty("trace");
+  });
+
+  it("keeps an unchanged fold row's identity, and drops the steps when the style turns off", () => {
+    const cache = createThreadFeedCache();
+    const first = fold(present(cache, true));
+    expect(fold(present(cache, true))).toBe(first);
+    expect(fold(present(cache, false))).not.toHaveProperty("trace");
+  });
 });

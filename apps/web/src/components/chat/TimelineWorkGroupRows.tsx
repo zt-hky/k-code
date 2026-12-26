@@ -13,6 +13,7 @@ import {
   workEntriesViewedImagePaths,
 } from "@t3tools/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
+import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
@@ -75,6 +76,7 @@ import { paintedStatusWords } from "@t3tools/client-runtime/agent-effects";
 import { useClientSettings } from "~/hooks/useSettings";
 import { AgentGlyph, AgentStatusWord, useAgentProviderProps } from "./AgentStatus";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { GroupWorkTrace } from "./WorkTrace";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
@@ -916,6 +918,14 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  if (!row.expanded && row.trace && canTraceGroup(row.trace)) {
+    return (
+      <>
+        <GroupWorkTrace entries={row.trace} />
+        <LiveWorkEntryTimelineRow row={{ ...row, trace: [] }} />
+      </>
+    );
+  }
   const doneTools = row.expanded
     ? []
     : row.trail.filter((entry) => entry.id !== row.entry.id && entry.id !== row.thought?.id);
@@ -1035,6 +1045,7 @@ export function WorkGroupToggleTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
+  if (row.trace) return <GroupWorkTrace entries={row.trace} />;
   return (
     <WorkGroupHeader
       label={row.summary}

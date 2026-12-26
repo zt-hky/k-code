@@ -70,6 +70,7 @@ import {
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { DEFAULT_AGENT_REPLY_STYLE } from "@t3tools/contracts/settings";
 import type {
   EnvironmentId,
   MessageId,
@@ -695,6 +696,9 @@ function ThreadDetailBody(
   const toolCallVisibility = AsyncResult.isSuccess(preferences)
     ? (preferences.value.toolCallVisibility ?? "showAll")
     : "showAll";
+  const replyStyle = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.agentReplyStyle ?? DEFAULT_AGENT_REPLY_STYLE)
+    : DEFAULT_AGENT_REPLY_STYLE;
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
@@ -1855,6 +1859,7 @@ function ThreadDetailBody(
 
   const feedProps = {
     toolCallVisibility,
+    replyStyle,
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
