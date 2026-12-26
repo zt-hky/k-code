@@ -424,14 +424,14 @@ export function acpPerTurnPromptUsage(
   usage: EffectAcpSchema.Usage | null | undefined,
   hasSubagents: boolean,
   terminalStatus: OrchestrationV2ProviderTurn["status"],
-  geminiUsage = false,
+  inputExcludesCache = false,
   partial = false,
 ): TurnTokenUsage {
   if (usage == null) {
     return { usageScope: "main_agent", usageStatus: "unavailable", hasSubagents };
   }
-  const inputTokens = geminiUsage
-    ? usage.inputTokens + (usage.cachedReadTokens ?? 0)
+  const inputTokens = inputExcludesCache
+    ? usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0)
     : usage.inputTokens;
   const outputTokens = usage.outputTokens;
   // TurnTokenUsage contract: input includes cache read + write and reasoning
@@ -607,6 +607,15 @@ export interface AcpAdapterFlavor {
    * `reasoningEffort` is its `effortLevel`).
    */
   readonly ownedModelOptionIds?: ReadonlyArray<string>;
+  /**
+   * Runs at the end of every session configuration, after the model and options are applied and
+   * before any prompt. A failure fails the turn that needed the configuration.
+   */
+  readonly afterSessionConfigured?: (input: {
+    readonly runtime: AcpSessionRuntime.AcpSessionRuntime["Service"];
+    readonly startResult: AcpSessionRuntime.AcpSessionRuntimeStartResult;
+    readonly modelSelection: ModelSelection;
+  }) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   readonly lockSessionModeToPolicy?: true;
   readonly sessionModeForPolicy?: (
     policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
@@ -875,8 +884,11 @@ export interface AcpAdapterFlavor {
     readonly isStart: (update: EffectAcpSchema.SessionUpdate) => boolean;
     readonly bound: Duration.Input;
   };
-  /** Antigravity 1.5+ usage: inputTokens leaves out cachedReadTokens, while outputTokens already includes thoughtTokens. */
-  readonly geminiPromptUsage?: boolean;
+  /**
+   * Prompt usage whose inputTokens leaves out the cache read and write counters (Antigravity 1.5+,
+   * omp), while outputTokens already includes thoughtTokens.
+   */
+  readonly promptUsageExcludesCache?: boolean;
   /**
    * Fails a dispatched prompt after this long with no update for its session while no
    * agent request, tool or subagent is open, and replaces the agent before the next turn.
@@ -1055,7 +1067,8 @@ const subagentUsageEqual = (
   a.contextTokens === b.contextTokens &&
   a.contextWindow === b.contextWindow &&
   a.toolCount === b.toolCount &&
-  a.requests === b.requests;
+  a.requests === b.requests &&
+  a.inParentTurn === b.inParentTurn;
 
 export type AcpChildTranscriptEntry =
   | {
@@ -11073,6 +11086,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             }
           }
           yield* validateModelSelection(modelSelection);
+          if (flavor.afterSessionConfigured !== undefined) {
+            yield* flavor.afterSessionConfigured({ runtime, startResult, modelSelection });
+          }
           yield* Ref.set(configuredModes, yield* readModes);
           yield* Ref.set(configuredRuntimeMode, runtimePolicy.runtimeMode);
           yield* publishSessionConfiguration(runtime);
@@ -11207,7 +11223,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   context.promptUsage,
                   context.subagents.size > 0,
                   status,
-                  flavor.geminiPromptUsage,
+                  flavor.promptUsageExcludesCache,
                   !followsAgentWorkState && context.promptUsageCount < context.promptSequence,
                 ),
               }),

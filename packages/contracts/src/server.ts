@@ -344,6 +344,10 @@ export const ServerProvider = Schema.Struct({
   modelProviderLogin: Schema.optional(Schema.Boolean),
   // Oh My Pi: MCP servers and skills are managed through `ompMcp*` RPCs.
   mcpManagement: Schema.optional(Schema.Boolean),
+  // Oh My Pi: settings, skills, plugins and task agents are managed through `ompControl*` RPCs.
+  agentControl: Schema.optional(Schema.Boolean),
+  // Oh My Pi: sign-ins can be shared with other machines through `ompSync*` RPCs.
+  accountSync: Schema.optional(Schema.Boolean),
   runtimePaths: Schema.optionalKey(
     Schema.Struct({
       homePath: TrimmedNonEmptyString,

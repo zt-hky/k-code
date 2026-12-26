@@ -201,6 +201,8 @@ const finiteNumber = (value: unknown): number | undefined =>
 // Resource totals add up across a task's progress entries; context is per agent.
 const ompSubagentUsage = (
   progress: ReadonlyArray<Record<string, unknown>>,
+  // omp's session ledger counts exactly a task result's `details.usage`, which background tasks lack.
+  inParentTurn: boolean,
 ): OrchestrationV2SubagentUsage | undefined => {
   const sum = (key: string): number | undefined =>
     progress.reduce<number | undefined>((total, entry) => {
@@ -228,7 +230,8 @@ const ompSubagentUsage = (
   const usage: OrchestrationV2SubagentUsage = Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   );
-  return Object.keys(usage).length === 0 ? undefined : usage;
+  if (Object.keys(usage).length === 0) return undefined;
+  return inParentTurn ? { ...usage, inParentTurn: true } : usage;
 };
 
 type OmpSubagentStatus = "pending" | "running" | "failed" | "cancelled" | "completed";
@@ -331,6 +334,7 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterFlavor["extractSuba
   const results = recordList(details?.results);
   const progress = recordList(details?.progress);
   const asyncState = asRecord(details?.async)?.state;
+  const inParentTurn = asRecord(details?.usage) !== undefined;
 
   if (!isSingle) {
     const tasks = (batch ?? []).map((entry) => asRecord(entry) ?? {});
@@ -353,7 +357,10 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterFlavor["extractSuba
         terminal && entryResult !== undefined
           ? (nonEmptyString(entryResult.output) ?? nonEmptyString(entryResult.error) ?? null)
           : null;
-      const usage = ompSubagentUsage(entryProgress === undefined ? [] : [entryProgress]);
+      const usage = ompSubagentUsage(
+        entryProgress === undefined ? [] : [entryProgress],
+        inParentTurn,
+      );
       const transcriptAgentIds = ompTranscriptAgentIds([entryProgress, entryResult]);
       return {
         nativeTaskId: `${tool.toolCallId}:batch:${index}`,
@@ -429,7 +436,7 @@ export const extractOmpSubagentUpdate: NonNullable<AcpAdapterFlavor["extractSuba
       parts.length > 0 ? parts.join("\n\n") : (ompToolContentText(rawOutput?.content) ?? null);
   }
 
-  const usage = ompSubagentUsage(progress);
+  const usage = ompSubagentUsage(progress, inParentTurn);
   const transcriptAgentIds = ompTranscriptAgentIds([...progress, ...results]);
 
   return {

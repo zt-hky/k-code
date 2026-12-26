@@ -6,6 +6,7 @@ import {
   ModelCapabilities,
 } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { OMP_ACCOUNT_OPTION_ID } from "@t3tools/contracts/ompControl";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -598,10 +599,15 @@ export function normalizeSelectionOptions(
       }
     }
   }
-  const options = buildExplicitProviderOptionSelectionsFromDescriptors(
+  const described = buildExplicitProviderOptionSelectionsFromDescriptors(
     getProviderOptionDescriptors({ caps: capabilities, selections }),
     selections,
   );
+  // The omp account is no model capability, so no descriptor lists it; it is the thread's own choice.
+  const account = selections.find(({ id }) => id === OMP_ACCOUNT_OPTION_ID);
+  const options = account
+    ? [...(described ?? []).filter(({ id }) => id !== OMP_ACCOUNT_OPTION_ID), account]
+    : described;
   return options
     ? { ...selection, options }
     : { instanceId: selection.instanceId, model: selection.model };

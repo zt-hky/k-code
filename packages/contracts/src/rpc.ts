@@ -136,6 +136,7 @@ import {
   OmpMcpTestServerInput,
   OmpMcpTestServerResult,
 } from "./ompMcp.ts";
+import * as OmpControl from "./ompControl.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
   AuthAccessStreamError,
@@ -759,6 +760,28 @@ export const WS_METHODS = {
   ompMcpAuthCallback: "server.ompMcp.authCallback",
   ompMcpAuthCancel: "server.ompMcp.authCancel",
   ompMcpAuthSubscribe: "server.ompMcp.authSubscribe",
+  ompControlListSettings: "server.ompControl.listSettings",
+  ompControlSetSetting: "server.ompControl.setSetting",
+  ompControlListItems: "server.ompControl.listItems",
+  ompControlSetItemEnabled: "server.ompControl.setItemEnabled",
+  ompControlListPlugins: "server.ompControl.listPlugins",
+  ompControlInstallPlugin: "server.ompControl.installPlugin",
+  ompControlSetPluginEnabled: "server.ompControl.setPluginEnabled",
+  ompControlUninstallPlugin: "server.ompControl.uninstallPlugin",
+  ompControlUpgradePlugin: "server.ompControl.upgradePlugin",
+  ompControlSearchSkills: "server.ompControl.searchSkills",
+  ompControlInstallSkill: "server.ompControl.installSkill",
+  ompControlUninstallSkill: "server.ompControl.uninstallSkill",
+  ompControlListAgents: "server.ompControl.listAgents",
+  ompControlListModels: "server.ompControl.listModels",
+  ompControlRefreshUsage: "server.ompControl.refreshUsage",
+  ompControlRecheckAccounts: "server.ompControl.recheckAccounts",
+  ompSyncStatus: "server.ompSync.status",
+  ompSyncStartHost: "server.ompSync.startHost",
+  ompSyncStopHost: "server.ompSync.stopHost",
+  ompSyncHostAccess: "server.ompSync.hostAccess",
+  ompSyncConnect: "server.ompSync.connect",
+  ompSyncDisconnect: "server.ompSync.disconnect",
   serverGetTraceDiagnostics: "server.getTraceDiagnostics",
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
@@ -1498,6 +1521,138 @@ const WsOmpMcpAuthSubscribeRpc = Rpc.make(WS_METHODS.ompMcpAuthSubscribe, {
   success: OmpMcpAuthState,
   error: OmpLoginRpcError,
   stream: true,
+});
+
+const WsOmpControlListSettingsRpc = Rpc.make(WS_METHODS.ompControlListSettings, {
+  payload: OmpControl.OmpControlListSettingsInput,
+  success: OmpControl.OmpControlListSettingsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlSetSettingRpc = Rpc.make(WS_METHODS.ompControlSetSetting, {
+  payload: OmpControl.OmpControlSetSettingInput,
+  success: OmpControl.OmpSetting,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlListItemsRpc = Rpc.make(WS_METHODS.ompControlListItems, {
+  payload: OmpControl.OmpControlTarget,
+  success: OmpControl.OmpControlListItemsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlSetItemEnabledRpc = Rpc.make(WS_METHODS.ompControlSetItemEnabled, {
+  payload: OmpControl.OmpControlSetItemEnabledInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlListPluginsRpc = Rpc.make(WS_METHODS.ompControlListPlugins, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpControlListPluginsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlInstallPluginRpc = Rpc.make(WS_METHODS.ompControlInstallPlugin, {
+  payload: OmpControl.OmpControlInstallPluginInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlSetPluginEnabledRpc = Rpc.make(WS_METHODS.ompControlSetPluginEnabled, {
+  payload: OmpControl.OmpControlSetPluginEnabledInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlUninstallPluginRpc = Rpc.make(WS_METHODS.ompControlUninstallPlugin, {
+  payload: OmpControl.OmpControlPluginInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlUpgradePluginRpc = Rpc.make(WS_METHODS.ompControlUpgradePlugin, {
+  payload: OmpControl.OmpControlPluginInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlSearchSkillsRpc = Rpc.make(WS_METHODS.ompControlSearchSkills, {
+  payload: OmpControl.OmpControlSearchSkillsInput,
+  success: OmpControl.OmpControlSearchSkillsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlInstallSkillRpc = Rpc.make(WS_METHODS.ompControlInstallSkill, {
+  payload: OmpControl.OmpControlSkillInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlUninstallSkillRpc = Rpc.make(WS_METHODS.ompControlUninstallSkill, {
+  payload: OmpControl.OmpControlSkillInput,
+  success: OmpControl.OmpControlChangeResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlListAgentsRpc = Rpc.make(WS_METHODS.ompControlListAgents, {
+  payload: OmpControl.OmpControlTarget,
+  success: OmpControl.OmpControlListAgentsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlListModelsRpc = Rpc.make(WS_METHODS.ompControlListModels, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpControlListModelsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlRefreshUsageRpc = Rpc.make(WS_METHODS.ompControlRefreshUsage, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpControlRefreshUsageResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpControlRecheckAccountsRpc = Rpc.make(WS_METHODS.ompControlRecheckAccounts, {
+  payload: OmpControl.OmpControlRecheckAccountsInput,
+  success: OmpControl.OmpControlRecheckAccountsResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncStatusRpc = Rpc.make(WS_METHODS.ompSyncStatus, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpSyncStatus,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncStartHostRpc = Rpc.make(WS_METHODS.ompSyncStartHost, {
+  payload: OmpControl.OmpSyncStartHostInput,
+  success: OmpControl.OmpSyncStatus,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncStopHostRpc = Rpc.make(WS_METHODS.ompSyncStopHost, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpSyncStatus,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncHostAccessRpc = Rpc.make(WS_METHODS.ompSyncHostAccess, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpSyncHostAccess,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncConnectRpc = Rpc.make(WS_METHODS.ompSyncConnect, {
+  payload: OmpControl.OmpSyncConnectInput,
+  success: OmpControl.OmpSyncConnectResult,
+  error: OmpLoginRpcError,
+});
+
+const WsOmpSyncDisconnectRpc = Rpc.make(WS_METHODS.ompSyncDisconnect, {
+  payload: OmpControl.OmpControlInstanceInput,
+  success: OmpControl.OmpSyncStatus,
+  error: OmpLoginRpcError,
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -3139,6 +3294,28 @@ export const WsRpcGroup = RpcGroup.make(
   WsOmpMcpAuthCallbackRpc,
   WsOmpMcpAuthCancelRpc,
   WsOmpMcpAuthSubscribeRpc,
+  WsOmpControlListSettingsRpc,
+  WsOmpControlSetSettingRpc,
+  WsOmpControlListItemsRpc,
+  WsOmpControlSetItemEnabledRpc,
+  WsOmpControlListPluginsRpc,
+  WsOmpControlInstallPluginRpc,
+  WsOmpControlSetPluginEnabledRpc,
+  WsOmpControlUninstallPluginRpc,
+  WsOmpControlUpgradePluginRpc,
+  WsOmpControlSearchSkillsRpc,
+  WsOmpControlInstallSkillRpc,
+  WsOmpControlUninstallSkillRpc,
+  WsOmpControlListAgentsRpc,
+  WsOmpControlListModelsRpc,
+  WsOmpControlRefreshUsageRpc,
+  WsOmpControlRecheckAccountsRpc,
+  WsOmpSyncStatusRpc,
+  WsOmpSyncStartHostRpc,
+  WsOmpSyncStopHostRpc,
+  WsOmpSyncHostAccessRpc,
+  WsOmpSyncConnectRpc,
+  WsOmpSyncDisconnectRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,

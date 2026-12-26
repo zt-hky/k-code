@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
-import { ompUsageToAccounts } from "./usageAccounts.ts";
+import { ompUsageToAccounts, withCredentialIds } from "./usageAccounts.ts";
 
 const fallback = ProviderDriverKind.make("acpRegistry");
 const now = DateTime.makeUnsafe("2026-10-27T12:00:00.000Z");
@@ -85,6 +85,150 @@ const fixture = {
     "not a report",
   ],
 };
+
+const teamReport = (email: string, orgId: string, orgName: string) => ({
+  provider: "anthropic",
+  fetchedAt: 1793115909389,
+  limits: [
+    {
+      id: `anthropic:5h:${orgId}`,
+      label: "Claude 5 Hour",
+      window: { id: "5h", label: "5 Hour", durationMs: 18000000 },
+      amount: percent(0.5),
+    },
+  ],
+  metadata: { email, accountId: `acct-${orgId}`, orgId, orgName, credentialId: 7 },
+});
+
+describe("accounts without a usable report", () => {
+  const response = {
+    generatedAt: 1793115909389,
+    reports: [teamReport("a@example.test", "org-a", "Team A")],
+    orgPolicyRejectedAccounts: [
+      {
+        provider: "anthropic",
+        type: "oauth",
+        email: "a@example.test",
+        accountId: "acct-org-a",
+        orgId: "org-a",
+        orgName: "Team A",
+        blockedUntilMs: 1793720709389,
+      },
+      {
+        provider: "anthropic",
+        type: "oauth",
+        email: "b@example.test",
+        accountId: "acct-org-b",
+        orgId: "org-b",
+        orgName: "Team B",
+        blockedUntilMs: 1793720709389,
+      },
+    ],
+    accountsWithoutUsage: [
+      { provider: "anthropic", type: "oauth", email: "b@example.test", orgId: "org-b" },
+      { provider: "openai-codex", type: "oauth", email: "c@example.test" },
+      { provider: "anthropic", type: "oauth", email: "d@example.test", usageAuthRejected: 401 },
+      { provider: "openrouter", type: "api_key" },
+    ],
+    disabledCredentials: [
+      { id: 3, provider: "mcp_oauth:server", type: "oauth", cause: "expired" },
+      { id: 4, provider: "anthropic", type: "oauth", email: "e@example.test", cause: "revoked" },
+      {
+        id: 5,
+        provider: "anthropic",
+        type: "oauth",
+        email: "f@example.test",
+        cause: "replaced by 9",
+      },
+    ],
+  };
+  const accounts = ompUsageToAccounts(response, fallback, now);
+  const byEmail = new Map(accounts.map((account) => [account.email, account]));
+
+  it("keeps a rejected account's stale bars and marks when omp retries", () => {
+    const rejected = byEmail.get("a@example.test");
+    expect(accounts.filter((account) => account.email === "a@example.test")).toHaveLength(1);
+    expect(rejected?.usageLimits.windows).toHaveLength(1);
+    expect(rejected).toMatchObject({
+      credentialId: 7,
+      organization: "Team A",
+      access: { state: "org_rejected", retryAt: "2026-11-03T15:45:09.389Z" },
+    });
+  });
+
+  it("lists every other stored account with the reason it cannot be used", () => {
+    // Org rejection outranks "no usage" for the same account.
+    expect(byEmail.get("b@example.test")).toMatchObject({
+      access: { state: "org_rejected" },
+      organization: "Team B",
+      usageLimits: { windows: [], checkedAt: "2026-10-27T15:45:09.389Z" },
+    });
+    expect(accounts.filter((account) => account.email === "b@example.test")).toHaveLength(1);
+    expect(byEmail.get("c@example.test")?.access?.state).toBe("no_usage");
+    expect(byEmail.get("d@example.test")?.access?.state).toBe("sign_in_needed");
+    expect(byEmail.get("e@example.test")?.access?.state).toBe("sign_in_needed");
+  });
+
+  it("skips API keys, MCP logins and credentials that were only replaced", () => {
+    expect(accounts.map((account) => account.nativeProvider)).not.toContain("openrouter");
+    expect(accounts.map((account) => account.nativeProvider)).not.toContain("mcp_oauth:server");
+    expect(byEmail.has("f@example.test")).toBe(false);
+    expect(accounts).toHaveLength(5);
+  });
+
+  it("leaves usable accounts without an access state", () => {
+    expect(
+      ompUsageToAccounts({ reports: [teamReport("z@example.test", "z", "Z")] }, fallback, now)[0],
+    ).not.toHaveProperty("access");
+  });
+});
+
+describe("withCredentialIds", () => {
+  const account = (organization?: string) =>
+    ompUsageToAccounts(
+      {
+        reports: [
+          {
+            provider: "anthropic",
+            limits: [],
+            metadata: {
+              email: "a@example.test",
+              ...(organization ? { orgName: organization } : {}),
+            },
+          },
+        ],
+      },
+      fallback,
+      now,
+    );
+  const login = (labels: ReadonlyArray<string>) => [
+    {
+      providerId: "anthropic",
+      accounts: labels.map((label, index) => ({
+        credentialId: index + 10,
+        email: "a@example.test",
+        label,
+      })),
+    },
+  ];
+
+  it("matches by email, then by organization when one email holds several", () => {
+    expect(withCredentialIds(account(), login(["Max"]))[0]?.credentialId).toBe(10);
+    expect(withCredentialIds(account("Team B"), login(["Team A", "Team B"]))[0]?.credentialId).toBe(
+      11,
+    );
+  });
+
+  it("leaves the id out when it would be a guess", () => {
+    expect(withCredentialIds(account(), login(["Team A", "Team B"]))[0]).not.toHaveProperty(
+      "credentialId",
+    );
+    expect(withCredentialIds(account("Team C"), login(["Team A", "Team B"]))[0]).not.toHaveProperty(
+      "credentialId",
+    );
+    expect(withCredentialIds(account(), [])[0]).not.toHaveProperty("credentialId");
+  });
+});
 
 describe("ompUsageToAccounts", () => {
   const accounts = ompUsageToAccounts(fixture, fallback, now);

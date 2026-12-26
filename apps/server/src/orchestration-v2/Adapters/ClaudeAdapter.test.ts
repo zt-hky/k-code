@@ -7793,6 +7793,43 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps reporting usage without a breakdown when the CLI lacks get_context_usage", () =>
+    Effect.gen(function* () {
+      let requests = 0;
+      const h = yield* makeClaudeHarness({
+        query: {
+          contextUsage: () =>
+            Effect.suspend(() => {
+              requests += 1;
+              return Effect.fail(
+                new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                  method: "getContextUsage",
+                  cause: "unsupported control request",
+                }),
+              );
+            }),
+        },
+      });
+      yield* h.startTurn("Continue.");
+      const usage = { input_tokens: 10, output_tokens: 1 };
+      yield* h.claude.emitAll([
+        F.assistantText("Working.", { messageId: "msg_native", usage }),
+        F.result({ result: "Done." }),
+      ]);
+      const terminal = yield* h.awaitTerminal(1);
+      assert.equal(terminal.status, "completed");
+      const usages = h.harness
+        .eventsOf("provider_turn.updated")
+        .flatMap((e) => (e.providerTurn.tokenUsage ? [e.providerTurn.tokenUsage] : []));
+      assert.deepEqual(
+        usages.map((u) => u.usedTokens),
+        [11],
+      );
+      assert.isUndefined(usages.at(-1)?.contextBreakdown);
+      assert.equal(requests, 1);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "runs native compaction and keeps its context watermark separate from billed usage",
     () =>

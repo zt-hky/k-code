@@ -134,7 +134,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["From the ACP Registry, such as devin.", msg("From the ACP Registry, such as devin.")],
   ["Runs instead of the registry's program.", msg("Runs instead of the registry's program.")],
   ["ID of a sign-in method the agent offers.", msg("ID of a sign-in method the agent offers.")],
-  ["Leave empty and T3 Code starts one.", msg("Leave empty and T3 Code starts one.")],
+  ["Leave empty and K-code starts one.", msg("Leave empty and K-code starts one.")],
   ["Only if that server asks for one.", msg("Only if that server asks for one.")],
   ["Extra arguments for pi --mode rpc.", msg("Extra arguments for pi --mode rpc.")],
   ["Needs Kiro Pro or higher.", msg("Needs Kiro Pro or higher.")],
@@ -256,7 +256,14 @@ export function deriveProviderSettingsFields(
       ) {
         return [];
       }
-      if (isLocalAcp && key !== "source" && key !== "commandPath") return [];
+      if (
+        isLocalAcp &&
+        key !== "source" &&
+        key !== "commandPath" &&
+        !key.startsWith("instruction")
+      ) {
+        return [];
+      }
 
       const annotatedTitle = readFieldAnnotationString(fieldSchema, "title");
       const annotatedDescription = readFieldAnnotationString(fieldSchema, "description");

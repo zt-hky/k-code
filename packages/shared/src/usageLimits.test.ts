@@ -15,6 +15,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   elapsedShare,
+  emailInitials,
   exhaustedUsageWindow,
   paceOf,
   paceRemainingPercent,
@@ -51,6 +52,16 @@ function provider(overrides: Partial<ServerProvider>): ServerProvider {
     ...overrides,
   };
 }
+
+describe("emailInitials", () => {
+  it("tells numbered accounts on one domain apart", () => {
+    expect(emailInitials("ann@example.com")).toBe("AE");
+    expect(emailInitials("team5@example.com")).toBe("T5");
+    expect(emailInitials("team12@example.com")).toBe("T2");
+    expect(emailInitials("7@example.com")).toBe("7E");
+    expect(emailInitials("")).toBe("");
+  });
+});
 
 describe("new thread model fallback", () => {
   const selection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };

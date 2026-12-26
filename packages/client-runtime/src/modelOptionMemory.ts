@@ -2,6 +2,8 @@ import { ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Schema from "effect/Schema";
 
+import { readAccountOption, withAccountOption, withoutAccountOption } from "./sessionPin.ts";
+
 /** The options last set for each model, by provider instance and model slug. */
 export const ModelOptionMemory = Schema.Record(
   Schema.String,
@@ -13,8 +15,9 @@ export function rememberModelOptions(
   memory: ModelOptionMemory,
   { instanceId, model, options }: ModelSelection,
 ): ModelOptionMemory {
-  if (!options?.length) return memory;
-  return { ...memory, [instanceId]: { ...memory[instanceId], [model]: options } };
+  const remembered = withoutAccountOption(options);
+  if (!remembered?.length) return memory;
+  return { ...memory, [instanceId]: { ...memory[instanceId], [model]: remembered } };
 }
 
 export function withRememberedModelOptions<T extends ModelSelection>(
@@ -22,10 +25,15 @@ export function withRememberedModelOptions<T extends ModelSelection>(
   selection: T,
 ): T {
   const remembered = memory[selection.instanceId]?.[selection.model];
-  return remembered === undefined ||
+  if (
+    remembered === undefined ||
     JSON.stringify(remembered) === JSON.stringify(selection.options ?? [])
-    ? selection
-    : { ...selection, options: remembered };
+  ) {
+    return selection;
+  }
+  // The account belongs to the thread, so restoring remembered traits keeps it.
+  const account = readAccountOption(selection.options);
+  return { ...selection, options: withAccountOption(remembered, account) };
 }
 
 /** Picking the thread's own model again without options keeps the ones stored on the thread. */

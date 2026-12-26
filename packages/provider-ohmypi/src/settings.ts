@@ -28,12 +28,12 @@ export const OhMyPiSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
-    autoCompaction: Schema.Boolean.pipe(
+    autoRecoverAccounts: Schema.Boolean.pipe(
       Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({
-        title: "Auto-compaction",
+        title: "Reuse accounts when their seat returns",
         description:
-          "When off, omp no longer compacts the conversation on its own, whatever omp's own config says. When on, omp's config decides; it compacts by default.",
+          "When a Claude account's organization refuses it (a team seat moved away), omp skips it for 7 days. When on, K-code lifts that block as soon as the account's limits can be read again.",
         providerSettingsForm: { control: "switch" },
       }),
     ),

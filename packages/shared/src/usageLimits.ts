@@ -293,7 +293,17 @@ const hubAccountReport = (account: ServerProviderUsageAccount): AccountReport =>
   usageLimits: account.usageLimits,
 });
 
-export const hubAccountLabel = (account: ServerProviderUsageAccount): string =>
+/**
+ * Two letters for an account's avatar. Numbered accounts on one domain ("team1@", "team2@") would
+ * all share the same pair, so a trailing digit replaces the domain's letter.
+ */
+export function emailInitials(email: string): string {
+  const [local = "", domain = ""] = email.split("@");
+  const trailingDigit = /\D\d*(\d)$/.exec(local)?.[1];
+  return `${local[0] ?? ""}${trailingDigit ?? domain[0] ?? ""}`.toUpperCase();
+}
+
+const hubAccountLabel = (account: ServerProviderUsageAccount): string =>
   `${account.nativeProviderLabel ?? account.nativeProvider} · ${account.email ?? account.nativeAccountId ?? account.id}`;
 
 export type LimitPresentations = ReadonlyMap<

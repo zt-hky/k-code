@@ -231,13 +231,7 @@ export const AgentEffectGlyph = Schema.Literals([
 ]);
 export type AgentEffectGlyph = typeof AgentEffectGlyph.Type;
 /** `off` keeps the original "Thinking" and "Working" wording. */
-export const AgentEffectVerbs = Schema.Literals([
-  "off",
-  "plain",
-  "playful",
-  "craft",
-  "custom",
-]);
+export const AgentEffectVerbs = Schema.Literals(["off", "plain", "playful", "craft", "custom"]);
 export type AgentEffectVerbs = typeof AgentEffectVerbs.Type;
 /** `style` lets the thinking style paint the label. */
 export const AgentEffectTextEffect = Schema.Literals([
@@ -302,7 +296,9 @@ export const AgentEffectsSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("style" as const)),
   ),
   reveal: AgentEffectReveal.pipe(Schema.withDecodingDefault(Effect.succeed("droplet" as const))),
-  intensity: AgentEffectIntensity.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
+  intensity: AgentEffectIntensity.pipe(
+    Schema.withDecodingDefault(Effect.succeed("normal" as const)),
+  ),
   /** The two colors of the `custom` palette. */
   customColors: AgentEffectCustomColors.pipe(
     Schema.withDecodingDefault(Effect.succeed(["#7c6cf5", "#2fc4a8"] as const)),

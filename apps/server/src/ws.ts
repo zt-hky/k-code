@@ -3676,6 +3676,39 @@ const layerWsRpc = (
           return { mcp, cwd: project.workspaceRoot };
         });
 
+        const ompControl = Effect.fn("ws.ompControl.resolve")(function* (
+          instanceId: ProviderInstanceId,
+        ) {
+          yield* Effect.annotateCurrentSpan({ "provider.instance_id": instanceId });
+          const instance = yield* providerInstances.getInstance(instanceId);
+          if (instance?.agentControl === undefined) {
+            return yield* new AcpRegistryOperationError({
+              reason: instance === undefined ? "instance_not_found" : "control_unsupported",
+              message: `Provider instance ${instanceId} has no settings to manage here.`,
+            });
+          }
+          return instance.agentControl;
+        });
+
+        const ompSync = Effect.fn("ws.ompSync.resolve")(function* (instanceId: ProviderInstanceId) {
+          yield* Effect.annotateCurrentSpan({ "provider.instance_id": instanceId });
+          const instance = yield* providerInstances.getInstance(instanceId);
+          if (instance?.accountSync === undefined) {
+            return yield* new AcpRegistryOperationError({
+              reason: instance === undefined ? "instance_not_found" : "sync_unsupported",
+              message: `Provider instance ${instanceId} cannot share its sign-ins.`,
+            });
+          }
+          return instance.accountSync;
+        });
+
+        const ompControlCwd = (projectId: ProjectId | undefined) =>
+          projectId === undefined
+            ? Effect.undefined
+            : acpRegistrySessions
+                .project(projectId)
+                .pipe(Effect.map((project) => project.workspaceRoot));
+
         const listAllAcpRegistrySessions = Effect.fn("ws.acpRegistry.listAllSessions")(function* (
           input: AcpRegistryListAllSessionsInput,
         ) {
@@ -4494,6 +4527,74 @@ const layerWsRpc = (
             ),
           [WS_METHODS.ompMcpAuthSubscribe]: (input) =>
             Stream.unwrap(ompMcp(input.instanceId).pipe(Effect.map((mcp) => mcp.authState))),
+          [WS_METHODS.ompControlListSettings]: (input) =>
+            Effect.all([ompControl(input.instanceId), ompControlCwd(input.projectId)]).pipe(
+              Effect.flatMap(([control, cwd]) => control.listSettings(cwd)),
+            ),
+          // Setting values can hold credentials: they never reach a span attribute or a log.
+          [WS_METHODS.ompControlSetSetting]: ({ instanceId, ...input }) =>
+            ompControl(instanceId).pipe(Effect.flatMap((control) => control.setSetting(input))),
+          [WS_METHODS.ompControlListItems]: (input) =>
+            Effect.all([ompControl(input.instanceId), ompControlCwd(input.projectId)]).pipe(
+              Effect.flatMap(([control, cwd]) => control.listItems(cwd)),
+            ),
+          [WS_METHODS.ompControlSetItemEnabled]: ({ instanceId, ...input }) =>
+            ompControl(instanceId).pipe(Effect.flatMap((control) => control.setItemEnabled(input))),
+          [WS_METHODS.ompControlListPlugins]: (input) =>
+            ompControl(input.instanceId).pipe(Effect.flatMap((control) => control.listPlugins)),
+          [WS_METHODS.ompControlInstallPlugin]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.installPlugin(input.source)),
+            ),
+          [WS_METHODS.ompControlSetPluginEnabled]: ({ instanceId, ...input }) =>
+            ompControl(instanceId).pipe(
+              Effect.flatMap((control) => control.setPluginEnabled(input)),
+            ),
+          [WS_METHODS.ompControlUninstallPlugin]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.uninstallPlugin(input.name)),
+            ),
+          [WS_METHODS.ompControlUpgradePlugin]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.upgradePlugin(input.name)),
+            ),
+          [WS_METHODS.ompControlSearchSkills]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.searchSkills(input.query)),
+            ),
+          [WS_METHODS.ompControlInstallSkill]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.installSkill(input.name)),
+            ),
+          [WS_METHODS.ompControlUninstallSkill]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.uninstallSkill(input.name)),
+            ),
+          [WS_METHODS.ompControlListAgents]: (input) =>
+            Effect.all([ompControl(input.instanceId), ompControlCwd(input.projectId)]).pipe(
+              Effect.flatMap(([control, cwd]) => control.listAgents(cwd)),
+            ),
+          [WS_METHODS.ompControlListModels]: (input) =>
+            ompControl(input.instanceId).pipe(Effect.flatMap((control) => control.listModels)),
+          [WS_METHODS.ompControlRefreshUsage]: (input) =>
+            ompControl(input.instanceId).pipe(Effect.flatMap((control) => control.refreshUsage)),
+          [WS_METHODS.ompControlRecheckAccounts]: (input) =>
+            ompControl(input.instanceId).pipe(
+              Effect.flatMap((control) => control.recheckAccounts(input.credentialId)),
+            ),
+          [WS_METHODS.ompSyncStatus]: (input) =>
+            ompSync(input.instanceId).pipe(Effect.flatMap((sync) => sync.status)),
+          [WS_METHODS.ompSyncStartHost]: ({ instanceId, ...input }) =>
+            ompSync(instanceId).pipe(Effect.flatMap((sync) => sync.startHost(input))),
+          [WS_METHODS.ompSyncStopHost]: (input) =>
+            ompSync(input.instanceId).pipe(Effect.flatMap((sync) => sync.stopHost)),
+          // The host token opens every stored account: it never reaches a span attribute or a log.
+          [WS_METHODS.ompSyncHostAccess]: (input) =>
+            ompSync(input.instanceId).pipe(Effect.flatMap((sync) => sync.hostAccess)),
+          [WS_METHODS.ompSyncConnect]: ({ instanceId, ...input }) =>
+            ompSync(instanceId).pipe(Effect.flatMap((sync) => sync.connect(input))),
+          [WS_METHODS.ompSyncDisconnect]: (input) =>
+            ompSync(input.instanceId).pipe(Effect.flatMap((sync) => sync.disconnect)),
           [WS_METHODS.serverListAcpRegistrySessions]: (input) =>
             Effect.annotateCurrentSpan({
               "provider.instance_id": input.instanceId,

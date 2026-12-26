@@ -52,6 +52,8 @@ import {
 } from "./acp.ts";
 import { makeAnsiFilter, type AnsiFilter } from "./ansi.ts";
 import { extractOmpAskElicitationForm, isOmpAskToolCall } from "./ask.ts";
+import { OMP_ACCOUNT_OPTION_ID } from "@t3tools/contracts/ompControl";
+import { makeOmpAccountPinner } from "./accountPin.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import { toAcpRegistrySettings } from "./registrySettings.ts";
 import { readOmpConfiguredMcpServers } from "./configuredMcpServers.ts";
@@ -63,10 +65,6 @@ import {
   T3_OMP_STOP_DIR_ENV,
   type OmpStopExtension,
 } from "./stopExtension.ts";
-import {
-  materializeOmpAutoCompactionOffConfig,
-  withOmpConfigOverlay,
-} from "./compactionOverlay.ts";
 
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 
@@ -89,11 +87,6 @@ export interface OhMyPiAdapterOptions {
   readonly selfInvocation: SelfInvocation;
   /** When set, omp loads the extension that cancels one subagent on request and publishes live context state. */
   readonly stopExtension?: OmpStopExtension;
-  /** When set, omp loads this overlay, which turns its automatic compaction off. */
-  readonly autoCompactionOff?: {
-    readonly configPath: string;
-    readonly platform: NodeJS.Platform;
-  };
   readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
   readonly makeRuntime?: (
     input: AcpAdapterRuntimeInput,
@@ -137,13 +130,6 @@ function makeOmpRuntime(
             }),
         ...processEnvironment,
       };
-      if (options.autoCompactionOff !== undefined) {
-        env.PI_CONFIG_FILES = withOmpConfigOverlay(
-          env.PI_CONFIG_FILES,
-          options.autoCompactionOff.configPath,
-          options.autoCompactionOff.platform,
-        );
-      }
       const context = yield* Layer.build(
         AcpSessionRuntime.layer({
           ...runtimeInput,
@@ -215,6 +201,7 @@ export const makeOhMyPiAdapter = Effect.fn("makeOhMyPiAdapter")(function* (
           agentDir,
           stopDir: options.stopExtension.stopDir,
         });
+  const accountPinner = makeOmpAccountPinner();
   const startupKey = `ohmypi:${options.instanceId}`;
   const flavor: AcpAdapterFlavor = {
     driver: OHMYPI_DRIVER_KIND,
@@ -233,7 +220,11 @@ export const makeOhMyPiAdapter = Effect.fn("makeOhMyPiAdapter")(function* (
     extractProposedPlanMarkdown: extractOmpProposedPlanMarkdown,
     planApprovalElicitation: extractOmpPlanApprovalElicitation,
     interactionModeOptionIds: [OMP_MODE_OPTION_ID],
+    ownedModelOptionIds: [OMP_ACCOUNT_OPTION_ID],
+    afterSessionConfigured: accountPinner.afterSessionConfigured,
+    ignoreSessionUpdate: accountPinner.ignoreSessionUpdate,
     supportsSessionSteering: true,
+    promptUsageExcludesCache: true,
     compactViaAdvertisedCommand: true,
     registerExtensions: registerOmpAcpExtensions,
     extractSubagentUpdate: extractOmpSubagentUpdate,
@@ -322,12 +313,6 @@ export const OhMyPiAdapterDriver: ProviderAdapterDriver<OhMyPiSettings, OhMyPiAd
         Effect.option,
         Effect.map(Option.getOrUndefined),
       );
-      const autoCompactionOff = input.config.autoCompaction
-        ? undefined
-        : {
-            configPath: yield* materializeOmpAutoCompactionOffConfig(providerHost.paths.stateDir),
-            platform: yield* HostProcess.Platform,
-          };
       const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
       return yield* makeOhMyPiAdapter({
         instanceId: input.instanceId,
@@ -335,7 +320,6 @@ export const OhMyPiAdapterDriver: ProviderAdapterDriver<OhMyPiSettings, OhMyPiAd
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
         selfInvocation,
         ...(stopExtension === undefined ? {} : { stopExtension }),
-        ...(autoCompactionOff === undefined ? {} : { autoCompactionOff }),
         continuationRequests: yield* ProviderContinuationRequests.ProviderContinuationRequests,
         nativeLogging: (threadId) =>
           makeNativeLogger({

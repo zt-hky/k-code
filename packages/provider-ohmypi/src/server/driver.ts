@@ -55,13 +55,15 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { OhMyPiSettings } from "../settings.ts";
 import type { OhMyPiAdapterDriverEnv } from "./adapter.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
+import { makeOmpControl } from "./control.ts";
+import { makeOmpAccountRecovery, makeWithBroker } from "./accountRecovery.ts";
 import { makeOmpLogin } from "./login.ts";
 import { makeOmpMcp } from "./mcp.ts";
+import { makeOmpSync } from "./sync.ts";
 import {
   listAcpRegistryExtensions,
   listAcpRegistryProjects,
   listAllAcpRegistrySessions,
-  readAcpRegistryUsageAccounts,
   setAcpRegistryExtensionSource,
   type OmpAllSessionsListing,
 } from "./management.ts";
@@ -221,7 +223,14 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
     >(undefined);
     // Readiness snapshots replace the published one before enrichment lands; keep the last read.
     const lastUsageAccounts = yield* Ref.make<ServerProvider["usageLimitAccounts"]>(undefined);
-    const usageSessionId = yield* Ref.make<string | undefined>(undefined);
+    // The enrichment step hands out its publisher, so usage read on demand can reach the snapshot.
+    const snapshotPublisher = yield* Ref.make<
+      | {
+          readonly getSnapshot: Effect.Effect<ServerProvider>;
+          readonly publishSnapshot: (snapshot: ServerProvider) => Effect.Effect<void>;
+        }
+      | undefined
+    >(undefined);
     const allSessionsCache = yield* Ref.make<
       { readonly expiresAt: number; readonly listing: OmpAllSessionsListing } | undefined
     >(undefined);
@@ -234,9 +243,9 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
     // The login service and the snapshot depend on each other: sign-in refreshes the snapshot,
     // and the snapshot reads which providers are signed in.
     let refreshSnapshot: Effect.Effect<void> = Effect.void;
-    const login = yield* makeOmpLogin({
-      instanceId,
-      resolveSpawn: catalog.resolve(registrySettings, host.paths.cwd, processEnvironment).pipe(
+    const resolveOmpSpawn = catalog
+      .resolve(registrySettings, host.paths.cwd, processEnvironment)
+      .pipe(
         Effect.map(({ spawn }) => ({
           command: spawn.command,
           env: spawn.env ?? processEnvironment,
@@ -244,19 +253,29 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
         })),
         Effect.mapError(AcpRegistrySupport.toAcpRegistryOperationError),
         Effect.provideService(Scope.Scope, instanceScope),
-      ),
-      // A probe takes seconds; the login result must not wait for it.
-      onCredentialsChanged: clearLiveState.pipe(
-        Effect.andThen(liveSnapshotSemaphore.withPermit(invalidateEnrichmentCache)),
-        Effect.andThen(Effect.suspend(() => refreshSnapshot)),
-        Effect.asVoid,
-        Effect.forkIn(instanceScope),
-        Effect.asVoid,
-      ),
+      );
+    // A probe takes seconds; the login result must not wait for it.
+    const onCredentialsChanged = clearLiveState.pipe(
+      Effect.andThen(liveSnapshotSemaphore.withPermit(invalidateEnrichmentCache)),
+      Effect.andThen(Effect.suspend(() => refreshSnapshot)),
+      Effect.asVoid,
+      Effect.forkIn(instanceScope),
+      Effect.asVoid,
+    );
+    const login = yield* makeOmpLogin({
+      instanceId,
+      resolveSpawn: resolveOmpSpawn,
+      onCredentialsChanged,
     }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(SecureRandom.SecureRandom, random),
     );
+    const accountSync = yield* makeOmpSync({
+      instanceId,
+      resolveSpawn: resolveOmpSpawn,
+      stateDir: host.paths.stateDir,
+      onCredentialsChanged,
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     const textGeneration = yield* makeLazyProviderTextGeneration({
       driver: OHMYPI_DRIVER_KIND,
       load: Effect.promise(() => import("./textGeneration.ts")).pipe(
@@ -277,22 +296,29 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
     });
-    const mcp = yield* makeOmpMcp({
-      instanceId,
-      resolveSpawn: Effect.fn("OhMyPiDriver.resolveMcpSpawn")(function* (cwd: string | undefined) {
-        const runCwd = cwd ?? path.join(host.paths.stateDir, "omp-mcp");
-        if (cwd === undefined) {
-          yield* fileSystem.makeDirectory(runCwd, { recursive: true }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new AcpRegistryOperationError({
-                  reason: "mcp_failed",
-                  message: "Could not prepare a directory to run Oh My Pi in.",
-                  cause,
-                }),
-            ),
-          );
-        }
+    // Management commands outside any project run in a directory of their own.
+    const prepareNeutralCwd = Effect.fn("OhMyPiDriver.prepareNeutralCwd")(function* (
+      cwd: string | undefined,
+      reason: "mcp_failed" | "control_failed",
+    ) {
+      const runCwd = cwd ?? path.join(host.paths.stateDir, "omp-mcp");
+      if (cwd === undefined) {
+        yield* fileSystem.makeDirectory(runCwd, { recursive: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new AcpRegistryOperationError({
+                reason,
+                message: "Could not prepare a directory to run Oh My Pi in.",
+                cause,
+              }),
+          ),
+        );
+      }
+      return runCwd;
+    });
+    const resolveNeutralSpawn = (reason: "mcp_failed" | "control_failed") =>
+      Effect.fn("OhMyPiDriver.resolveNeutralSpawn")(function* (cwd: string | undefined) {
+        const runCwd = yield* prepareNeutralCwd(cwd, reason);
         const { spawn } = yield* catalog
           .resolve(registrySettings, runCwd, processEnvironment)
           .pipe(
@@ -300,12 +326,70 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
             Effect.provideService(Scope.Scope, instanceScope),
           );
         return { command: spawn.command, env: spawn.env ?? processEnvironment, cwd: runCwd };
-      }),
+      });
+    const mcp = yield* makeOmpMcp({
+      instanceId,
+      resolveSpawn: resolveNeutralSpawn("mcp_failed"),
     }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(SecureRandom.SecureRandom, random),
       Effect.provideService(HttpClient.HttpClient, httpClient),
     );
+    const publishUsage = (accounts: NonNullable<ServerProvider["usageLimitAccounts"]>) =>
+      Ref.set(lastUsageAccounts, accounts).pipe(
+        Effect.andThen(
+          liveSnapshotSemaphore.withPermit(
+            Ref.get(snapshotPublisher).pipe(
+              Effect.flatMap((publisher) =>
+                publisher === undefined
+                  ? Effect.void
+                  : publisher.getSnapshot.pipe(
+                      Effect.flatMap((current) =>
+                        publisher.publishSnapshot({ ...current, usageLimitAccounts: accounts }),
+                      ),
+                    ),
+              ),
+            ),
+          ),
+        ),
+      );
+    const control = yield* makeOmpControl({
+      resolveSpawn: resolveNeutralSpawn("control_failed"),
+      agentDir,
+      version: Ref.get(lastReadiness).pipe(
+        Effect.map((readiness) =>
+          readiness?.install.installed === true
+            ? (readiness.install.version ?? undefined)
+            : undefined,
+        ),
+      ),
+      listExtensions: (cwd) =>
+        prepareNeutralCwd(cwd, "control_failed").pipe(
+          Effect.flatMap((runCwd) =>
+            provideAcpManagementServices(listAcpRegistryExtensions(managementInput(runCwd))),
+          ),
+        ),
+      loginProviders: login.listProviders.pipe(
+        Effect.timeoutOption(SIGNED_IN_READ_TIMEOUT_MS),
+        Effect.map(Option.getOrElse(() => [])),
+        Effect.orElseSucceed(() => []),
+      ),
+      publishUsage,
+      reprobe: onCredentialsChanged,
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+    const accountRecovery = yield* makeOmpAccountRecovery({
+      withBroker: yield* makeWithBroker({
+        resolveSpawn: resolveNeutralSpawn("control_failed")(undefined),
+        runOmp: control.runOmp,
+        syncStatus: accountSync.status,
+      }).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+      ),
+      readUsage: control.readUsage,
+      publishUsage,
+      autoRecover: Effect.succeed(enabled && effectiveConfig.autoRecoverAccounts),
+    });
     // The slash-command list ACP reports drops subcommands; they come from omp's RPC catalog.
     const withSubcommands = Effect.fn("OhMyPiDriver.withSubcommands")(function* (
       input: ServerProvider,
@@ -407,15 +491,18 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
       if (!provider.enabled || !provider.installed || provider.auth.status === "unauthenticated") {
         return provider;
       }
-      const previousSessionId = yield* Ref.get(usageSessionId);
-      const fetched = yield* provideAcpManagementServices(
-        readAcpRegistryUsageAccounts({
-          ...managementInput(host.paths.cwd),
-          ...(previousSessionId === undefined ? {} : { usageSessionId: previousSessionId }),
-        }),
+      const fetched = yield* control.readUsage.pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("could not read omp usage", { cause: error }).pipe(
+            Effect.as(undefined),
+          ),
+        ),
       );
-      if (fetched !== undefined) yield* Ref.set(usageSessionId, fetched.sessionId);
-      const usageLimitAccounts = fetched?.accounts ?? (yield* Ref.get(lastUsageAccounts));
+      if (fetched !== undefined) {
+        // Forked: a recovery publishes, which must not happen inside this refresh.
+        yield* accountRecovery.observeUsage(fetched).pipe(Effect.forkIn(instanceScope));
+      }
+      const usageLimitAccounts = fetched ?? (yield* Ref.get(lastUsageAccounts));
       if (usageLimitAccounts === undefined) return provider;
       yield* Ref.set(lastUsageAccounts, usageLimitAccounts);
       return { ...provider, usageLimitAccounts };
@@ -485,6 +572,7 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
         if (!snapshot.installed || snapshot.auth.status === "unauthenticated") {
           return Effect.void;
         }
+        const rememberPublisher = Ref.set(snapshotPublisher, { getSnapshot, publishSnapshot });
         const publishEnrichment = (
           Option.isSome(runtimeCoordinator)
             ? runtimeCoordinator.value.runBackgroundProbe(
@@ -533,7 +621,7 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
           ),
         );
         if (Option.isNone(runtimeCoordinator)) {
-          return Effect.all([publishEnrichment, publishSubcommands], {
+          return Effect.all([rememberPublisher, publishEnrichment, publishSubcommands], {
             concurrency: "unbounded",
             discard: true,
           });
@@ -563,7 +651,13 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
             ),
         );
         return Effect.all(
-          [publishEnrichment, publishLiveCommands, publishLiveConfiguration, publishSubcommands],
+          [
+            rememberPublisher,
+            publishEnrichment,
+            publishLiveCommands,
+            publishLiveConfiguration,
+            publishSubcommands,
+          ],
           {
             concurrency: "unbounded",
             discard: true,
@@ -625,6 +719,8 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
       orchestrationAdapter,
       textGeneration,
       modelProviderLogin: login,
+      accountSync,
+      agentControl: { ...control, recheckAccounts: accountRecovery.recheckAccounts },
       mcpManagement: mcp,
       acpSessionManagement: {
         listAllSessions,

@@ -572,6 +572,10 @@ export const AcpRegistryOperationErrorReason = Schema.Literals([
   "mcp_unsupported",
   "mcp_failed",
   "mcp_auth_stale_flow",
+  "control_unsupported",
+  "control_failed",
+  "sync_unsupported",
+  "sync_failed",
 ]);
 export type AcpRegistryOperationErrorReason = typeof AcpRegistryOperationErrorReason.Type;
 

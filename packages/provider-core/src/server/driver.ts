@@ -22,6 +22,7 @@ import type {
   OmpMcpSetServerEnabledInput,
   OmpMcpTestServerResult,
 } from "@t3tools/contracts/ompMcp";
+import type * as OmpControl from "@t3tools/contracts/ompControl";
 import type {
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
@@ -133,6 +134,79 @@ export interface ProviderMcpManagement {
   >;
 }
 
+type WithoutTarget<Input> = Omit<Input, "instanceId" | "projectId">;
+
+/** Settings, skills, plugins, task agents and usage of an agent that keeps its own configuration. */
+export interface ProviderAgentControl {
+  readonly listSettings: (
+    cwd: string | undefined,
+  ) => Effect.Effect<OmpControl.OmpControlListSettingsResult, AcpRegistryOperationError>;
+  readonly setSetting: (
+    input: WithoutTarget<OmpControl.OmpControlSetSettingInput>,
+  ) => Effect.Effect<OmpControl.OmpSetting, AcpRegistryOperationError>;
+  readonly listItems: (
+    cwd: string | undefined,
+  ) => Effect.Effect<OmpControl.OmpControlListItemsResult, AcpRegistryOperationError>;
+  readonly setItemEnabled: (
+    input: WithoutTarget<OmpControl.OmpControlSetItemEnabledInput>,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly listPlugins: Effect.Effect<
+    OmpControl.OmpControlListPluginsResult,
+    AcpRegistryOperationError
+  >;
+  readonly installPlugin: (
+    source: string,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly setPluginEnabled: (
+    input: WithoutTarget<OmpControl.OmpControlSetPluginEnabledInput>,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly uninstallPlugin: (
+    name: string,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly upgradePlugin: (
+    name: string,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly searchSkills: (
+    query: string,
+  ) => Effect.Effect<OmpControl.OmpControlSearchSkillsResult, AcpRegistryOperationError>;
+  readonly installSkill: (
+    name: string,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly uninstallSkill: (
+    name: string,
+  ) => Effect.Effect<OmpControl.OmpControlChangeResult, AcpRegistryOperationError>;
+  readonly listAgents: (
+    cwd: string | undefined,
+  ) => Effect.Effect<OmpControl.OmpControlListAgentsResult, AcpRegistryOperationError>;
+  readonly listModels: Effect.Effect<
+    OmpControl.OmpControlListModelsResult,
+    AcpRegistryOperationError
+  >;
+  /** Reads usage now and publishes it on the snapshot. */
+  readonly refreshUsage: Effect.Effect<
+    OmpControl.OmpControlRefreshUsageResult,
+    AcpRegistryOperationError
+  >;
+  /** Lets the agent try accounts it stopped using again: one, or every blocked one. */
+  readonly recheckAccounts: (
+    credentialId: number | undefined,
+  ) => Effect.Effect<OmpControl.OmpControlRecheckAccountsResult, AcpRegistryOperationError>;
+}
+
+/** Sharing the agent's sign-ins with other machines through one host. */
+export interface ProviderAccountSync {
+  readonly status: Effect.Effect<OmpControl.OmpSyncStatus, AcpRegistryOperationError>;
+  readonly startHost: (
+    input: WithoutTarget<OmpControl.OmpSyncStartHostInput>,
+  ) => Effect.Effect<OmpControl.OmpSyncStatus, AcpRegistryOperationError>;
+  readonly stopHost: Effect.Effect<OmpControl.OmpSyncStatus, AcpRegistryOperationError>;
+  readonly hostAccess: Effect.Effect<OmpControl.OmpSyncHostAccess, AcpRegistryOperationError>;
+  readonly connect: (
+    input: WithoutTarget<OmpControl.OmpSyncConnectInput>,
+  ) => Effect.Effect<OmpControl.OmpSyncConnectResult, AcpRegistryOperationError>;
+  readonly disconnect: Effect.Effect<OmpControl.OmpSyncStatus, AcpRegistryOperationError>;
+}
+
 export interface ProviderInstance {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind;
@@ -224,6 +298,8 @@ export interface ProviderInstance {
   };
   readonly modelProviderLogin?: ProviderModelLogin;
   readonly mcpManagement?: ProviderMcpManagement;
+  readonly agentControl?: ProviderAgentControl;
+  readonly accountSync?: ProviderAccountSync;
 }
 
 export interface ProviderContinuationIdentity {

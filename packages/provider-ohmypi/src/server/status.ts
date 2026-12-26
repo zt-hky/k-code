@@ -189,6 +189,8 @@ function buildOhMyPiSnapshotBase(input: OhMyPiSnapshotInput): ServerProvider {
     showInteractionModeToggle: true,
     modelProviderLogin: true,
     mcpManagement: true,
+    agentControl: true,
+    accountSync: true,
     slashCommands: input.probe?.slashCommands ?? [],
     skills: input.probe?.skills ?? [],
   } satisfies Partial<ServerProvider>;

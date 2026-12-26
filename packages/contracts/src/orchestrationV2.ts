@@ -1200,6 +1200,8 @@ export const OrchestrationV2SubagentUsage = Schema.Struct({
   contextWindow: Schema.optional(Schema.Number),
   toolCount: Schema.optional(Schema.Number),
   requests: Schema.optional(Schema.Number),
+  /** These tokens are already part of the parent turn's counters, so totals must not add them. */
+  inParentTurn: Schema.optional(Schema.Literal(true)),
 });
 export type OrchestrationV2SubagentUsage = typeof OrchestrationV2SubagentUsage.Type;
 

@@ -1,6 +1,17 @@
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import { OMP_ACCOUNT_AUTOMATIC, OMP_ACCOUNT_OPTION_ID } from "@t3tools/contracts/ompControl";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
-import { activeSessionPinSelector, pinnedAccount, threadAccountPin } from "./sessionPin.ts";
+import { rememberModelOptions, withRememberedModelOptions } from "./modelOptionMemory.ts";
+import {
+  carryAccountOption,
+  readAccountSelector,
+  resolveServingAccount,
+  threadAccountChoice,
+  withAccountOption,
+  withoutAccountSelection,
+} from "./sessionPin.ts";
 
 const accounts = [
   { nativeProvider: "anthropic", email: "a@x.com", nativeAccountId: "acc-a", credentialPin: "h-a" },
@@ -13,96 +24,129 @@ const accounts = [
   },
 ];
 
-const at = (minute: number) => `2026-11-01T03:${String(minute).padStart(2, "0")}:00.000Z`;
-const run = (id: string, model: string, status = "completed") => ({
-  id,
-  status,
-  modelSelection: { model },
-});
-const user = (minute: number, text: string, runId: string | null) => ({
-  role: "user",
-  text,
-  createdAt: at(minute),
-  runId,
-});
-const reply = (minute: number, runId: string) => ({
-  role: "assistant",
-  text: "/session pin ignored@x.com",
-  createdAt: at(minute),
-  runId,
+const instanceId = ProviderInstanceId.make("omp");
+const account = (value: string) => ({ id: OMP_ACCOUNT_OPTION_ID, value });
+const selection = (model: string, options?: ReadonlyArray<ProviderOptionSelection>) => ({
+  instanceId,
+  model,
+  ...(options === undefined ? {} : { options }),
 });
 
-describe("activeSessionPinSelector", () => {
-  const runs = [
-    run("pin", "anthropic/claude"),
-    run("prompt", "anthropic/claude", "running"),
-    run("usage", "anthropic/claude"),
-    run("codex", "openai-codex/gpt"),
-  ];
-
-  it("keeps a pin newer than omp's record through slash commands and a prompt still running", () => {
-    const messages = [
-      user(1, "  /SESSION  pin  B@x.com ", "pin"),
-      reply(2, "pin"),
-      user(3, "/usage", "usage"),
-      user(4, "fix the bug", "prompt"),
-      user(5, "check codex", "codex"),
-    ];
-    expect(activeSessionPinSelector(messages, runs, "anthropic", at(0))).toBe("b@x.com");
-    expect(activeSessionPinSelector(messages, runs, "anthropic", undefined)).toBe("b@x.com");
+describe("resolveServingAccount", () => {
+  it("prefers the chosen account, matched within the upstream by email or account id", () => {
+    const choice = { upstream: "anthropic", selector: "B@x.com", credentialPin: "h-a" };
+    expect(resolveServingAccount(accounts, choice)).toEqual({ account: accounts[1], chosen: true });
+    expect(resolveServingAccount(accounts, { ...choice, selector: "acc-a" })?.account).toBe(
+      accounts[0],
+    );
   });
 
-  it("yields to omp's record once it is newer than the pin", () => {
-    const messages = [user(1, "/session pin b@x.com", "pin"), user(4, "go", "prompt")];
-    expect(activeSessionPinSelector(messages, runs, "anthropic", at(4))).toBeUndefined();
-  });
-
-  it("yields once a prompt to the same upstream completes, even if omp recorded nothing", () => {
-    const completed = [run("pin", "anthropic/claude"), run("prompt", "anthropic/claude")];
-    const messages = [user(1, "/session pin b@x.com", "pin"), user(4, "go", "prompt")];
-    expect(activeSessionPinSelector(messages, completed, "anthropic", at(0))).toBeUndefined();
-  });
-
-  it("only counts commands and prompts sent with a model of the upstream", () => {
-    const messages = [user(1, "/session pin b@x.com", "pin"), user(5, "check codex", "codex")];
-    expect(activeSessionPinSelector(messages, runs, "openai-codex", at(0))).toBeUndefined();
-    expect(activeSessionPinSelector(messages, runs, null, at(0))).toBeUndefined();
-  });
-});
-
-describe("pinnedAccount", () => {
-  it("prefers the active pin, matched within the upstream by email or account id", () => {
+  it("does not match a chosen email against another upstream's account", () => {
+    const choice = { upstream: "openai-codex", selector: "a@x.com", credentialPin: undefined };
+    expect(resolveServingAccount(accounts, choice)).toEqual({
+      account: accounts[2],
+      chosen: false,
+    });
     expect(
-      pinnedAccount(accounts, "anthropic", { selector: "b@x.com", credentialPin: "h-a" }),
-    ).toBe(accounts[1]);
-    expect(
-      pinnedAccount(accounts, "anthropic", { selector: "acc-a", credentialPin: undefined }),
-    ).toBe(accounts[0]);
-    expect(
-      pinnedAccount(accounts, "openai-codex", { selector: "b@x.com", credentialPin: undefined }),
-    ).toBe(accounts[2]);
+      resolveServingAccount(accounts, { ...choice, upstream: "anthropic", selector: "acc-c" }),
+    ).toBeUndefined();
   });
 
-  it("falls back to the account omp recorded, only within the upstream", () => {
-    expect(pinnedAccount(accounts, "anthropic", { selector: "2", credentialPin: "h-b" })).toBe(
-      accounts[1],
+  it("falls back to omp's record, then to the only account, and otherwise names none", () => {
+    const recorded = { upstream: "anthropic", selector: undefined, credentialPin: "h-b" };
+    expect(resolveServingAccount(accounts, recorded)).toEqual({
+      account: accounts[1],
+      chosen: false,
+    });
+    expect(resolveServingAccount(accounts, { ...recorded, credentialPin: undefined })).toBe(
+      undefined,
     );
     expect(
-      pinnedAccount(accounts, "anthropic", { selector: undefined, credentialPin: "h-c" }),
-    ).toBeUndefined();
+      resolveServingAccount(accounts, {
+        upstream: "openai-codex",
+        selector: undefined,
+        credentialPin: undefined,
+      })?.account,
+    ).toBe(accounts[2]);
     expect(
-      pinnedAccount(accounts, null, { selector: "a@x.com", credentialPin: "h-a" }),
+      resolveServingAccount(accounts, {
+        upstream: null,
+        selector: "a@x.com",
+        credentialPin: "h-a",
+      }),
     ).toBeUndefined();
   });
 });
 
-describe("threadAccountPin", () => {
-  it("reads the record for the upstream", () => {
-    const pin = { hash: "h-a", recordedAt: at(1) };
-    const thread = { nativeMetadata: { accountPins: { anthropic: pin } } };
-    expect(threadAccountPin(thread, "anthropic")).toBe(pin);
-    expect(threadAccountPin(thread, "openai-codex")).toBeUndefined();
-    expect(threadAccountPin(thread, null)).toBeUndefined();
-    expect(threadAccountPin(undefined, "anthropic")).toBeUndefined();
+describe("the account option", () => {
+  it("reads Automatic as no account", () => {
+    expect(readAccountSelector([account(OMP_ACCOUNT_AUTOMATIC)])).toBeUndefined();
+    expect(readAccountSelector([account("a@x.com")])).toBe("a@x.com");
+  });
+
+  it("is carried across models of the same upstream and dropped for another", () => {
+    const pinned = selection("anthropic/sonnet", [account("a@x.com")]);
+    expect(carryAccountOption(pinned, selection("anthropic/opus")).options).toEqual([
+      account("a@x.com"),
+    ]);
+    expect(carryAccountOption(pinned, selection("openai-codex/gpt")).options).toBeUndefined();
+    expect(
+      carryAccountOption(pinned, selection("anthropic/opus", [account("b@x.com")])).options,
+    ).toEqual([account("b@x.com")]);
+  });
+
+  it("keeps the other options when it is set or cleared", () => {
+    const effort = { id: "effort", value: "high" };
+    expect(withAccountOption([effort], "a@x.com")).toEqual([effort, account("a@x.com")]);
+    expect(withAccountOption([effort, account("a@x.com")], undefined)).toEqual([effort]);
+    expect(withAccountOption([account("a@x.com")], undefined)).toBeUndefined();
+  });
+
+  it("never reaches sticky defaults or remembered per-model options", () => {
+    const pinned = selection("anthropic/sonnet", [
+      account("a@x.com"),
+      { id: "effort", value: "low" },
+    ]);
+    expect(withoutAccountSelection(pinned).options).toEqual([{ id: "effort", value: "low" }]);
+    expect(withoutAccountSelection(selection("anthropic/sonnet", [account("a@x.com")]))).toEqual(
+      selection("anthropic/sonnet"),
+    );
+    expect(rememberModelOptions({}, selection("anthropic/sonnet", [account("a@x.com")]))).toEqual(
+      {},
+    );
+    const memory = rememberModelOptions({}, pinned);
+    expect(memory[instanceId]?.["anthropic/sonnet"]).toEqual([{ id: "effort", value: "low" }]);
+  });
+
+  it("survives restoring remembered traits", () => {
+    const memory = rememberModelOptions(
+      {},
+      selection("anthropic/sonnet", [{ id: "effort", value: "low" }]),
+    );
+    const restored = withRememberedModelOptions(
+      memory,
+      selection("anthropic/sonnet", [account("a@x.com")]),
+    );
+    expect(restored.options).toEqual([{ id: "effort", value: "low" }, account("a@x.com")]);
+  });
+});
+
+describe("threadAccountChoice", () => {
+  it("reads the upstream, the chosen account and omp's recorded hash", () => {
+    expect(
+      threadAccountChoice({
+        selection: selection("anthropic/sonnet", [account("a@x.com")]),
+        providerThread: {
+          nativeMetadata: {
+            accountPins: { anthropic: { hash: "h-b", recordedAt: "2026-11-01T03:00:00.000Z" } },
+          },
+        },
+      }),
+    ).toEqual({ upstream: "anthropic", selector: "a@x.com", credentialPin: "h-b" });
+    expect(threadAccountChoice({ selection: null, providerThread: undefined })).toEqual({
+      upstream: null,
+      selector: undefined,
+      credentialPin: undefined,
+    });
   });
 });

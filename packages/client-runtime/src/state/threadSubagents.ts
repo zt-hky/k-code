@@ -61,7 +61,9 @@ function orderKey(subagent: Subagent): number {
   return DateTime.toEpochMillis(subagent.startedAt ?? subagent.updatedAt);
 }
 
-function deduplicateSubagentsByThread(subagents: ReadonlyArray<Subagent>): ReadonlyArray<Subagent> {
+export function deduplicateSubagentsByThread(
+  subagents: ReadonlyArray<Subagent>,
+): ReadonlyArray<Subagent> {
   const latestByChildThread = selectLatestSubagentsByChildThread(subagents);
   const latestByRemoteKey = new Map<string, Subagent>();
   const threadless: Subagent[] = [];

@@ -2319,6 +2319,130 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:omp-mcp:auth-cancel",
       tag: WS_METHODS.ompMcpAuthCancel,
     }),
+    listOmpSettings: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:list-settings",
+      tag: WS_METHODS.ompControlListSettings,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          `${environmentId}:${input.instanceId}:${input.projectId ?? ""}`,
+      },
+    }),
+    setOmpSetting: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:set-setting",
+      tag: WS_METHODS.ompControlSetSetting,
+    }),
+    listOmpItems: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:list-items",
+      tag: WS_METHODS.ompControlListItems,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          `${environmentId}:${input.instanceId}:${input.projectId ?? ""}`,
+      },
+    }),
+    setOmpItemEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:set-item-enabled",
+      tag: WS_METHODS.ompControlSetItemEnabled,
+    }),
+    listOmpPlugins: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:list-plugins",
+      tag: WS_METHODS.ompControlListPlugins,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
+      },
+    }),
+    installOmpPlugin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:install-plugin",
+      tag: WS_METHODS.ompControlInstallPlugin,
+    }),
+    setOmpPluginEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:set-plugin-enabled",
+      tag: WS_METHODS.ompControlSetPluginEnabled,
+    }),
+    uninstallOmpPlugin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:uninstall-plugin",
+      tag: WS_METHODS.ompControlUninstallPlugin,
+    }),
+    upgradeOmpPlugin: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:upgrade-plugin",
+      tag: WS_METHODS.ompControlUpgradePlugin,
+    }),
+    searchOmpSkills: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:search-skills",
+      tag: WS_METHODS.ompControlSearchSkills,
+    }),
+    installOmpSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:install-skill",
+      tag: WS_METHODS.ompControlInstallSkill,
+    }),
+    uninstallOmpSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:uninstall-skill",
+      tag: WS_METHODS.ompControlUninstallSkill,
+    }),
+    listOmpAgents: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:list-agents",
+      tag: WS_METHODS.ompControlListAgents,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          `${environmentId}:${input.instanceId}:${input.projectId ?? ""}`,
+      },
+    }),
+    listOmpModels: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:list-models",
+      tag: WS_METHODS.ompControlListModels,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
+      },
+    }),
+    refreshOmpUsage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:refresh-usage",
+      tag: WS_METHODS.ompControlRefreshUsage,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
+      },
+    }),
+    recheckOmpAccounts: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-control:recheck-accounts",
+      tag: WS_METHODS.ompControlRecheckAccounts,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          `${environmentId}:${input.instanceId}:${input.credentialId ?? ""}`,
+      },
+    }),
+    readOmpSyncStatus: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:status",
+      tag: WS_METHODS.ompSyncStatus,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
+      },
+    }),
+    startOmpSyncHost: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:start-host",
+      tag: WS_METHODS.ompSyncStartHost,
+    }),
+    stopOmpSyncHost: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:stop-host",
+      tag: WS_METHODS.ompSyncStopHost,
+    }),
+    readOmpSyncHostAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:host-access",
+      tag: WS_METHODS.ompSyncHostAccess,
+    }),
+    connectOmpSync: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:connect",
+      tag: WS_METHODS.ompSyncConnect,
+    }),
+    disconnectOmpSync: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:omp-sync:disconnect",
+      tag: WS_METHODS.ompSyncDisconnect,
+    }),
     signalProcess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:signal-process",
       tag: WS_METHODS.serverSignalProcess,
