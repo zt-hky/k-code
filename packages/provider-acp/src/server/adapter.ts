@@ -205,6 +205,7 @@ const ACP_OPEN_REPLY_QUIET_LIMIT: Duration.Input = "2 minutes";
 // An agent shutting down can answer its prompt `cancelled` just before its process exits.
 const ACP_UNREQUESTED_CANCEL_EXIT_GRACE: Duration.Input = "3 seconds";
 const ACP_BUSY_PROMPT_RETRY_INTERVAL: Duration.Input = "1 second";
+const QUESTION_FORM_WAIT: Duration.Input = "1 second";
 // Agents such as omp advertise a loaded session's commands shortly after answering session/load.
 const ACP_LOADED_COMMANDS_WAIT: Duration.Input = "2 seconds";
 const ACP_PROMPT_INACTIVITY_SLICE_MILLIS = 60_000;
@@ -3610,6 +3611,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         );
         const pendingRuntimeRequests = yield* Ref.make(new Map<string, PendingRuntimeRequest>());
         const nextElicitationOrdinal = yield* Ref.make(0);
+        const questionFormWaiters = new Set<Deferred.Deferred<void>>();
         const snapshot = yield* Ref.make(emptySnapshotState());
 
         const runRuntimeCallbackAtGeneration = <A, E, R>(
@@ -7281,6 +7283,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             yield* captureProposedPlan({ planMarkdown: proposedPlanMarkdown });
           }
           context.tools.set(toolCall.toolCallId, toolCall);
+          if (questionFormWaiters.size > 0 && flavor.userInputFormHtml?.(toolCall) !== undefined) {
+            // A woken question may wait again, which would extend the set being walked.
+            const waiters = Array.from(questionFormWaiters);
+            for (const waiter of waiters) yield* Deferred.succeed(waiter, undefined);
+          }
           // The question card already shows this tool's questions and answers.
           if (flavor.isUserInputTool?.(toolCall) === true) return;
           // A failure racing Stop needs the provider's cancellation signal before relabeling it.
@@ -9343,37 +9350,67 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         });
 
         /** The elicitation carries only the fields; the form they came from is in the tool call. */
+        const findQuestionForm = (
+          context: ActiveAcpTurn,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+        ) => {
+          for (const toolCall of [...context.tools.values()].toReversed()) {
+            if (toolCall.status === "completed" || toolCall.status === "failed") continue;
+            const html = flavor.userInputFormHtml?.(toolCall);
+            // Two forms can wait at once, so take the one that has these fields.
+            if (
+              html !== undefined &&
+              questions.every(({ id }) => html.includes(`"${id}"`) || html.includes(`'${id}'`))
+            ) {
+              return html;
+            }
+          }
+          return undefined;
+        };
+
+        /** Oh My Pi sends the questions a moment before the tool call that has their form. */
+        const awaitQuestionForm = Effect.fnUntraced(function* (
+          generation: number,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+        ) {
+          if (host.publishQuestionForm === undefined || flavor.userInputFormHtml === undefined) {
+            return;
+          }
+          if (!(yield* awaitRequestTurn(generation))) return;
+          const nextForm = Effect.gen(function* () {
+            const waiter = yield* Deferred.make<void>();
+            const context = yield* Ref.get(activeTurn);
+            if (context === null || findQuestionForm(context, questions) !== undefined) return true;
+            questionFormWaiters.add(waiter);
+            yield* Deferred.await(waiter).pipe(
+              Effect.ensuring(Effect.sync(() => questionFormWaiters.delete(waiter))),
+            );
+            return false;
+          });
+          yield* nextForm.pipe(
+            Effect.repeat({ until: (found) => found }),
+            Effect.timeoutOption(QUESTION_FORM_WAIT),
+          );
+        });
+
         const publishQuestionForm = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
         ) {
-          if (host.publishQuestionForm === undefined || flavor.userInputFormHtml === undefined) {
-            return null;
-          }
-          for (const toolCall of [...context.tools.values()].toReversed()) {
-            if (toolCall.status === "completed" || toolCall.status === "failed") continue;
-            const html = flavor.userInputFormHtml(toolCall);
-            // Two forms can wait at once, so take the one that has these fields.
-            if (
-              html === undefined ||
-              !questions.every(({ id }) => html.includes(`"${id}"`) || html.includes(`'${id}'`))
-            ) {
-              continue;
-            }
-            return yield* host.publishQuestionForm({
-              threadId: context.input.threadId,
-              html,
-              title: questions[0]?.question ?? "Question",
-              cwd: context.input.runtimePolicy.cwd ?? process.cwd(),
-              localImages: context.input.runtimePolicy.runtimeMode === "full-access",
-              otherAnswers: questions.flatMap((question) =>
-                question.options.length > 0 && question.allowCustomAnswer === true
-                  ? [question.id]
-                  : [],
-              ),
-            });
-          }
-          return null;
+          const html = findQuestionForm(context, questions);
+          if (host.publishQuestionForm === undefined || html === undefined) return null;
+          return yield* host.publishQuestionForm({
+            threadId: context.input.threadId,
+            html,
+            title: questions[0]?.question ?? "Question",
+            cwd: context.input.runtimePolicy.cwd ?? process.cwd(),
+            localImages: context.input.runtimePolicy.runtimeMode === "full-access",
+            otherAnswers: questions.flatMap((question) =>
+              question.options.length > 0 && question.allowCustomAnswer === true
+                ? [question.id]
+                : [],
+            ),
+          });
         });
 
         const requestUserInputWithAdmission = Effect.fn("AcpAdapter.requestUserInputWithAdmission")(
@@ -10366,6 +10403,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       };
               if (form === undefined) return { action: "decline" } as const;
 
+              yield* awaitQuestionForm(handlerGeneration, form.questions);
               const userInput = yield* requestUserInputWithAdmission(
                 handlerGeneration,
                 (context) =>

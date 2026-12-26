@@ -599,6 +599,69 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("asks with the agent's form when its tool call arrives after the questions", () =>
+    Effect.gen(function* () {
+      const host = yield* ProviderHost.ProviderHost;
+      const ask = Effect.fn("lateForm.ask")(function* (sendsForm: boolean) {
+        const allSent = yield* Deferred.make<void>();
+        const acp = yield* openAcpHarness({
+          flavor: {
+            userInputFormHtml: ({ data }) => {
+              const input = data.rawInput as { readonly html?: string } | undefined;
+              return input?.html;
+            },
+          },
+          runtime: {
+            onPrompt: Effect.fn("lateForm.onPrompt")(function* (_payload, _options, ctrl) {
+              const answer = yield* ctrl
+                .requestElicitation({
+                  sessionId: SESSION_ID,
+                  message: "Pick one",
+                  mode: "form",
+                  requestedSchema: {
+                    type: "object",
+                    properties: { color: { type: "string", enum: ["red", "green"] } },
+                  },
+                })
+                .pipe(Effect.forkChild);
+              yield* Effect.yieldNow;
+              const call = (id: string, html: string) =>
+                ctrl.emitSessionUpdate(u.tc(id, "ask", "other", "pending", { rawInput: { html } }));
+              yield* call("other", '<form><input name="size"></form>');
+              if (sendsForm) yield* call("ask", '<form><input name="color"></form>');
+              yield* Deferred.succeed(allSent, undefined);
+              yield* Fiber.join(answer);
+              return END_TURN;
+            }),
+          },
+        }).pipe(
+          Effect.provideService(ProviderHost.ProviderHost, {
+            ...host,
+            publishQuestionForm: ({ html }) =>
+              Effect.succeed({ attachmentId: "form-html", title: html, height: 240 }),
+          }),
+        );
+        const turn = yield* acp.thread.startTurn("ask me");
+        const waiting = yield* turn
+          .awaitRequest((request) => request.status === "pending")
+          .pipe(Effect.forkChild);
+        if (!sendsForm) {
+          yield* Deferred.await(allSent);
+          yield* TestClock.adjust("1 second");
+        }
+        const request = yield* Fiber.join(waiting);
+        yield* turn.respond({ requestId: request.id, answers: { color: "red" } });
+        yield* turn.awaitTerminal();
+        return acp.harness
+          .turnItems()
+          .flatMap((item) => (item.type === "user_input_request" ? [item.form?.title] : []));
+      });
+      assert.deepEqual(new Set(yield* ask(true)), new Set(['<form><input name="color"></form>']));
+      // Questions whose form never comes are still asked, as a list.
+      assert.deepEqual(new Set(yield* ask(false)), new Set([undefined]));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;
