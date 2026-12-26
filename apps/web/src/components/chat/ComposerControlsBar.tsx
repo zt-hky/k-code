@@ -2,7 +2,7 @@ import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
-import { useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { OmpComposerButton } from "../omp/OmpComposerButton";
 import type { OmpMenuTarget, OmpPanelId } from "../omp/OmpMenu";
@@ -77,6 +77,8 @@ export function ComposerControlsBar(props: {
   onMultipleModelSelectionsChange: ChatComposerProps["onMultipleModelSelectionsChange"];
   selectedModelSelection: ModelSelection;
   onProviderModelSelect: ChatComposerProps["onProviderModelSelect"];
+  /** Null where the server has no routing set up, or several models are picked. */
+  auto: { readonly active: boolean; readonly onSelect: () => void } | null;
   activeThreadModelSelection: ChatComposerProps["activeThreadModelSelection"];
   selectedModelForPickerWithCustomFallback: string;
   lockedProvider: ChatComposerProps["lockedProvider"];
@@ -140,6 +142,7 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const autoActive = props.auto?.active === true;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const { ompTarget, onOpenOmpPanel } = props;
   const {
@@ -261,12 +264,22 @@ export function ComposerControlsBar(props: {
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
-      triggerSuffix={effort.suffix}
-      triggerDetail={effort.detail}
+      {...(props.auto ? { auto: props.auto } : {})}
+      {...(autoActive
+        ? { triggerLabel: gt`Auto` }
+        : { triggerSuffix: effort.suffix, triggerDetail: effort.detail })}
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }
-      effortColumn={<ComposerEffortColumn traits={traitsInput} />}
+      effortColumn={
+        autoActive ? (
+          <p className="p-3 text-xs text-muted-foreground">
+            <T>Auto picks the model for each message.</T>
+          </p>
+        ) : (
+          <ComposerEffortColumn traits={traitsInput} />
+        )
+      }
       footer={
         <ComposerPickerFooter
           traits={traitsInput}

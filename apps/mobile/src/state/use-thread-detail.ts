@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { threadUsesAuto } from "@t3tools/client-runtime/model-routing";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import type {
   EnvironmentThreadOutline,
@@ -95,6 +96,15 @@ export function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThread
 export function useSelectedThreadOutline(): EnvironmentThreadOutline | null {
   const { selectedThreadDetailRef } = useThreadSelection();
   return useThreadOutline(selectedThreadDetailRef);
+}
+
+const selectUsesAuto = (structure: ThreadStructure | null) =>
+  structure !== null && threadUsesAuto(structure.messages);
+
+/** Whether the selected thread's last message was sent with Auto. */
+export function useSelectedThreadUsesAuto(): boolean {
+  const { selectedThreadDetailRef } = useThreadSelection();
+  return useThreadStructureValue(selectedThreadDetailRef, selectUsesAuto);
 }
 
 /** One value of the structure, held while equal. `select` must keep its identity between renders. */

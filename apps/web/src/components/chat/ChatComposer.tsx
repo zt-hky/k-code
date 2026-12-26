@@ -524,6 +524,8 @@ export interface ChatComposerHandle {
     environmentContexts: EnvironmentContextRecord[];
     selectedPromptEffort: string | null;
     selectedModelSelection: ModelSelection;
+    /** Auto is on: a sent message carries the Auto selection in place of `selectedModelSelection`. */
+    autoModel: boolean;
     multipleModelSelections: ReadonlyArray<ModelSelection> | null;
     providerAvailable: boolean;
     selectedProvider: ProviderDriverKind;
@@ -694,6 +696,8 @@ export interface ChatComposerProps {
   ) => void;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
+  /** The thread's last message was sent with Auto. */
+  threadUsesAuto: boolean;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
 
   focusComposer: () => void;
@@ -862,6 +866,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onProviderModelSelect,
     onOpenProviderSetup,
     getModelDisabledReason,
+    threadUsesAuto,
     handleRuntimeModeChange,
     focusComposer,
     scheduleComposerFocus,
@@ -1039,6 +1044,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (next: React.SetStateAction<ReadonlyArray<ModelSelection> | null>) => {
       cancelHeldSend();
       setMultipleModelSelections(next);
+    },
+  );
+  const autoAvailable = settings.modelRouting !== null && multipleModelSelections === null;
+  const autoActive = autoAvailable && (composerDraft.autoModel ?? threadUsesAuto);
+  const selectAuto = useStableCallback(() => {
+    cancelHeldSend();
+    useComposerDraftStore.getState().setAutoModel(composerDraftTarget, true);
+    scheduleComposerFocus();
+  });
+  // Picking a model by name leaves Auto.
+  const pickModel = useStableCallback(
+    (...pick: Parameters<ChatComposerProps["onProviderModelSelect"]>) => {
+      if (autoActive) useComposerDraftStore.getState().setAutoModel(composerDraftTarget, false);
+      onProviderModelSelect(...pick);
     },
   );
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
@@ -3670,7 +3689,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         multipleModelSelections={multipleModelSelections}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
-        onProviderModelSelect={onProviderModelSelect}
+        onProviderModelSelect={pickModel}
+        auto={autoAvailable ? { active: autoActive, onSelect: selectAuto } : null}
         activeThreadModelSelection={activeThreadModelSelection}
         selectedModelForPickerWithCustomFallback={selectedModelForPickerWithCustomFallback}
         lockedProvider={lockedProvider}
@@ -5044,6 +5064,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         environmentContexts: composerEnvironmentContexts,
         selectedPromptEffort,
         selectedModelSelection,
+        autoModel: autoActive,
         multipleModelSelections:
           routeKind === "draft" && multipleModelSelections !== null
             ? multipleModelSelections.map((selection) =>
@@ -5140,6 +5161,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedInstanceId,
       reportedModelSelection,
       selectedModelSelection,
+      autoActive,
       multipleModelSelections,
       setMultipleModelSelections,
       routeKind,

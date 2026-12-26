@@ -38,6 +38,7 @@ import type {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { AUTO_MODEL_SELECTION } from "@t3tools/contracts/modelRouting";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { wasBootstrapThreadDeleted, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
@@ -907,6 +908,7 @@ export function useComposerSend(input: ComposerSendInput) {
       selectedProviderModels: ctxSelectedProviderModels,
       selectedPromptEffort: ctxSelectedPromptEffort,
       selectedModelSelection: ctxSelectedModelSelection,
+      autoModel: ctxAutoModel,
     } = sendCtx;
     const { interactionMode } = resolveComposerInteractionMode({
       provider: providerInstanceEntries.find(
@@ -1795,7 +1797,7 @@ export function useComposerSend(input: ComposerSendInput) {
               ),
             }),
           },
-          modelSelection: ctxSelectedModelSelection,
+          modelSelection: ctxAutoModel ? AUTO_MODEL_SELECTION : ctxSelectedModelSelection,
           titleSeed: title,
           runtimeMode,
           interactionMode,

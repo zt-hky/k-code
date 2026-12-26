@@ -438,6 +438,7 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   modelSelectionByProvider: Schema.optionalKey(Schema.Record(ProviderInstanceId, ModelSelection)),
   activeProvider: Schema.optionalKey(Schema.NullOr(ProviderInstanceId)),
   modelSelectionExplicit: Schema.optionalKey(Schema.Boolean),
+  autoModel: Schema.optionalKey(Schema.Boolean),
   runtimeMode: Schema.optionalKey(RuntimeMode),
   interactionMode: Schema.optionalKey(ProviderInteractionMode),
 });
@@ -566,6 +567,8 @@ export interface ComposerThreadDraftState {
   modelSelectionByProvider: Partial<Record<ProviderInstanceId, ModelSelection>>;
   activeProvider: ProviderInstanceId | null;
   modelSelectionExplicit?: boolean;
+  /** The user's Auto choice; unset follows how the thread's last message was sent. */
+  autoModel?: boolean;
   runtimeMode: RuntimeMode | null;
   interactionMode: ProviderInteractionMode | null;
 }
@@ -752,6 +755,7 @@ interface ComposerDraftStoreState {
   ) => void;
   markDraftThreadPromoting: (threadRef: ComposerThreadTarget, promotedTo?: ScopedThreadRef) => void;
   finalizePromotedDraftThread: (threadRef: ComposerThreadTarget) => void;
+  setAutoModel: (threadRef: ComposerThreadTarget, autoModel: boolean) => void;
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
   setStickyModelSelection: (modelSelection: ModelSelection | null | undefined) => void;
   setPrompt: (threadRef: ComposerThreadTarget, prompt: string) => void;
@@ -1068,6 +1072,7 @@ function composerDraftContent({
   modelSelectionByProvider: _modelSelectionByProvider,
   activeProvider: _activeProvider,
   modelSelectionExplicit: _modelSelectionExplicit,
+  autoModel: _autoModel,
   runtimeMode: _runtimeMode,
   interactionMode: _interactionMode,
   ...content
@@ -1172,6 +1177,7 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.replyTo === null &&
     Object.keys(draft.modelSelectionByProvider).length === 0 &&
     draft.activeProvider === null &&
+    draft.autoModel === undefined &&
     draft.runtimeMode === null &&
     draft.interactionMode === null
   );
@@ -2470,6 +2476,7 @@ function normalizePersistedDraftsByThreadId(
       environmentContexts.length === 0 &&
       replyTo === null &&
       !hasModelData &&
+      draftCandidate.autoModel === undefined &&
       !runtimeMode &&
       !interactionMode
     ) {
@@ -2503,6 +2510,9 @@ function normalizePersistedDraftsByThreadId(
             activeProvider,
             ...(modelSelectionExplicit ? { modelSelectionExplicit: true } : {}),
           }
+        : {}),
+      ...(typeof draftCandidate.autoModel === "boolean"
+        ? { autoModel: draftCandidate.autoModel }
         : {}),
       ...(runtimeMode ? { runtimeMode } : {}),
       ...(interactionMode ? { interactionMode } : {}),
@@ -2546,7 +2556,9 @@ function stripLegacyModelSeedsFromEmptyDraftSessions(
         modelSelectionExplicit: _modelSelectionExplicit,
         ...retained
       } = draft;
-      return retained.runtimeMode || retained.interactionMode ? [[threadKey, retained]] : [];
+      return retained.runtimeMode || retained.interactionMode || retained.autoModel !== undefined
+        ? [[threadKey, retained]]
+        : [];
     }),
   );
 }
@@ -2707,6 +2719,7 @@ export function partializeComposerDraftStoreState(
             ...(draft.modelSelectionExplicit ? { modelSelectionExplicit: true } : {}),
           }
         : {}),
+      ...(draft.autoModel === undefined ? {} : { autoModel: draft.autoModel }),
       ...(draft.runtimeMode ? { runtimeMode: draft.runtimeMode } : {}),
       ...(draft.interactionMode ? { interactionMode: draft.interactionMode } : {}),
     };
@@ -3011,6 +3024,7 @@ function toHydratedThreadDraft(
     modelSelectionByProvider,
     activeProvider,
     ...(persistedDraft.modelSelectionExplicit ? { modelSelectionExplicit: true } : {}),
+    ...(persistedDraft.autoModel === undefined ? {} : { autoModel: persistedDraft.autoModel }),
     runtimeMode: persistedDraft.runtimeMode ?? null,
     interactionMode: persistedDraft.interactionMode ?? null,
   };
@@ -3681,6 +3695,22 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftsByThreadKey[threadKey] = nextDraft;
             }
             return { draftsByThreadKey: nextDraftsByThreadKey };
+          });
+        },
+        setAutoModel: (threadRef, autoModel) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
+          if (threadKey.length === 0) {
+            return;
+          }
+          set((state) => {
+            const base = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
+            if (base.autoModel === autoModel) return state;
+            return {
+              draftsByThreadKey: {
+                ...state.draftsByThreadKey,
+                [threadKey]: { ...base, autoModel },
+              },
+            };
           });
         },
         releaseModelSelection: (threadRef, modelSelection) => {

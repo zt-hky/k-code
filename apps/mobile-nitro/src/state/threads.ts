@@ -21,8 +21,12 @@ import {
   resolveListedAncestorThreadRef,
   unloadedOlderSettledCount,
 } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentThread,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { threadUsesAuto } from "@t3tools/client-runtime/model-routing";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -32,6 +36,7 @@ import {
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { AUTO_MODEL_SELECTION } from "@t3tools/contracts/modelRouting";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { draftModelPickMatchesThread, modelSelectionsEqual } from "@t3tools/shared/model";
@@ -272,6 +277,8 @@ type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: Thr
 export type ComposerSettings = {
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
+  /** Auto picked or left in this composer; absent follows the thread's last message. */
+  readonly autoModel?: boolean;
 };
 
 const composerSettingsFamily = Atom.family((_key: string) =>
@@ -280,6 +287,21 @@ const composerSettingsFamily = Atom.family((_key: string) =>
 
 export const composerSettingsAtom = (ref: ThreadRef) =>
   composerSettingsFamily(`${ref.environmentId}:${ref.threadId}`);
+
+const threadUsesAutoFamily = Atom.family((threadAtom: Atom.Atom<EnvironmentThread | null>) =>
+  Atom.make((get) => {
+    const thread = get(threadAtom);
+    return thread !== null && threadUsesAuto(thread.projection.messages);
+  }),
+);
+
+/** Whether the thread's last message was sent with Auto. */
+export const threadUsesAutoAtom = (ref: ThreadRef) =>
+  threadUsesAutoFamily(environmentThreadDetails.threadAtom(ref));
+
+export function setComposerAutoModel(ref: ThreadRef, autoModel: boolean) {
+  updateComposerSettings(ref, (current) => ({ ...current, autoModel }));
+}
 
 function updateComposerSettings(
   ref: ThreadRef,
@@ -391,6 +413,11 @@ export function sendMessage(
   const modelSelection =
     pick && !modelSelectionsEqual(pick, thread.projection.thread.modelSelection) ? pick : undefined;
   const running = thread.projection.runs.some((run) => BUSY_THREAD_STATUSES.has(run.status));
+  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(input.environmentId));
+  const auto =
+    config?.settings.modelRouting != null &&
+    (settings.autoModel ?? threadUsesAuto(thread.projection.messages));
+  const sentSelection = auto ? AUTO_MODEL_SELECTION : modelSelection;
   // Queued, since steering a running turn with a compaction is rejected.
   const dispatchMode = input.compactFirst
     ? ("queue" as const)
@@ -439,7 +466,7 @@ export function sendMessage(
           attachments: input.attachments ?? [],
           ...(input.context === undefined ? {} : { context: input.context }),
         },
-        ...(modelSelection ? { modelSelection } : {}),
+        ...(sentSelection ? { modelSelection: sentSelection } : {}),
         runtimeMode,
         interactionMode,
         dispatchMode,
@@ -452,7 +479,7 @@ export function sendMessage(
       ? send()
       : compaction.then((result) => (result._tag === "Success" ? send() : result))
   ).then((result) => {
-    if (result._tag === "Success" && pick !== undefined) {
+    if (result._tag === "Success" && pick !== undefined && !auto) {
       updateComposerSettings(input, ({ modelSelection: current, ...rest }) =>
         current === pick ? rest : { ...rest, ...(current ? { modelSelection: current } : {}) },
       );

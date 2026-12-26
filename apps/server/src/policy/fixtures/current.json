@@ -134,6 +134,10 @@
       "locked": true
     },
     "textGenerators": { "value": {}, "locked": true },
+    "modelRouting": {
+      "value": { "fallback": { "instanceId": "codex", "model": "gpt-6-luna" } },
+      "locked": true
+    },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },
     "usageHistoryRetentionDays": { "value": 92, "locked": true },

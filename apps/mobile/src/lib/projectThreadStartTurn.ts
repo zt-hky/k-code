@@ -1,6 +1,7 @@
 import { CommandId, MessageId, ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import { AUTO_MODEL_SELECTION } from "@t3tools/contracts/modelRouting";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -27,6 +28,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly context?: OrchestrationMessageContext;
   readonly uploadedAttachments: ReadonlyArray<UploadedMobileAttachment | ChatAttachment>;
   readonly modelSelection: ModelSelection;
+  /** The first message goes out with Auto, so the server picks its model. */
+  readonly autoModel?: boolean | undefined;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
   readonly workspaceMode: "local" | "worktree";
@@ -59,7 +62,7 @@ export function buildProjectThreadStartTurnInput(
       ...(spec.context ? { context: spec.context } : {}),
       attachments: spec.uploadedAttachments,
     },
-    modelSelection: spec.modelSelection,
+    modelSelection: spec.autoModel ? AUTO_MODEL_SELECTION : spec.modelSelection,
     titleSeed: title,
     runtimeMode: spec.runtimeMode,
     interactionMode: spec.interactionMode,

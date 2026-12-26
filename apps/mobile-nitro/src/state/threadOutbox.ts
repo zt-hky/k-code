@@ -21,6 +21,7 @@ import {
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { AUTO_MODEL_SELECTION } from "@t3tools/contracts/modelRouting";
 import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
@@ -69,6 +70,8 @@ const QueuedNewChat = Schema.Struct({
   attachments: Schema.Array(SavedDraftAttachment),
   title: Schema.String,
   modelSelection: ModelSelection,
+  /** Sent with Auto; `modelSelection` is what the thread is created with. */
+  autoModel: Schema.optional(Schema.Boolean),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   projectId: ProjectId,
@@ -384,7 +387,7 @@ async function deliver(chat: QueuedNewChat) {
             attachments: uploaded.references,
             ...(chat.context ? { context: chat.context } : {}),
           },
-          modelSelection: chat.modelSelection,
+          modelSelection: chat.autoModel ? AUTO_MODEL_SELECTION : chat.modelSelection,
           titleSeed: chat.title,
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,

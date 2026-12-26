@@ -75,6 +75,7 @@ import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeConte
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
+import { ModelRoutingSettingsSection } from "./ModelRoutingSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
@@ -2651,6 +2652,8 @@ export function ThreadsSettingsPanel() {
           ) : null}
         </SettingsSection>
       ) : null}
+
+      <ModelRoutingSettingsSection />
 
       <SettingsSection id="text-generation" title={gt`Text generation`}>
         <SettingsRow

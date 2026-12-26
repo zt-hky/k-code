@@ -78,6 +78,8 @@ import {
   environmentProjects,
   environmentThreadShells,
   selectThreadModel,
+  setComposerAutoModel,
+  threadUsesAutoAtom,
   setComposerRuntimeMode,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -148,6 +150,8 @@ export function useThreadPicks(ref: ThreadRef | null) {
       ? environmentProjects.projectAtom({ environmentId: ref.environmentId, projectId })
       : NO_PROJECT,
   );
+  const usedAuto = useAtomValue(ref ? threadUsesAutoAtom(ref) : NO_AUTO);
+  const autoAvailable = config?.settings.modelRouting != null;
   const selection: ModelSelection | null =
     settings.modelSelection ??
     (shell
@@ -166,6 +170,7 @@ export function useThreadPicks(ref: ThreadRef | null) {
     /** The model saved on the thread, whatever the composer has picked since. */
     stored: shell?.modelSelection ?? null,
     current,
+    auto: { available: autoAvailable, active: autoAvailable && (settings.autoModel ?? usedAuto) },
     runtimeMode:
       settings.runtimeMode ??
       shell?.runtimeMode ??
@@ -174,15 +179,20 @@ export function useThreadPicks(ref: ThreadRef | null) {
 }
 const lastModelSelectionOf = (preferences: Preferences) => preferences.lastModelSelection;
 const NO_SHELL = Atom.make(null);
+const NO_AUTO = Atom.make(false);
 const NO_PROJECT = Atom.make(null);
 const NO_SETTINGS = Atom.make<ComposerSettings>({});
 
 /** What the composer chip shows: the model's short name and its reasoning effort. */
 export function useModelSummary(ref: ThreadRef) {
   const m = useMessages();
-  const { current, selection } = useThreadPicks(ref);
+  const { current, selection, auto } = useThreadPicks(ref);
+  if (auto.active) {
+    return { auto: true, driver: null, iconUrl: null, label: m(msg("Auto")), effortLabel: null };
+  }
   const effort = optionDescriptors(current, selection).find(isReasoningSelect);
   return {
+    auto: false,
     driver: current?.driver ?? null,
     iconUrl: current?.providerIconUrl ?? null,
     label: current?.shortName ?? selection?.model ?? m(msg("Model")),
@@ -217,6 +227,9 @@ type MainRowMap = {
     readonly providerKey: string;
     readonly expanded: boolean;
   };
+  auto: {
+    readonly selected: boolean;
+  };
   empty: {
     readonly message: string;
   };
@@ -228,6 +241,7 @@ type MainRowMap = {
 type PickerActions = {
   readonly selectRail: (id: Rail) => void;
   readonly selectModel: (key: string) => void;
+  readonly selectAuto: () => void;
   readonly toggleLegacy: (providerKey: string) => void;
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly setOption: (id: string, value: string | boolean) => void;
@@ -718,7 +732,49 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
   );
 }
 
+function AutoRowView(props: MainRowMap["auto"]) {
+  const theme = useTheme();
+  const m = useMessages();
+  const actions = useContext(ActionsContext);
+  return (
+    <View layout={{ paddingLeft: 8, paddingRight: 8, paddingBottom: 2 }}>
+      <Pressable
+        onPress={() => actions?.current.selectAuto()}
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingLeft: 12,
+          paddingRight: 12,
+          minHeight: 48,
+        }}
+        style={{
+          background: props.selected ? theme.groupedCard : theme.screenClear,
+          cornerRadius: 12,
+          cornerCurve: "continuous",
+        }}
+      >
+        <Icon name="arrow.triangle.branch" size={18} color={theme.secondary} />
+        <View layout={{ flex: 1, paddingTop: 6, paddingBottom: 6, gap: 2 }}>
+          <Text
+            fontSize={16}
+            fontWeight={props.selected ? "semibold" : "medium"}
+            color={theme.foreground}
+          >
+            {m(msg("Auto"))}
+          </Text>
+          <Text fontSize={12} color={theme.tertiary}>
+            {m(msg("Picks a model for each message."))}
+          </Text>
+        </View>
+        {props.selected ? <Icon name="checkmark" size={15} color={theme.foreground} /> : null}
+      </Pressable>
+    </View>
+  );
+}
+
 const mainRenderers: ListRenderers<MainRowMap> = {
+  auto: ({ item }) => <AutoRowView {...item.data} />,
   header: ({ item }) => <SectionHeaderView {...item.data} />,
   model: ({ item }) => <ModelRowView {...item.data} />,
   legacyToggle: ({ item }) => <LegacyToggleView {...item.data} />,
@@ -815,7 +871,9 @@ function ModelPickerContent() {
       }))
     : filtered;
 
-  const descriptors = optionDescriptors(current, selection);
+  const auto = draftTarget ? { available: false, active: false } : threadPicks.auto;
+  // Auto picks each message's model, so no single model's options apply.
+  const descriptors = auto.active ? [] : optionDescriptors(current, selection);
   const runtimeModes = RUNTIME_MODE_CHOICES.filter(
     (choice) =>
       (current?.supportedRuntimeModes === undefined ||
@@ -827,6 +885,7 @@ function ModelPickerContent() {
   const actionsRef = useRef<PickerActions>({
     selectRail: () => {},
     selectModel: () => {},
+    selectAuto: () => {},
     toggleLegacy: () => {},
     toggleFavorite: () => {},
     setOption: () => {},
@@ -858,6 +917,8 @@ function ModelPickerContent() {
       selectModel: (key) => {
         const option = options.find((candidate) => candidate.key === key);
         if (!option || target === null) return;
+        // Picking a model by name leaves Auto, the current model included.
+        if (auto.active && !isDraftTarget(target)) setComposerAutoModel(target, false);
         if (key !== current?.key) {
           applySelection(
             carryAccountOption(
@@ -866,6 +927,11 @@ function ModelPickerContent() {
             ),
           );
         }
+        uikit().dismissSheet();
+      },
+      selectAuto: () => {
+        if (target === null || isDraftTarget(target)) return;
+        setComposerAutoModel(target, true);
         uikit().dismissSheet();
       },
       toggleLegacy: (providerKey) => {
@@ -951,6 +1017,7 @@ function ModelPickerContent() {
           legacyToggle: (left, right) =>
             left.data.providerKey === right.data.providerKey &&
             left.data.expanded === right.data.expanded,
+          auto: (left, right) => left.data.selected === right.data.selected,
           empty: (left, right) => left.data.message === right.data.message,
           options: (left, right) => left.data.signature === right.data.signature,
         },
@@ -1031,9 +1098,14 @@ function ModelPickerContent() {
         readonly key: string;
         readonly data: MainRowMap["legacyToggle"];
       }
+    | { readonly type: "auto"; readonly key: string; readonly data: MainRowMap["auto"] }
     | { readonly type: "empty"; readonly key: string; readonly data: MainRowMap["empty"] }
     | { readonly type: "options"; readonly key: string; readonly data: MainRowMap["options"] }
   > = [];
+
+  if (!searching && auto.available) {
+    mainItems.push({ type: "auto", key: "auto", data: { selected: auto.active } });
+  }
 
   if (!searching) {
     if (rail === "favorites") {
@@ -1080,7 +1152,7 @@ function ModelPickerContent() {
         key: `model:${option.key}`,
         data: {
           option,
-          selected: option.key === current?.key,
+          selected: !auto.active && option.key === current?.key,
           favorite: favoriteKeys.has(option.key),
           showProvider: showProviderOnRow,
         },

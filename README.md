@@ -23,6 +23,7 @@ K-code is an agent harness control surface. It drives the coding agents already 
 
 - **Many agents, one app.** Claude Code, Codex, Cursor, Grok Build, OpenCode, Google Antigravity, fx, and any ACP agent.
 - **Oh My Pi, first class.** Oh My Pi (`omp`) sessions, models, thinking levels and subagents are supported directly, not through a lowest-common-denominator shim.
+- **Auto model.** Pick Auto and each prompt goes to the model you set for that kind of task.
 - **Board.** Every open thread in four columns by whose turn it is: needs you, working, in review, ready to merge.
 - **Agent Hub.** See every running agent and subagent in a live grid: current tool, progress, latest thinking, and replies, with room for as many panes as you have agents.
 - **Stop a single subagent.** Cancel one subagent without ending the whole turn, on agents that support it.

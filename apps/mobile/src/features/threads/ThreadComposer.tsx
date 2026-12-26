@@ -77,6 +77,7 @@ import {
   useComposerDraftSettings,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
+import { useSelectedThreadUsesAuto } from "../../state/use-thread-detail";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   getQueuedRunEdit,
@@ -399,7 +400,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     workspaceConfig?.providers.find((p) => p.instanceId === currentModelSelection.instanceId) ??
     null;
   // Plan mode follows the draft's pick, else the thread's mode; providers without the toggle never plan.
-  const draftInteractionMode = useComposerDraftSettings(composerDraftKey).interactionMode;
+  const { interactionMode: draftInteractionMode, autoModel: draftAutoModel } =
+    useComposerDraftSettings(composerDraftKey);
+  const threadUsesAuto = useSelectedThreadUsesAuto();
+  const autoModelActive =
+    workspaceConfig?.settings.modelRouting != null &&
+    queuedEdit === null &&
+    (draftAutoModel ?? (!props.isDraft && threadUsesAuto));
   const offersPlanMode =
     selectedProviderStatus !== null && selectedProviderStatus.showInteractionModeToggle !== false;
   const planModeActive =
@@ -964,6 +971,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         provider={selectedProviderStatus?.driver}
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
+        auto={autoModelActive}
         surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
         onPress={openSettings}

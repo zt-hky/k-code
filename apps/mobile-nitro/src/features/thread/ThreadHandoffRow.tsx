@@ -7,6 +7,8 @@ import {
   type HandoffEndpoints,
 } from "@t3tools/client-runtime/handoff";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+import { autoRouteLabel } from "@t3tools/client-runtime/model-routing";
+import type { AutoRoute } from "@t3tools/contracts/modelRouting";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -199,6 +201,21 @@ export function ThreadModelSwitchNote(props: {
 }
 
 const MODEL_SWITCH_NOTE_LAYOUT = { marginRight: 2 } as const;
+
+/** Which model Auto chose for this message, and for which kind of task. */
+export function ThreadAutoRouteNote(props: {
+  readonly environmentId: EnvironmentId;
+  readonly route: AutoRoute;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(props.environmentId)) ?? [];
+  return (
+    <Text fontSize={12} color={theme.muted} textAlign="end" layout={MODEL_SWITCH_NOTE_LAYOUT}>
+      {`${m(msg("Auto"))} · ${autoRouteLabel(props.route, providers, m)}`}
+    </Text>
+  );
+}
 
 /** A context handoff row in the feed, showing the models handed off between. */
 export function ThreadHandoffRow(props: {

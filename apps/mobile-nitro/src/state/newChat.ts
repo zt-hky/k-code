@@ -509,6 +509,7 @@ export async function startNewChat(input: {
     attachments: input.attachments,
     title,
     modelSelection,
+    ...(config?.settings.modelRouting != null && settings.autoModel ? { autoModel: true } : {}),
     runtimeMode,
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     projectId: project.id,

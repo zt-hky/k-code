@@ -27,6 +27,7 @@ import {
 } from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import * as Cache from "effect/Cache";
+import { TASK_KINDS } from "@t3tools/contracts/modelRouting";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -308,9 +309,17 @@ export function applyProviderInstanceMutation(
   const cleared = Object.fromEntries(
     NULLABLE_MODEL_SELECTION_KEYS.flatMap((key) => (names(settings[key]) ? [[key, null]] : [])),
   );
+  let modelRouting = settings.modelRouting;
+  if (names(modelRouting?.fallback)) modelRouting = null;
+  else if (modelRouting) {
+    const next = { ...modelRouting };
+    for (const kind of TASK_KINDS) if (names(next[kind])) delete next[kind];
+    modelRouting = next;
+  }
   return {
     ...settings,
     ...cleared,
+    modelRouting,
     providerInstances,
     projectSettingsOverrides,
     favorites:

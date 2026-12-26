@@ -96,7 +96,7 @@ import {
   useComposerDraft,
   useComposerDraftSettings,
 } from "../../state/use-composer-drafts";
-import { useQuietThreadStructure } from "../../state/use-thread-detail";
+import { useQuietThreadStructure, useSelectedThreadUsesAuto } from "../../state/use-thread-detail";
 import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
@@ -304,6 +304,8 @@ type ThreadSettingsSessionProps = {
   readonly lockedProviderInstanceId?: ProviderInstanceId;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly selectedModel: ModelSelection | null;
+  /** The Auto choice; undefined while the environment has no routing set up. */
+  readonly auto?: { readonly active: boolean; readonly set: (active: boolean) => void } | undefined;
   readonly prompt: string;
   readonly onPromptChange: (prompt: string) => void;
   readonly reportedModelSelection?: ModelSelection | null;
@@ -336,6 +338,8 @@ type ThreadSettingsSessionValue = {
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
   readonly displayedModelSelection: ModelSelection | null;
   readonly currentModelLabel: string | undefined;
+  readonly auto: ThreadSettingsSessionProps["auto"];
+  readonly pressAuto: () => void;
   readonly reportedModelSelection: ModelSelection | null;
   readonly providerExpansionOverrides: ReadonlySet<string>;
   readonly rail: string;
@@ -578,6 +582,8 @@ function ThreadSettingsSessionProvider(
       return;
     }
     void Haptics.selectionAsync();
+    // Picking a model by name leaves Auto, the thread's own model included.
+    if (props.auto?.active) props.auto.set(false);
     if (selection) {
       props.onSelectModel(selection);
       const mode = compatibleRuntimeModeForChoices(
@@ -608,6 +614,12 @@ function ThreadSettingsSessionProvider(
     promptTraits,
     displayedModelSelection: props.selectedModel,
     currentModelLabel: appliedModel?.shortName ?? props.selectedModel?.model,
+    auto: props.auto,
+    pressAuto: () => {
+      void Haptics.selectionAsync();
+      props.auto?.set(true);
+      props.onClose();
+    },
     reportedModelSelection: props.reportedModelSelection ?? null,
     favoriteKeys,
     favoritesLoaded,
@@ -1271,6 +1283,32 @@ function ThreadSettingsMainContent(props: {
       <ModelRail />
       <View className="my-2 w-px bg-foreground/[0.08]" />
       <View className="flex-1" onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+        {session.auto ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: session.auto.active }}
+            className="flex-row items-center gap-3 border-b border-foreground/[0.08] px-5 py-3"
+            onPress={session.pressAuto}
+          >
+            <View className="flex-1">
+              <Text className="text-base text-foreground">
+                <T>Auto</T>
+              </Text>
+              <Text className="text-xs text-foreground-muted">
+                <T>Picks a model for each message.</T>
+              </Text>
+            </View>
+            {session.auto.active ? (
+              <SymbolView
+                name="checkmark"
+                size={17}
+                tintColorClassName="accent-icon"
+                type="monochrome"
+                weight="semibold"
+              />
+            ) : null}
+          </Pressable>
+        ) : null}
         <View className="flex-1">
           {
             // oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling.
@@ -1386,6 +1424,7 @@ export function ExistingThreadSettingsRouteScreen({
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const threadUsesAuto = useSelectedThreadUsesAuto();
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1410,6 +1449,14 @@ export function ExistingThreadSettingsRouteScreen({
   );
   const updateModelSelection = (selection: ModelSelection) =>
     selectThreadModel(route.params, selection, m);
+  // A queued message being edited keeps the model it was queued with.
+  const auto =
+    serverConfig?.settings.modelRouting != null && draftKey === threadKey
+      ? {
+          active: draftSettings.autoModel ?? threadUsesAuto,
+          set: (autoModel: boolean) => updateComposerDraftSettings(draftKey, { autoModel }),
+        }
+      : undefined;
 
   return (
     <ThreadSettingsPickerScreen
@@ -1420,6 +1467,7 @@ export function ExistingThreadSettingsRouteScreen({
       {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
       providerGroups={groupByProvider(modelOptions)}
       selectedModel={modelSelection}
+      auto={auto}
       prompt={prompt}
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
@@ -1455,6 +1503,7 @@ export function NewTaskThreadSettingsRouteScreen() {
       cwd={flow.workspaceCwd}
       providerGroups={flow.providerGroups}
       selectedModel={flow.selectedModel}
+      auto={flow.autoModel}
       prompt={flow.prompt}
       onPromptChange={flow.setPrompt}
       onSelectModel={(option) => flow.setSelectedModelKey(option.key, option.selection.options)}

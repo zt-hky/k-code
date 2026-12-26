@@ -130,6 +130,7 @@ import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
   ContextDividerLabel,
   ThreadHandoffRow,
+  ThreadAutoRouteNote,
   ThreadModelSwitchNote,
   ThreadMovedDivider,
 } from "./ThreadHandoffRow.tsx";
@@ -770,6 +771,12 @@ const AutomationMessage = memo(function AutomationMessage(props: {
             modelSwitch={modelSwitch}
           />
         ) : null}
+        {message.context?.autoRoute ? (
+          <ThreadAutoRouteNote
+            environmentId={threadRef.environmentId}
+            route={message.context.autoRoute}
+          />
+        ) : null}
         {props.expanded ? (
           <View layout={AUTOMATION_META_LAYOUT}>
             {scheduledTaskId !== undefined ? (
@@ -962,6 +969,12 @@ const UserMessage = memo(function UserMessage(props: {
           <ThreadModelSwitchNote
             environmentId={threadRef.environmentId}
             modelSwitch={modelSwitch}
+          />
+        ) : null}
+        {message.context?.autoRoute ? (
+          <ThreadAutoRouteNote
+            environmentId={threadRef.environmentId}
+            route={message.context.autoRoute}
           />
         ) : null}
         <View layout={USER_META_LAYOUT}>
