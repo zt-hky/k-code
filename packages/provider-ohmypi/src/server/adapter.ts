@@ -51,7 +51,7 @@ import {
   registerOmpAcpExtensions,
 } from "./acp.ts";
 import { makeAnsiFilter, type AnsiFilter } from "./ansi.ts";
-import { extractOmpAskElicitationForm, isOmpAskToolCall } from "./ask.ts";
+import { extractOmpAskElicitationForm, isOmpAskToolCall, ompAskFormHtml } from "./ask.ts";
 import { OMP_ACCOUNT_OPTION_ID } from "@t3tools/contracts/ompControl";
 import { makeOmpAccountPinner } from "./accountPin.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
@@ -217,6 +217,8 @@ export const makeOhMyPiAdapter = Effect.fn("makeOhMyPiAdapter")(function* (
     },
     extractElicitationForm: extractOmpAskElicitationForm,
     isUserInputTool: isOmpAskToolCall,
+    userInputFormHtml: ompAskFormHtml,
+    callsMcpToolsFromCommands: true,
     extractProposedPlanMarkdown: extractOmpProposedPlanMarkdown,
     planApprovalElicitation: extractOmpPlanApprovalElicitation,
     interactionModeOptionIds: [OMP_MODE_OPTION_ID],

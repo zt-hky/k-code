@@ -29,6 +29,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2SubagentUsage,
   type OrchestrationV2TurnItem,
+  type OrchestrationV2UserInputForm,
   type OrchestrationV2UserInputQuestion,
   type OrchestrationV2WebSearchResult,
   parseGoalCommand,
@@ -147,6 +148,7 @@ import {
   parseElicitationForm,
   withOptionalChoices,
   type ElicitationQuestionForm,
+  withoutDiagramLabels,
 } from "./elicitationForm.ts";
 import {
   makeAcpClientTerminals,
@@ -204,6 +206,7 @@ const ACP_OPEN_REPLY_QUIET_LIMIT: Duration.Input = "2 minutes";
 // An agent shutting down can answer its prompt `cancelled` just before its process exits.
 const ACP_UNREQUESTED_CANCEL_EXIT_GRACE: Duration.Input = "3 seconds";
 const ACP_BUSY_PROMPT_RETRY_INTERVAL: Duration.Input = "1 second";
+const QUESTION_FORM_WAIT: Duration.Input = "1 second";
 // Agents such as omp advertise a loaded session's commands shortly after answering session/load.
 const ACP_LOADED_COMMANDS_WAIT: Duration.Input = "2 seconds";
 const ACP_PROMPT_INACTIVITY_SLICE_MILLIS = 60_000;
@@ -331,6 +334,7 @@ interface AcpAdapterUserInputRequest {
   readonly nativeItemId: string;
   readonly nativeRequestId: string;
   readonly questions: ReadonlyArray<OrchestrationV2UserInputQuestion>;
+  readonly form?: OrchestrationV2UserInputForm;
 }
 
 export interface AcpAdapterExtensionContext {
@@ -866,6 +870,13 @@ export interface AcpAdapterFlavor {
   }) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   /** Tools whose questions arrive as a form elicitation; the question card replaces their tool row. */
   readonly isUserInputTool?: (toolCall: AcpToolCallState) => boolean;
+  /**
+   * The agent runs MCP tools from its shell or scripts, so their calls arrive as commands. The
+   * pages they publish become `html_render` items of their own.
+   */
+  readonly callsMcpToolsFromCommands?: boolean;
+  /** The HTML form behind such a tool's questions, its fields named by question id. */
+  readonly userInputFormHtml?: (toolCall: AcpToolCallState) => string | undefined;
   readonly normalizeToolCall?: (toolCall: AcpToolCallState) => AcpToolCallState;
   readonly isCancelledToolCall?: (payload: unknown) => boolean;
   readonly extractProposedPlanMarkdown?: (toolCall: AcpToolCallState) => string | undefined;
@@ -7227,6 +7238,37 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             acpSubagentStatusBlocksTurnSettlement(subagent.task.status),
           );
 
+        const emitPublishedPages = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          for (const page of yield* mcpSessions.takeHtmlRenders(context.input.threadId)) {
+            const nativeItemId = `${context.nativeThreadId}:page:${page.attachmentId}`;
+            const now = yield* DateTime.now;
+            yield* emitProviderEvent({
+              type: "turn_item.updated",
+              driver,
+              turnItem: {
+                id: providerTurnItemId(nativeItemId),
+                threadId: context.input.threadId,
+                runId: context.input.runId,
+                nodeId: context.input.rootNodeId,
+                providerThreadId: context.input.providerThread.id,
+                providerTurnId: context.providerTurnId,
+                nativeItemRef: { driver, nativeId: nativeItemId, strength: "weak" },
+                parentItemId: null,
+                ordinal: yield* resolveItemOrdinal(context, nativeItemId),
+                status: "completed",
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                type: "dynamic_tool",
+                toolName: `t3-code.${HTML_RENDER_TOOL_NAME}`,
+                input: { title: page.title },
+                output: { htmlRender: page },
+              },
+            });
+          }
+        });
+
         const emitTool = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           incoming: AcpToolCallState,
@@ -7579,6 +7621,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             });
           }
           yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
+          if (flavor.callsMcpToolsFromCommands === true && completedAt !== null) {
+            yield* emitPublishedPages(context);
+          }
           if (
             projectedStatus === undefined &&
             flavor.subagentsOutlivingPrompt !== undefined &&
@@ -9198,6 +9243,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             type: "user_input_request",
             requestId,
             questions: [...request.questions],
+            ...(request.form === undefined ? {} : { form: request.form }),
           };
           yield* Ref.update(pendingRuntimeRequests, (current) => {
             const updated = new Map(current);
@@ -9296,6 +9342,63 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               yield* markRuntimeRequestCancelled(removed, yield* DateTime.now);
             }),
           );
+        });
+
+        /** The elicitation carries only the fields; the form they came from is in the tool call. */
+        const findQuestionForm = (
+          context: ActiveAcpTurn,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+        ) => {
+          for (const toolCall of [...context.tools.values()].toReversed()) {
+            if (toolCall.status === "completed" || toolCall.status === "failed") continue;
+            const html = flavor.userInputFormHtml?.(toolCall);
+            // Two forms can wait at once, so take the one that has these fields.
+            if (
+              html !== undefined &&
+              questions.every(({ id }) => html.includes(`"${id}"`) || html.includes(`'${id}'`))
+            ) {
+              return html;
+            }
+          }
+          return undefined;
+        };
+
+        /** Oh My Pi sends the questions a moment before the tool call that has their form. */
+        const awaitQuestionForm = Effect.fnUntraced(function* (
+          generation: number,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+        ) {
+          if (host.publishQuestionForm === undefined || flavor.userInputFormHtml === undefined) {
+            return;
+          }
+          if (!(yield* awaitRequestTurn(generation))) return;
+          yield* Effect.gen(function* () {
+            while (true) {
+              const context = yield* Ref.get(activeTurn);
+              if (context === null || findQuestionForm(context, questions) !== undefined) return;
+              yield* Effect.sleep("20 millis");
+            }
+          }).pipe(Effect.timeoutOption(QUESTION_FORM_WAIT));
+        });
+
+        const publishQuestionForm = Effect.fnUntraced(function* (
+          context: ActiveAcpTurn,
+          questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+          html: string,
+        ) {
+          if (host.publishQuestionForm === undefined) return null;
+          return yield* host.publishQuestionForm({
+            threadId: context.input.threadId,
+            html,
+            title: questions[0]?.question ?? "Question",
+            cwd: context.input.runtimePolicy.cwd ?? process.cwd(),
+            localImages: context.input.runtimePolicy.runtimeMode === "full-access",
+            otherAnswers: questions.flatMap((question) =>
+              question.options.length > 0 && question.allowCustomAnswer === true
+                ? [question.id]
+                : [],
+            ),
+          });
         });
 
         const requestUserInputWithAdmission = Effect.fn("AcpAdapter.requestUserInputWithAdmission")(
@@ -10288,6 +10391,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       };
               if (form === undefined) return { action: "decline" } as const;
 
+              yield* awaitQuestionForm(handlerGeneration, form.questions);
               const userInput = yield* requestUserInputWithAdmission(
                 handlerGeneration,
                 (context) =>
@@ -10299,10 +10403,19 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     );
                     // An ACP session survives a restart, but this counter starts over.
                     const nativeRequestId = `${context.nativeTurnId}:elicitation:${ordinal}`;
+                    const html = findQuestionForm(context, form.questions);
+                    const page =
+                      html === undefined
+                        ? null
+                        : yield* publishQuestionForm(context, form.questions, html);
                     return {
                       nativeItemId: nativeRequestId,
                       nativeRequestId,
-                      questions: form.questions,
+                      questions:
+                        html === undefined
+                          ? form.questions
+                          : withoutDiagramLabels(form.questions, html),
+                      ...(page === null ? {} : { form: page }),
                     };
                   }),
                 transportRequestId,

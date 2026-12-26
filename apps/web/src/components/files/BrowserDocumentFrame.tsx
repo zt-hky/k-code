@@ -6,6 +6,8 @@ import {
   selectionClipRects,
 } from "~/lib/selectionActions";
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react";
+import { type UiPage, useUiPageStyle } from "~/hooks/useUiPage";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   type KeybindingCommand,
@@ -26,6 +28,13 @@ import {
   htmlRenderThemeMessage,
   htmlRenderHeightFollower,
   htmlRenderResult,
+  formatHtmlRenderUiStyle,
+  htmlRenderUiFragment,
+  htmlRenderUiHostMessage,
+  parseHtmlRenderUiStyle,
+  readHtmlRenderUiMessage,
+  readHtmlRenderUiState,
+  readHtmlRenderUiStyle,
   readHtmlRenderContentSize,
   readHtmlRenderImageRequest,
   readHtmlRenderSelection,
@@ -390,8 +399,12 @@ export function HtmlRenderDocument(props: {
   readonly containScroll?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
+  /** Set for a page built from the UI kit. */
+  readonly ui?: UiPage | undefined;
 }) {
+  const gt = useGT();
   const theme = useHtmlRenderTheme();
+  const [uiStyle, setUiStyle] = useUiPageStyle();
   const [selection, setSelection] = useState<ReturnType<typeof readHtmlRenderSelection>>(null);
   const tooLong = selection && selection.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
   const menuRef = useRef<HTMLDivElement>(null);
@@ -411,7 +424,7 @@ export function HtmlRenderDocument(props: {
   const frameRef = props.frameRef ?? internalFrameRef;
   const [src] = useState(
     () =>
-      `${props.src.split("#", 1)[0]}${htmlRenderThemeFragment(theme)}${HTML_RENDER_INERT_LINKS_FRAGMENT}${props.containScroll ? HTML_RENDER_CONTAIN_SCROLL_FRAGMENT : ""}`,
+      `${props.src.split("#", 1)[0]}${htmlRenderThemeFragment(theme)}${props.ui ? htmlRenderUiFragment({ style: parseHtmlRenderUiStyle(uiStyle), seen: props.ui.state !== undefined }) : ""}${HTML_RENDER_INERT_LINKS_FRAGMENT}${props.containScroll ? HTML_RENDER_CONTAIN_SCROLL_FRAGMENT : ""}`,
   );
   const [loaded, setLoaded] = useState(false);
   const reveal = useHtmlRenderReveal(frameRef, props.awaitingHeight !== true || loaded);
@@ -428,6 +441,33 @@ export function HtmlRenderDocument(props: {
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts the current theme to the sandboxed iframe's window
   useEffect(postTheme, [theme]);
+  // What the page last showed, so its own report is not sent back to it.
+  const shownUiState = useRef("");
+  const uiState = props.ui && JSON.stringify(props.ui.state);
+  const canSend = props.ui?.onSend !== undefined;
+  const sent = props.ui?.sent === true;
+  const postUi = useEffectEvent(
+    (host: { state: string | undefined; canSend: boolean; sent?: boolean; style: string }) => {
+      if (!props.ui) return;
+      const showState = host.state !== undefined && host.state !== shownUiState.current;
+      if (showState) shownUiState.current = host.state!;
+      frameRef.current?.contentWindow?.postMessage(
+        htmlRenderUiHostMessage({
+          ...(showState ? { state: props.ui.state } : {}),
+          canSend: host.canSend,
+          sent: host.sent === true,
+          otherLabel: gt`Other…`,
+          style: parseHtmlRenderUiStyle(host.style),
+        }),
+        "*",
+      );
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts answers changed outside the page, and the reader's style, to the sandboxed iframe's window
+  useEffect(
+    () => postUi({ state: uiState, canSend, sent, style: uiStyle }),
+    [uiState, canSend, sent, uiStyle],
+  );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const environmentKeybindings = useAtomValue(
     serverEnvironment.configValueAtom(props.threadRef?.environmentId ?? null),
@@ -528,6 +568,22 @@ export function HtmlRenderDocument(props: {
       });
       return;
     }
+    if (props.ui) {
+      const state = readHtmlRenderUiState(event.data);
+      if (state !== undefined) {
+        const { ready, ...reported } = state;
+        // A page that just loaded shows its defaults, which stand only when no answers were kept.
+        shownUiState.current = JSON.stringify(reported);
+        if (!ready || props.ui.state === undefined) props.ui.onState(reported);
+        if (ready) postUi({ state: uiState, canSend, sent, style: uiStyle });
+        return;
+      }
+      const style = readHtmlRenderUiStyle(event.data);
+      if (style !== undefined) {
+        setUiStyle(formatHtmlRenderUiStyle(style));
+        return;
+      }
+    }
     const active = frame.ownerDocument.activeElement;
     if (props.onCite || props.onAskInSideChat) {
       const selected = readHtmlRenderSelection(event.data);
@@ -547,6 +603,11 @@ export function HtmlRenderDocument(props: {
     }
     const view = frame.ownerDocument.defaultView ?? window;
     if (view.navigator.userActivation?.isActive === false) return;
+    const message = props.ui && readHtmlRenderUiMessage(event.data);
+    if (message !== undefined) {
+      props.ui?.onSend?.(message);
+      return;
+    }
     const linkRequest = readHtmlRenderLinkRequest(event.data);
     if (linkRequest !== undefined) {
       open(linkRequest.url, linkRequest);

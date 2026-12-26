@@ -62,6 +62,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -559,6 +560,105 @@ describe("acpToolCallDiffPatch", () => {
 });
 
 describe("AcpAdapter", () => {
+  it.effect("shows a page published by a shell command, whatever the command printed", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread-acp-shell-page");
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const page = (name: string) => ({
+        attachmentId: `${threadId}-${name}-html`,
+        title: name,
+        height: 240,
+      });
+      const publish = (name: string) =>
+        mcpSessions.recordHtmlRender(threadId, { html: name, title: name }, page(name));
+      const acp = yield* openAcpHarness({
+        threadId,
+        flavor: { callsMcpToolsFromCommands: true },
+        runtime: {
+          onPrompt: Effect.fn("shellPage.onPrompt")(function* (_payload, _options, ctrl) {
+            const run = (id: string, status: "completed" | "failed") =>
+              Effect.gen(function* () {
+                yield* ctrl.emitSessionUpdate(u.tc(id, "bash", "execute", "in_progress"));
+                yield* publish(`${id}-1`);
+                yield* publish(`${id}-2`);
+                yield* ctrl.emitSessionUpdate(u.tcu(id, { status, rawOutput: "cut short" }));
+              });
+            yield* run("ok", "completed");
+            // The page was published before a later part of the command failed.
+            yield* run("late-error", "failed");
+            yield* ctrl.emitSessionUpdate(u.tc("quiet", "bash", "execute", "completed"));
+            return END_TURN;
+          }),
+        },
+      });
+      yield* acp.thread.turn("draw it");
+      const pages = acp.harness
+        .turnItems()
+        .flatMap((item) => (item.type === "dynamic_tool" ? [htmlRenderFromToolItem(item)] : []));
+      assert.deepEqual(pages, ["ok-1", "ok-2", "late-error-1", "late-error-2"].map(page));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("asks with the agent's form when its tool call arrives after the questions", () =>
+    Effect.gen(function* () {
+      const host = yield* ProviderHost.ProviderHost;
+      const ask = Effect.fn("lateForm.ask")(function* (sendsForm: boolean) {
+        const acp = yield* openAcpHarness({
+          flavor: {
+            userInputFormHtml: ({ data }) => {
+              const input = data.rawInput as { readonly html?: string } | undefined;
+              return input?.html;
+            },
+          },
+          runtime: {
+            onPrompt: Effect.fn("lateForm.onPrompt")(function* (_payload, _options, ctrl) {
+              const answer = yield* ctrl
+                .requestElicitation({
+                  sessionId: SESSION_ID,
+                  message: "Pick one",
+                  mode: "form",
+                  requestedSchema: {
+                    type: "object",
+                    properties: { color: { type: "string", enum: ["red", "green"] } },
+                  },
+                })
+                .pipe(Effect.forkChild);
+              yield* Effect.yieldNow;
+              const call = (id: string, html: string) =>
+                ctrl.emitSessionUpdate(u.tc(id, "ask", "other", "pending", { rawInput: { html } }));
+              yield* call("other", '<form><input name="size"></form>');
+              if (sendsForm) yield* call("ask", '<form><input name="color"></form>');
+              yield* Fiber.join(answer);
+              return END_TURN;
+            }),
+          },
+        }).pipe(
+          Effect.provideService(ProviderHost.ProviderHost, {
+            ...host,
+            publishQuestionForm: ({ html }) =>
+              Effect.succeed({ attachmentId: "form-html", title: html, height: 240 }),
+          }),
+        );
+        const turn = yield* acp.thread.startTurn("ask me");
+        const waiting = yield* turn
+          .awaitRequest((request) => request.status === "pending")
+          .pipe(Effect.forkChild);
+        const request = yield* Effect.raceFirst(
+          Fiber.join(waiting),
+          Effect.forever(TestClock.adjust("20 millis")),
+        );
+        yield* turn.respond({ requestId: request.id, answers: { color: "red" } });
+        yield* turn.awaitTerminal();
+        return acp.harness
+          .turnItems()
+          .flatMap((item) => (item.type === "user_input_request" ? [item.form?.title] : []));
+      });
+      assert.deepEqual(new Set(yield* ask(true)), new Set(['<form><input name="color"></form>']));
+      // Questions whose form never comes are still asked, as a list.
+      assert.deepEqual(new Set(yield* ask(false)), new Set([undefined]));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;

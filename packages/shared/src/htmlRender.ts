@@ -19,6 +19,12 @@ import {
   FILE_PREVIEW_SCROLL_METHOD,
   FILE_PREVIEW_RESTORE_SCROLL_METHOD,
   FILE_PREVIEW_SCROLL_RESTORED_METHOD,
+  UI_HOST_METHOD,
+  UI_SEND_METHOD,
+  UI_STATE_METHOD,
+  UI_STYLE_FRAGMENT_KEY,
+  UI_STYLE_METHOD,
+  SEEN_FRAGMENT_KEY,
 } from "./htmlRender/protocol.ts";
 import {
   base as baseCss,
@@ -43,6 +49,11 @@ export interface HtmlRenderReference {
   readonly title: string;
   readonly height: number;
   readonly heights?: ReadonlyArray<readonly [width: number, height: number]>;
+  /**
+   * The page was built from the UI kit, so it runs no script the agent wrote and its buttons may
+   * send a message to the thread. Only the server sets this.
+   */
+  readonly interactive?: true;
 }
 
 export const HTML_RENDER_MEASURE_WIDTHS = [320, 375, 430, 520, 640, 728, 860, 1000, 1144] as const;
@@ -73,7 +84,7 @@ function readMeasuredHeights(value: unknown) {
 
 export function readHtmlRenderReference(value: unknown): HtmlRenderReference | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { attachmentId, title, height, heights } = value as Record<string, unknown>;
+  const { attachmentId, title, height, heights, interactive } = value as Record<string, unknown>;
   if (
     typeof attachmentId !== "string" ||
     attachmentId.length === 0 ||
@@ -90,6 +101,7 @@ export function readHtmlRenderReference(value: unknown): HtmlRenderReference | u
     title: title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
     height: clampHtmlRenderHeight(height),
     ...(measured === undefined ? {} : { heights: measured }),
+    ...(interactive === true ? { interactive } : {}),
   };
 }
 
@@ -98,6 +110,7 @@ export function htmlRenderReferencesEqual(left: HtmlRenderReference, right: Html
     left.attachmentId === right.attachmentId &&
     left.title === right.title &&
     left.height === right.height &&
+    left.interactive === right.interactive &&
     (left.heights ?? []).length === (right.heights ?? []).length &&
     (left.heights ?? []).every(
       ([width, height], index) =>
@@ -697,4 +710,101 @@ export function readHtmlRenderSelection(data: unknown) {
   )
     return undefined;
   return text.trim() ? { text, left, top, bottom } : null;
+}
+
+/** What the reader picked and typed in a UI kit page, by control name. */
+export interface HtmlRenderUiState {
+  readonly values: Readonly<Record<string, unknown>>;
+  /** Answers typed beside a question's choices. */
+  readonly other: Readonly<Record<string, string>>;
+}
+
+/** Longer than any message a form writes; a page's `send` text is cut nowhere else. */
+const UI_MESSAGE_MAX_LENGTH = 20_000;
+
+export function readHtmlRenderUiState(
+  data: unknown,
+): (HtmlRenderUiState & { readonly ready: boolean }) | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const { jsonrpc, method, params } = data as Record<string, unknown>;
+  if (jsonrpc !== "2.0" || method !== UI_STATE_METHOD) return undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  const { ready, values, other } = params as Record<string, unknown>;
+  if (typeof values !== "object" || values === null || Array.isArray(values)) return undefined;
+  return {
+    ready: ready === true,
+    values: values as Record<string, unknown>,
+    other: Object.fromEntries(
+      Object.entries(typeof other === "object" && other !== null ? other : {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    ),
+  };
+}
+
+/** The message a UI kit page's button or form asks to send. */
+export function readHtmlRenderUiMessage(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const { jsonrpc, method, params } = data as Record<string, unknown>;
+  if (jsonrpc !== "2.0" || method !== UI_SEND_METHOD) return undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  const { text } = params as Record<string, unknown>;
+  return typeof text === "string" && text.trim() !== "" && text.length <= UI_MESSAGE_MAX_LENGTH
+    ? text
+    : undefined;
+}
+
+/** The look and colors a reader put on UI kit pages. Empty fields leave the page its own. */
+export interface HtmlRenderUiStyle {
+  readonly look?: string | undefined;
+  readonly colors?: string | undefined;
+}
+
+export function readHtmlRenderUiStyle(data: unknown): HtmlRenderUiStyle | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const { jsonrpc, method, params } = data as Record<string, unknown>;
+  if (jsonrpc !== "2.0" || method !== UI_STYLE_METHOD) return undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  return parseHtmlRenderUiStyle(
+    `${String(Reflect.get(params, "look") ?? "")}.${String(Reflect.get(params, "colors") ?? "")}`,
+  );
+}
+
+/** Reads a style written by `formatHtmlRenderUiStyle`; the page ignores names it does not know. */
+export function parseHtmlRenderUiStyle(text: string): HtmlRenderUiStyle {
+  const [, look, colors] = /^([a-z]{0,20})\.([a-z]{0,20})$/.exec(text) ?? [];
+  return { ...(look ? { look } : {}), ...(colors ? { colors } : {}) };
+}
+
+export const formatHtmlRenderUiStyle = ({ look = "", colors = "" }: HtmlRenderUiStyle) =>
+  `${look}.${colors}`;
+
+/** Follows the theme fragment: how a UI kit page opens, so it does not restyle itself in view. */
+export function htmlRenderUiFragment(options: {
+  readonly style: HtmlRenderUiStyle;
+  /** Skips the entrance of a page the reader saw before. */
+  readonly seen: boolean;
+}): string {
+  return `&${UI_STYLE_FRAGMENT_KEY}=${formatHtmlRenderUiStyle(options.style)}${options.seen ? `&${SEEN_FRAGMENT_KEY}` : ""}`;
+}
+
+export function htmlRenderUiHostMessage(params: {
+  readonly state?: HtmlRenderUiState | undefined;
+  /** Whether a button that sends a message works here. Off until the host says so. */
+  readonly canSend?: boolean;
+  readonly sent?: boolean;
+  /** The placeholder of the fields for a typed answer, in the app's language. */
+  readonly otherLabel?: string;
+  readonly style?: HtmlRenderUiStyle;
+}) {
+  const { state, otherLabel, ...rest } = params;
+  return {
+    jsonrpc: "2.0",
+    method: UI_HOST_METHOD,
+    params: {
+      ...rest,
+      ...(state === undefined ? {} : { values: state.values, other: state.other }),
+      ...(otherLabel === undefined ? {} : { labels: { other: otherLabel } }),
+    },
+  } as const;
 }

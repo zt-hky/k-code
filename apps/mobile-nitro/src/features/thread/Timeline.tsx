@@ -2227,6 +2227,7 @@ function HtmlRenderEntry(props: {
   return (
     <TimelineHtmlRender
       canQuote={canQuote}
+      canSend={canQuoteBase}
       citeItemId={canQuoteBase ? props.entry.itemId : undefined}
       key={props.entry.render.attachmentId}
       environmentId={threadRef.environmentId}

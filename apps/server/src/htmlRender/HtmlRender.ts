@@ -9,11 +9,13 @@ import {
   HTML_RENDER_MAX_TITLE_LENGTH,
   HTML_RENDER_MEASURE_FONTS,
   HTML_RENDER_MEASURE_WIDTHS,
+  htmlRenderFitHeight,
   htmlRenderTheme,
   htmlRenderThemeFragment,
   injectHtmlRenderBootstrap,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
+import { uiDocument } from "@t3tools/shared/htmlRenderUi";
 import {
   T3_CODE_DARK_THEME_COLORS,
   T3_CODE_LIGHT_THEME_COLORS,
@@ -46,6 +48,8 @@ import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
 const MIB = 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * MIB;
 const MAX_PAGE_BYTES = 25 * MIB;
+/** Until a page reports or is measured at its own height. */
+const DEFAULT_HEIGHT = 360;
 const HTML_FILE_EXTENSION = /\.html?$/i;
 // Like the image check, judge the bytes: a renamed .env or key does not start like a page.
 const HTML_DOCUMENT_START = /^\s*<(?:!doctype\s+html|html)[\s>]/i;
@@ -212,6 +216,11 @@ export type HtmlRenderPrepareError =
 
 export type HtmlRenderSource = { readonly html: string } | { readonly path: string };
 
+/** A page the UI kit draws from an agent's markup. */
+export interface UiRenderSource {
+  readonly ui: string;
+}
+
 export interface HtmlPreview {
   readonly png: string;
   readonly width: number;
@@ -230,10 +239,11 @@ export class HtmlRender extends Context.Service<
       localImages: boolean,
     ) => Effect.Effect<string, HtmlRenderPrepareError>;
     readonly publish: (
-      input: HtmlRenderSource & {
+      input: (HtmlRenderSource | UiRenderSource) & {
         readonly threadId: ThreadId;
         readonly title: string;
-        readonly height: number;
+        /** Defaults to the measured height. */
+        readonly height?: number | undefined;
         readonly localImages: boolean;
       },
     ) => Effect.Effect<
@@ -543,6 +553,53 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
   };
 });
 
+/**
+ * Keeps the form an agent wrote for its questions as a page the UI kit draws. Unlike a publish it is
+ * not measured, since the agent and the reader are both waiting for it.
+ */
+export const publishQuestionForm = Effect.fn("HtmlRender.publishQuestionForm")(function* (input: {
+  readonly attachmentsDir: string;
+  readonly threadId: ThreadId;
+  readonly html: string;
+  readonly title: string;
+  readonly cwd: string;
+  readonly localImages: boolean;
+  readonly otherAnswers: ReadonlyArray<string>;
+}) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const markup = input.html.replace(
+    /(<img\b[^>]*?\ssrc\s*=\s*)(["'])(?![a-z][a-z\d+.-]*:|[\\/#])([^"'>]+)\2/gi,
+    (_, start: string, quote: string, src: string) =>
+      `${start}${quote}${path.resolve(input.cwd, src)}${quote}`,
+  );
+  const page = injectHtmlRenderBootstrap(
+    yield* Effect.promise(() =>
+      uiDocument({ markup, title: input.title, ask: { otherAnswers: input.otherAnswers } }),
+    ),
+  );
+  const html = yield* inlineLocalImages(page, input.localImages).pipe(
+    Effect.map((inlined) => inlined.html),
+    // The questions still have to be asked, so a picture that cannot be read is left out.
+    Effect.orElseSucceed(() => page),
+  );
+  const attachmentId = createAttachmentId(input.threadId, "html");
+  const filePath =
+    attachmentId === null
+      ? null
+      : resolveAttachmentRelativePath({
+          attachmentsDir: input.attachmentsDir,
+          relativePath: `${attachmentId}.html`,
+        });
+  if (attachmentId === null || filePath === null) return null;
+  yield* fileSystem.writeFileString(filePath, html);
+  return {
+    attachmentId,
+    title: input.title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "Question",
+    height: DEFAULT_HEIGHT,
+  };
+});
+
 const MIN_PREVIEW_WIDTH = 240;
 const MAX_PREVIEW_WIDTH = 1_600;
 const MAX_CONCURRENT_BROWSERS = 2;
@@ -716,15 +773,21 @@ const make = Effect.gen(function* () {
   });
 
   const publish = Effect.fn("HtmlRender.publish")(function* (
-    input: HtmlRenderSource & {
+    input: (HtmlRenderSource | UiRenderSource) & {
       readonly threadId: ThreadId;
       readonly title: string;
-      readonly height: number;
+      readonly height?: number | undefined;
       readonly localImages: boolean;
     },
   ) {
-    const source = yield* readSource(input);
-    const html = yield* prepare(source, input.localImages);
+    const interactive = "ui" in input;
+    const source = interactive ? input.ui : yield* readSource(input);
+    const html = yield* prepare(
+      interactive
+        ? yield* Effect.promise(() => uiDocument({ markup: input.ui, title: input.title }))
+        : source,
+      input.localImages,
+    );
     // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
     const attachmentId = createAttachmentId(input.threadId, "html");
     const filePath =
@@ -740,7 +803,8 @@ const make = Effect.gen(function* () {
     const baseReference: HtmlRenderReference = {
       attachmentId,
       title: input.title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
-      height: clampHtmlRenderHeight(input.height),
+      height: clampHtmlRenderHeight(input.height ?? DEFAULT_HEIGHT),
+      ...(interactive ? { interactive } : {}),
     };
     return yield* fileSystem.writeFileString(filePath, html).pipe(
       Effect.mapError((cause) => new HtmlRenderStoreError({ cause })),
@@ -762,6 +826,14 @@ const make = Effect.gen(function* () {
         const reference: HtmlRenderReference = {
           ...baseReference,
           ...(measured === undefined ? {} : { heights: measured.heights }),
+          ...(measured === undefined || input.height !== undefined
+            ? {}
+            : {
+                height: htmlRenderFitHeight(
+                  { ...baseReference, heights: measured.heights },
+                  HTML_RENDER_COLUMN_WIDTH,
+                ),
+              }),
         };
         return mcpSessions
           .recordHtmlRender(

@@ -1894,6 +1894,17 @@ export const OrchestrationV2UserInputQuestion = Schema.Struct({
 });
 export type OrchestrationV2UserInputQuestion = typeof OrchestrationV2UserInputQuestion.Type;
 
+/**
+ * The page the agent drew for its questions, kept as a thread attachment. Its fields are named by
+ * question id, so a client that cannot show it still asks `questions` as a list.
+ */
+export const OrchestrationV2UserInputForm = Schema.Struct({
+  attachmentId: TrimmedNonEmptyString,
+  title: Schema.String,
+  height: Schema.Number,
+});
+export type OrchestrationV2UserInputForm = typeof OrchestrationV2UserInputForm.Type;
+
 const OrchestrationV2PlanArtifactBaseFields = {
   id: PlanId,
   threadId: ThreadId,
@@ -2370,6 +2381,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("user_input_request"),
       requestId: RuntimeRequestId,
       questions: Schema.Array(OrchestrationV2UserInputQuestion),
+      form: Schema.optional(OrchestrationV2UserInputForm),
       questionAnswer: Schema.optional(UserInputAttachmentAnswerPayload),
       /** The thread whose agent answered, when a person did not. */
       answeredBy: Schema.optional(OrchestrationV2ThreadReference),

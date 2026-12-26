@@ -19,6 +19,7 @@ import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 
+import { useThreadUiPage, type UiPage } from "~/hooks/useUiPage";
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
@@ -62,8 +63,14 @@ export function HtmlRenderFrame(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef: ScopedThreadRef | undefined;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
+  /** Sends a message to the thread, for the buttons of an interactive page. */
+  readonly onSendMessage?: ((text: string) => Promise<void>) | undefined;
+  /** Takes the page's answers in place of the thread, as for a question's form. */
+  readonly ui?: UiPage | undefined;
 }) {
   const gt = useGT();
+  const threadUi = useThreadUiPage(props.environmentId, props.htmlRender, props.onSendMessage);
+  const ui = props.ui ?? threadUi;
   const { attachmentId, title } = props.htmlRender;
   const [width, setWidth] = useState(HTML_RENDER_COLUMN_WIDTH);
   const observeBox = (box: HTMLDivElement) => {
@@ -118,6 +125,7 @@ export function HtmlRenderFrame(props: {
             onCite={props.onCite}
             className="block size-full"
             containScroll
+            ui={ui}
             awaitingHeight={knownHeight === undefined}
             onContentHeight={(displayHeight, measured) => {
               // A held page asks for more than it gets, so its height would reopen it taller.
@@ -173,6 +181,7 @@ export function HtmlRenderFrame(props: {
               threadRef={props.threadRef}
               onAskInSideChat={props.onAskInSideChat}
               onCite={props.onCite}
+              ui={ui}
               onClose={() => setExpandedSrc(null)}
             />
           ) : null}

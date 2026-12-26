@@ -1,6 +1,8 @@
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
+import { HtmlRenderPage } from "./HtmlRenderWebView";
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import {
@@ -11,8 +13,15 @@ import {
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
 import { T, useGT, plural, part } from "gt-react-native";
-import { useRef } from "react";
-import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
+import { useRef, useState } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -72,6 +81,14 @@ export interface PendingUserInputCardProps {
     questionId: string,
     customAnswer: string,
   ) => void;
+  /** Takes the report of the page drawn for these questions; returns what it should restore. */
+  readonly onForm?:
+    | ((
+        requestId: RuntimeRequestId,
+        state: HtmlRenderUiState,
+        ready: boolean,
+      ) => HtmlRenderUiState | undefined)
+    | undefined;
   readonly onSubmit: () => Promise<unknown>;
   readonly onDismiss: () => Promise<unknown>;
 }
@@ -132,6 +149,35 @@ function QuestionText(props: {
   );
 }
 
+const FORM_MIN_HEIGHT = 120;
+const FORM_MAX_WINDOW_SHARE = 0.6;
+
+/**
+ * The page the agent drew for its questions, as tall as its content up to a share of the window.
+ * It gives up height, and scrolls inside, when the card has less room.
+ */
+function QuestionForm(props: {
+  readonly environmentId: EnvironmentId;
+  readonly form: NonNullable<PendingUserInput["form"]>;
+  readonly onState: (state: HtmlRenderUiState, ready: boolean) => HtmlRenderUiState | undefined;
+  readonly onInputFocusChange?: ((focused: boolean) => void) | undefined;
+}) {
+  const [height, setHeight] = useState(Math.max(FORM_MIN_HEIGHT, props.form.height));
+  const maxHeight = Math.round(useWindowDimensions().height * FORM_MAX_WINDOW_SHARE);
+  return (
+    <HtmlRenderPage
+      environmentId={props.environmentId}
+      attachmentId={props.form.attachmentId}
+      title={props.form.title}
+      height={Math.min(height, maxHeight)}
+      pageKey={`${props.environmentId}:${props.form.attachmentId}`}
+      ui={{ onState: (state, ready) => ({ state: props.onState(state, ready) }) }}
+      onContentHeight={(next) => setHeight(Math.max(FORM_MIN_HEIGHT, next))}
+      onInputFocusChange={props.onInputFocusChange}
+    />
+  );
+}
+
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
   const { colorScheme } = useControlTheme();
@@ -146,6 +192,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
     ]),
   );
+
+  const { form, requestId } = props.pendingUserInput;
+  const onForm = props.onForm;
+  // Keyed by request, so the next question opens as its page again.
+  const [listRequestId, setListRequestId] = useState<RuntimeRequestId | null>(null);
+  const showList = listRequestId === requestId;
+  const showPage = form !== undefined && onForm !== undefined && !showList;
 
   const { cardCoverage, cardProgress, maxHeight } = props;
   const barHeightRef = useRef(0);
@@ -229,6 +282,22 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       {stopButton(true)}
     </View>
   );
+  const notice = canRespond ? null : (
+    <Text className="font-sans text-sm leading-5 text-foreground-muted">
+      <T>
+        The provider process for this request is no longer available. Interrupt or restart the run
+        to continue.
+      </T>
+    </Text>
+  );
+  const listToggle =
+    form && onForm ? (
+      <Button
+        label={showList ? gt`Show as page` : gt`Show as list`}
+        tone="text"
+        onPress={() => setListRequestId(showList ? null : requestId)}
+      />
+    ) : null;
   const card = (
     <Animated.View
       onLayout={handleCardLayout}
@@ -238,143 +307,156 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
       style={cardAnimatedStyle}
     >
-      <ScrollView
-        bounces={false}
-        className="min-h-0"
-        contentContainerClassName="gap-2.5 pb-1"
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled
-        showsVerticalScrollIndicator
-        style={{ flexShrink: 1 }}
-      >
-        {!canRespond ? (
-          <Text className="font-sans text-sm leading-5 text-foreground-muted">
-            <T>
-              The provider process for this request is no longer available. Interrupt or restart the
-              run to continue.
-            </T>
-          </Text>
-        ) : null}
-        {props.pendingUserInput.questions.map((question) => {
-          const draft = props.drafts[question.id];
-          return (
-            <View key={question.id} className="gap-2 pt-1">
-              <QuestionText
-                markdown={question.question}
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                workspaceRoot={props.workspaceRoot}
-                setDirection={setDirection}
-                preserveSoftBreaks
-              />
-              {question.header.trim() && question.header.trim() !== question.question.trim() ? (
-                <Text
-                  textRole="footnote"
-                  className="font-t3-medium text-foreground-secondary"
-                  style={proseDirectionStyle(question.header, setDirection)}
-                >
-                  {question.header}
-                </Text>
-              ) : null}
-              {question.multiSelect ? (
-                <Text textRole="footnote" className="text-foreground-secondary">
-                  <T>Select all that apply</T>
-                </Text>
-              ) : null}
-              <ListSection>
-                {question.options.map((option, index) => {
-                  const optionValue = option.value ?? option.label.trim();
-                  const selected = isPendingUserInputOptionSelected(question, draft, optionValue);
-                  const description =
-                    option.description !== option.label ? option.description : undefined;
-                  return (
-                    <View
-                      key={optionValue}
-                      className={index > 0 ? "border-t border-border-subtle" : undefined}
-                    >
-                      <Pressable
-                        accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
-                        accessibilityState={{ checked: selected, disabled: responseDisabled }}
-                        disabled={responseDisabled}
-                        className={cn(
-                          "min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
-                          responseDisabled && "opacity-45",
-                        )}
-                        onPress={() =>
-                          props.onSelectOption(
-                            props.pendingUserInput.requestId,
-                            question,
-                            optionValue,
-                          )
-                        }
-                      >
-                        <View className="min-w-0 flex-1 gap-0.5">
-                          <Text
-                            textRole="body"
-                            style={proseDirectionStyle(option.label, setDirection)}
-                          >
-                            {option.label}
-                          </Text>
-                          {description ? (
-                            <Text
-                              textRole="footnote"
-                              className="text-foreground-secondary"
-                              style={proseDirectionStyle(description, setDirection)}
-                            >
-                              {description}
-                            </Text>
-                          ) : null}
-                        </View>
-                        <View
-                          accessibilityElementsHidden
-                          importantForAccessibility="no-hide-descendants"
-                          className="size-6 items-center justify-center"
-                        >
-                          {selected ? (
-                            <SymbolView
-                              name="checkmark"
-                              size={18}
-                              tintColorClassName="accent-primary-text"
-                              type="monochrome"
-                              weight="semibold"
-                            />
-                          ) : null}
-                        </View>
-                      </Pressable>
-                      {option.preview ? (
-                        <View className="px-4 pb-3">
-                          <QuestionText
-                            markdown={option.preview}
-                            environmentId={props.environmentId}
-                            threadId={props.threadId}
-                            workspaceRoot={props.workspaceRoot}
-                            setDirection={setDirection}
-                            preserveSoftBreaks
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </ListSection>
-              {question.allowCustomAnswer !== false ? (
-                <QuestionAttachments
-                  key={`${props.pendingUserInput.requestId}:${question.id}`}
-                  requestId={props.pendingUserInput.requestId}
-                  question={question}
-                  questions={props.pendingUserInput.questions}
-                  disabled={responseDisabled}
-                  value={draft?.customAnswer ?? ""}
-                  onChangeText={(value) =>
-                    props.onChangeCustomAnswer(props.pendingUserInput.requestId, question.id, value)
-                  }
-                  onInputFocusChange={props.onInputFocusChange}
+      {showPage ? (
+        // Outside the list's scroll view, so the page scrolls by itself and the buttons stay.
+        <>
+          {notice}
+          {listToggle}
+          <QuestionForm
+            key={requestId}
+            environmentId={props.environmentId}
+            form={form}
+            onState={(state, ready) => onForm(requestId, state, ready)}
+            onInputFocusChange={props.onInputFocusChange}
+          />
+        </>
+      ) : (
+        <ScrollView
+          bounces={false}
+          className="min-h-0"
+          contentContainerClassName="gap-2.5 pb-1"
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+          style={{ flexShrink: 1 }}
+        >
+          {notice}
+          {listToggle}
+          {props.pendingUserInput.questions.map((question) => {
+            const draft = props.drafts[question.id];
+            return (
+              <View key={question.id} className="gap-2 pt-1">
+                <QuestionText
+                  markdown={question.question}
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  workspaceRoot={props.workspaceRoot}
+                  setDirection={setDirection}
+                  preserveSoftBreaks
                 />
-              ) : null}
-            </View>
-          );
-        })}
-      </ScrollView>
+                {question.header.trim() && question.header.trim() !== question.question.trim() ? (
+                  <Text
+                    textRole="footnote"
+                    className="font-t3-medium text-foreground-secondary"
+                    style={proseDirectionStyle(question.header, setDirection)}
+                  >
+                    {question.header}
+                  </Text>
+                ) : null}
+                {question.multiSelect ? (
+                  <Text textRole="footnote" className="text-foreground-secondary">
+                    <T>Select all that apply</T>
+                  </Text>
+                ) : null}
+                <ListSection>
+                  {question.options.map((option, index) => {
+                    const optionValue = option.value ?? option.label.trim();
+                    const selected = isPendingUserInputOptionSelected(question, draft, optionValue);
+                    const description =
+                      option.description !== option.label ? option.description : undefined;
+                    return (
+                      <View
+                        key={optionValue}
+                        className={index > 0 ? "border-t border-border-subtle" : undefined}
+                      >
+                        <Pressable
+                          accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
+                          accessibilityState={{ checked: selected, disabled: responseDisabled }}
+                          disabled={responseDisabled}
+                          className={cn(
+                            "min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
+                            responseDisabled && "opacity-45",
+                          )}
+                          onPress={() =>
+                            props.onSelectOption(
+                              props.pendingUserInput.requestId,
+                              question,
+                              optionValue,
+                            )
+                          }
+                        >
+                          <View className="min-w-0 flex-1 gap-0.5">
+                            <Text
+                              textRole="body"
+                              style={proseDirectionStyle(option.label, setDirection)}
+                            >
+                              {option.label}
+                            </Text>
+                            {description ? (
+                              <Text
+                                textRole="footnote"
+                                className="text-foreground-secondary"
+                                style={proseDirectionStyle(description, setDirection)}
+                              >
+                                {description}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <View
+                            accessibilityElementsHidden
+                            importantForAccessibility="no-hide-descendants"
+                            className="size-6 items-center justify-center"
+                          >
+                            {selected ? (
+                              <SymbolView
+                                name="checkmark"
+                                size={18}
+                                tintColorClassName="accent-primary-text"
+                                type="monochrome"
+                                weight="semibold"
+                              />
+                            ) : null}
+                          </View>
+                        </Pressable>
+                        {option.preview ? (
+                          <View className="px-4 pb-3">
+                            <QuestionText
+                              markdown={option.preview}
+                              environmentId={props.environmentId}
+                              threadId={props.threadId}
+                              workspaceRoot={props.workspaceRoot}
+                              setDirection={setDirection}
+                              preserveSoftBreaks
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </ListSection>
+                {question.allowCustomAnswer !== false ? (
+                  <QuestionAttachments
+                    key={`${props.pendingUserInput.requestId}:${question.id}`}
+                    requestId={props.pendingUserInput.requestId}
+                    question={question}
+                    questions={props.pendingUserInput.questions}
+                    disabled={responseDisabled}
+                    value={draft?.customAnswer ?? ""}
+                    onChangeText={(value) =>
+                      props.onChangeCustomAnswer(
+                        props.pendingUserInput.requestId,
+                        question.id,
+                        value,
+                      )
+                    }
+                    onInputFocusChange={props.onInputFocusChange}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
       <View className="flex-row items-center gap-3">
         <ControlPill
           accessibilityLabel={gt`Collapse user input`}

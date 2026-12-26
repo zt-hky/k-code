@@ -8,6 +8,7 @@ import { useGT } from "gt-react";
 import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
+import type { UiPage } from "~/hooks/useUiPage";
 import { observeResize } from "~/lib/observeResize";
 import { textDirection } from "~/textDirection";
 
@@ -22,6 +23,7 @@ export function HtmlRenderDialog(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onComplete?: () => void;
+  readonly ui?: UiPage | undefined;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -77,6 +79,7 @@ export function HtmlRenderDialog(props: {
                   onContentHeight={(height) => setContentHeight(height)}
                   {...(props.onComplete ? { onComplete: props.onComplete } : {})}
                   onCite={props.onCite}
+                  ui={props.ui}
                   onAskInSideChat={props.onAskInSideChat}
                   onSelectionHandled={props.onClose}
                   onUnhandledEscape={props.onClose}

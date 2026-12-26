@@ -194,12 +194,15 @@ export const extractOmpAskElicitationForm: NonNullable<
   };
 };
 
+export const ompAskFormHtml: NonNullable<AcpAdapterFlavor["userInputFormHtml"]> = (toolCall) => {
+  const html = unknownRecord(toolCall.data.rawInput)?.html;
+  return typeof html === "string" && /^\s*<form[\s>]/i.test(html) ? html : undefined;
+};
+
 /** omp's `ask` tool call; its questions are answered through the elicitation above. */
 export const isOmpAskToolCall: NonNullable<AcpAdapterFlavor["isUserInputTool"]> = (toolCall) => {
-  const rawInput = unknownRecord(toolCall.data.rawInput);
-  const html = rawInput?.html;
-  if (typeof html === "string" && /^\s*<form[\s>]/i.test(html)) return true;
-  const questions = rawInput?.questions;
+  if (ompAskFormHtml(toolCall) !== undefined) return true;
+  const questions = unknownRecord(toolCall.data.rawInput)?.questions;
   return (
     Array.isArray(questions) &&
     questions.length > 0 &&

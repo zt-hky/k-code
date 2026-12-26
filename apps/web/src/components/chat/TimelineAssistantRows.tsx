@@ -478,6 +478,7 @@ export function HtmlRenderTimelineRow({
           environmentId={ctx.activeThreadEnvironmentId}
           htmlRender={row.htmlRender}
           threadRef={ctx.threadRef ?? undefined}
+          onSendMessage={ctx.onSendAppMessage}
           onFullscreenChange={onFullscreenChange}
         />
       </AssistantCitationSource>

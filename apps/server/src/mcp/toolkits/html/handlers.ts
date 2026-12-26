@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { uiMarkupProblems } from "@t3tools/shared/htmlRenderUi";
 import * as Effect from "effect/Effect";
 
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
@@ -57,6 +58,29 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   return { path: input.path, localImages };
 });
 
+const uiSource = Effect.fn("HtmlToolkit.uiSource")(function* (input: {
+  readonly html?: string | undefined;
+  readonly path?: string | undefined;
+  readonly ui?: string | undefined;
+}) {
+  if (input.ui === undefined || input.ui.trim() === "") return yield* pageSource(input);
+  if (input.path !== undefined || (input.html !== undefined && input.html.trim() !== "")) {
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "Pass exactly one of ui, html or path.",
+    });
+  }
+  const problems = uiMarkupProblems(input.ui);
+  if (problems.length > 0) {
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: `Not shown. Fix the ui and call again:\n${problems.slice(0, 8).join("\n")}`,
+    });
+  }
+  const { limits } = yield* loadCaller();
+  return { ui: input.ui, localImages: limits.runtimeMode === "full-access" };
+});
+
 const handlers = {
   // Local-file access limits this host browser to T3-launched agents.
   html_preview: McpToolAccess.readsAsCaller((input) =>
@@ -88,7 +112,7 @@ const handlers = {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "html_render");
       const htmlRender = yield* HtmlRender.HtmlRender;
-      const source = yield* pageSource(input);
+      const source = yield* uiSource(input);
       const reference = yield* htmlRender
         .publish({ ...source, threadId: thread.threadId, title: input.title, height: input.height })
         .pipe(Effect.mapError(toFailure));

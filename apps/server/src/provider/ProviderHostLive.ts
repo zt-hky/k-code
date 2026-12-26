@@ -11,6 +11,7 @@ import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 
 import {
   canReadThreadAttachment,
@@ -21,6 +22,7 @@ import {
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
+import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ServerLifecycleEvents from "../serverLifecycleEvents.ts";
 import { isOtherServerOnBaseDir } from "../serverOwnership.ts";
@@ -45,6 +47,7 @@ export const layer = Layer.effect(
     const secrets = yield* ServerSecretStore.ServerSecretStore;
     const digest = yield* Digest.Digest;
     const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     // Optional so standalone provider layers in tests probe at once.
     const lifecycleEvents = yield* Effect.serviceOption(
       ServerLifecycleEvents.ServerLifecycleEvents,
@@ -115,6 +118,25 @@ export const layer = Layer.effect(
           effect.pipe(
             Effect.catch((cause) =>
               Effect.logWarning("Could not persist agent-produced image", {
+                threadId: input.threadId,
+                cause,
+              }).pipe(Effect.as(null)),
+            ),
+          ),
+      ),
+      publishQuestionForm: Effect.fn("ProviderHost.publishQuestionForm")(
+        function* (input) {
+          return yield* HtmlRender.publishQuestionForm({
+            ...input,
+            attachmentsDir: config.attachmentsDir,
+          });
+        },
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        (effect, input) =>
+          effect.pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not keep an agent's question form", {
                 threadId: input.threadId,
                 cause,
               }).pipe(Effect.as(null)),

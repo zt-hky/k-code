@@ -49,10 +49,13 @@ import * as Atom from "effect/reactivity/Atom";
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
+  formStateFromUserInputDrafts,
+  userInputDraftsFromForm,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
 import { appAtomRegistry } from "./atom-registry";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
@@ -373,6 +376,35 @@ export function useSelectedThreadRequests() {
     setUserInputDraftCustomAnswer(requestKey, question, customAnswer);
   };
 
+  /**
+   * A question form's report. Returns what a page that just loaded should restore; until answers
+   * are stored, what the page shows (its preselected options too) becomes the drafts.
+   */
+  const onUserInputForm = (
+    requestId: RuntimeRequestId,
+    state: HtmlRenderUiState,
+    ready: boolean,
+  ): HtmlRenderUiState | undefined => {
+    const request = activePendingUserInputs.find((entry) => entry.requestId === requestId);
+    if (!selectedThreadShell || !request) return undefined;
+    const requestKey = userInputDraftKey(
+      selectedThreadShell.environmentId,
+      selectedThreadShell.id,
+      requestId,
+    );
+    const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
+    const stored = current[requestKey] ?? {};
+    const hasDrafts = Object.values(stored).some(
+      (draft) => draft.customAnswer !== undefined || draft.selectedOptionValues !== undefined,
+    );
+    if (ready && hasDrafts) return formStateFromUserInputDrafts(request.questions, stored);
+    appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
+      ...current,
+      [requestKey]: userInputDraftsFromForm(request.questions, state),
+    });
+    return undefined;
+  };
+
   const onRespondToApproval = async (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
@@ -524,6 +556,7 @@ export function useSelectedThreadRequests() {
     respondingUserInputId,
     onRespondToApproval,
     onSelectUserInputOption,
+    onUserInputForm,
     onChangeUserInputCustomAnswer,
     onSubmitUserInput,
     onDismissUserInput,

@@ -1,6 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { parseElicitationForm, withOptionalChoices } from "./elicitationForm.ts";
+import {
+  parseElicitationForm,
+  withOptionalChoices,
+  withoutDiagramLabels,
+} from "./elicitationForm.ts";
 
 describe("parseElicitationForm", () => {
   it("asks each question once when a choice has a free-text companion field", () => {
@@ -264,5 +268,37 @@ describe("withOptionalChoices", () => {
       content: { answered: ["tier"] },
     });
     assert.deepStrictEqual(form.respond({ mode: "fast" }), { action: "cancel" });
+  });
+});
+
+describe("withoutDiagramLabels", () => {
+  it("drops the diagram an agent read into a label, and keeps the words around it", () => {
+    const option = (label: string, value: string) => ({ label, description: label, value });
+    const html = `<form><label><input type="radio" name="pr" value="merge"> <b>Merge</b>
+      <flow name="m">flowchart LR
+a[PR #16<br/>+2 KB (new)] --&gt; b[main]:::done</flow> <small>Best.</small></label>
+      <label><input type="radio" name="pr" value="wait"><pre class="mermaid">flowchart LR; c --> d</pre></label></form>`;
+    const [question] = withoutDiagramLabels(
+      [
+        {
+          id: "pr",
+          header: "PR",
+          question: "Merge?",
+          options: [
+            option(
+              "Merge\nflowchart LR\na[PR #16\n+2 KB (new)] --> b[main]:::done\nBest. (Recommended)",
+              "merge",
+            ),
+            option("flowchart LR; c --> d", "wait"),
+            option("Ask a[b] later", "later"),
+          ],
+        },
+      ],
+      html,
+    );
+    assert.deepStrictEqual(
+      question?.options.map(({ label }) => label),
+      ["Merge\nBest. (Recommended)", "wait", "Ask a[b] later"],
+    );
   });
 });

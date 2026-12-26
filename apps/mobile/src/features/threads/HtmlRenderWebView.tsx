@@ -6,20 +6,32 @@ import {
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { readUiPageState, saveUiPageState } from "@t3tools/client-runtime/state/ui-page-state";
 import {
+  clampHtmlRenderFitHeight,
+  formatHtmlRenderUiStyle,
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   HTML_RENDER_NATIVE_SELECTION_SCRIPT,
   readHtmlRenderSelection,
   htmlRenderFileName,
   htmlRenderFrameHeight,
+  htmlRenderHeightFollower,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  htmlRenderUiFragment,
+  htmlRenderUiHostMessage,
+  parseHtmlRenderUiStyle,
   readHtmlRenderImageRequest,
+  readHtmlRenderUiMessage,
+  readHtmlRenderUiState,
+  readHtmlRenderUiStyle,
   type HtmlRenderReference,
   type HtmlRenderTheme,
+  type HtmlRenderUiState,
 } from "@t3tools/shared/htmlRender";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Dimensions,
   Platform,
@@ -38,8 +50,12 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
 import { useCutWebViewLoad } from "../../lib/useCutWebViewLoad";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { refreshAssetUrl, useAssetUrlState, useNewSession } from "../../state/assets";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 
@@ -63,10 +79,8 @@ export function useHtmlRenderTheme() {
   });
 }
 
-function postTheme(view: WebView<object> | null, theme: HtmlRenderTheme) {
-  view?.injectJavaScript(
-    `window.postMessage(${JSON.stringify(htmlRenderThemeMessage(theme))}, "*"); true;`,
-  );
+function postToPage(view: WebView<object> | null, message: object) {
+  view?.injectJavaScript(`window.postMessage(${JSON.stringify(message)}, "*"); true;`);
 }
 
 const OVERFLOW_MESSAGE_TYPE = "t3-html-render-overflow";
@@ -88,6 +102,100 @@ function readOverflowMessage(message: unknown): Overflow | null {
     typeof message.y === "boolean"
     ? { x: message.x, y: message.y }
     : null;
+}
+
+const FIT_MESSAGE_TYPE = "t3-html-render-fit";
+
+// A page at the top level posts its size to itself, so a frame that follows it measures here.
+// Focus is reported so the keyboard can be tracked as it is for a native field.
+const FIT_SCRIPT = `(function(){var last;function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({type:${JSON.stringify(FIT_MESSAGE_TYPE)}},m)));}function measure(){var d=document.documentElement,h=d.getBoundingClientRect().height;h=Math.ceil(d.scrollHeight>d.clientHeight?Math.max(d.scrollHeight,h):h);var k=h+","+window.innerWidth;if(k===last)return;last=k;post({height:h,width:window.innerWidth});}function typing(e){return e.target.matches&&e.target.matches("textarea,input:not([type=radio]):not([type=checkbox]):not([type=range])");}measure();window.addEventListener("resize",measure);if(window.ResizeObserver){var r=new ResizeObserver(measure);r.observe(document.documentElement);if(document.body)r.observe(document.body);}document.addEventListener("focusin",function(e){if(typing(e))post({focused:true});});document.addEventListener("focusout",function(e){if(typing(e))post({focused:false});});})();true;`;
+
+function readFitMessage(message: unknown) {
+  return typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === FIT_MESSAGE_TYPE
+    ? (message as { height?: number; width?: number; focused?: boolean })
+    : null;
+}
+
+/** Pages this app session showed, which open without their entrance. */
+const seenPages = new Set<string>();
+
+function storedUiStyle() {
+  const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+  return parseHtmlRenderUiStyle(
+    AsyncResult.isSuccess(preferences) ? (preferences.value.htmlRenderUiStyle ?? "") : "",
+  );
+}
+
+/** What a UI kit page's host does with the page's answers. */
+export interface HtmlRenderUiHost {
+  /** Posted to the page again when it changes. */
+  readonly canSend?: boolean;
+  /** `ready` means the page just loaded; the result then answers it. */
+  readonly onState: (
+    state: HtmlRenderUiState,
+    ready: boolean,
+  ) => Parameters<typeof htmlRenderUiHostMessage>[0] | undefined;
+  /** What to post again when the page's screen regains focus. */
+  readonly restore?: () => Parameters<typeof htmlRenderUiHostMessage>[0];
+  /** Resolves undefined when the page may not send, else whether the message went. */
+  readonly onSend?: (text: string) => Promise<boolean | undefined>;
+}
+
+type SendPageMessage = (text: string) => Promise<boolean>;
+
+/** Pages whose message is on its way, so it cannot be sent twice. */
+const sendingPages = new Set<string>();
+/** How each page opened full screen sends: as it would from the thread under it. */
+const fullScreenSenders = new Map<string, SendPageMessage | undefined>();
+
+/** The host of an interactive page in a thread, whose answers last the app session. */
+function threadPageHost(pageKey: string, send: SendPageMessage | undefined) {
+  const canSend = send !== undefined;
+  const restore = () => {
+    const saved = readUiPageState(pageKey);
+    return { state: saved.state, sent: saved.sent, canSend };
+  };
+  return {
+    canSend,
+    restore,
+    onState: (state, ready) => {
+      // A page that just loaded shows its defaults, not the reader's answers.
+      if (ready) return restore();
+      saveUiPageState(pageKey, { state });
+      return undefined;
+    },
+    onSend: async (text) => {
+      if (!send || sendingPages.has(pageKey) || readUiPageState(pageKey).sent) return undefined;
+      sendingPages.add(pageKey);
+      const sent = await send(text);
+      sendingPages.delete(pageKey);
+      if (sent) saveUiPageState(pageKey, { sent });
+      return sent;
+    },
+  } satisfies HtmlRenderUiHost;
+}
+
+export const fullScreenPageHost = (pageKey: string) =>
+  threadPageHost(pageKey, fullScreenSenders.get(pageKey));
+
+/** The last height each following page reported, by page and width, and by page alone. */
+const pageHeights = new Map<string, number>();
+
+/** An inline page's frame height: an interactive one follows its content once it has reported. */
+export function htmlRenderPageHeight(
+  environmentId: EnvironmentId,
+  render: HtmlRenderReference,
+  width: number,
+) {
+  const key = `${environmentId}:${render.attachmentId}`;
+  return (
+    (render.interactive
+      ? (pageHeights.get(`${key}:${width}`) ?? pageHeights.get(key))
+      : undefined) ?? htmlRenderFrameHeight(render, width)
+  );
 }
 
 function parseMessage(data: string): unknown {
@@ -119,6 +227,12 @@ export function HtmlRenderWebView(props: {
   readonly nested: boolean;
   readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
+  /** Names the page across mounts. */
+  readonly pageKey?: string | undefined;
+  readonly ui?: HtmlRenderUiHost | undefined;
+  /** Set by a frame that follows the page's height. */
+  readonly onContentHeight?: ((height: number) => void) | undefined;
+  readonly onInputFocusChange?: ((focused: boolean) => void) | undefined;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -136,12 +250,47 @@ export function HtmlRenderWebView(props: {
   const webView = useRef<WebView<object>>(null);
   const crashes = useRef(0);
   const shownTheme = useRef<HtmlRenderTheme | null>(null);
-  const source = { uri: props.uri + htmlRenderThemeFragment(initialTheme) };
+  const [uiFragment] = useState(() =>
+    htmlRenderUiFragment({
+      style: storedUiStyle(),
+      seen: props.pageKey !== undefined && seenPages.has(props.pageKey),
+    }),
+  );
+  const source = { uri: props.uri + htmlRenderThemeFragment(initialTheme) + uiFragment };
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [followHeight] = useState(htmlRenderHeightFollower);
+  const focused = useRef(false);
+  const reportFocus = (next: boolean) => {
+    if (focused.current === next) return;
+    focused.current = next;
+    props.onInputFocusChange?.(next);
+  };
+  // A page removed while one of its fields has focus sends no blur.
+  const blurOnUnmount = useStableCallback(() => reportFocus(false));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the keyboard owner when the web view goes away
+  useEffect(() => blurOnUnmount, [blurOnUnmount]);
+  const navigation = useNavigation();
+  // The page may have been answered or sent on another screen.
+  const restore = useStableCallback(() => {
+    const reply = props.ui?.restore?.();
+    if (loaded && reply) {
+      postToPage(webView.current, htmlRenderUiHostMessage({ ...reply, style: storedUiStyle() }));
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the screen regaining focus
+  useEffect(() => navigation.addListener("focus", restore), [navigation, restore]);
+  const canSend = props.ui?.canSend;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts a changed permission into the already loaded WebView
+  useEffect(() => {
+    if (loaded && canSend !== undefined) {
+      postToPage(webView.current, htmlRenderUiHostMessage({ canSend }));
+    }
+  }, [loaded, canSend]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts theme changes into the already loaded WebView
   useEffect(() => {
     if (shownTheme.current === null || shownTheme.current === theme) return;
     shownTheme.current = theme;
-    postTheme(webView.current, theme);
+    postToPage(webView.current, htmlRenderThemeMessage(theme));
   }, [theme]);
   const restart = () => {
     crashes.current += 1;
@@ -204,8 +353,11 @@ export function HtmlRenderWebView(props: {
         onLoadEnd={() => {
           cutLoad.handleLoadEnd();
           setLoaded(true);
+          if (props.pageKey !== undefined) seenPages.add(props.pageKey);
           shownTheme.current = theme;
-          if (theme !== initialTheme) postTheme(webView.current, theme);
+          if (theme !== initialTheme) {
+            postToPage(webView.current, htmlRenderThemeMessage(theme));
+          }
         }}
         onError={props.onLoadError}
         onHttpError={props.onLoadError}
@@ -213,6 +365,7 @@ export function HtmlRenderWebView(props: {
         onRenderProcessGone={restart}
         injectedJavaScript={
           (props.nested ? OVERFLOW_SCRIPT : "") +
+          (props.onContentHeight ? FIT_SCRIPT : "") +
           HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT +
           HTML_RENDER_NATIVE_SELECTION_SCRIPT
         }
@@ -221,6 +374,46 @@ export function HtmlRenderWebView(props: {
           const image = imagePreviewSource(message);
           if (image !== null) {
             setPreview(image);
+            return;
+          }
+          const fit = readFitMessage(message);
+          if (fit !== null) {
+            if (fit.focused !== undefined) reportFocus(fit.focused);
+            if (fit.height && fit.width && props.onContentHeight) {
+              followHeight(fit.height, fit.width, (height) =>
+                props.onContentHeight?.(clampHtmlRenderFitHeight(height)),
+              );
+            }
+            return;
+          }
+          const style = readHtmlRenderUiStyle(message);
+          if (style !== undefined) {
+            void savePreferences({ htmlRenderUiStyle: formatHtmlRenderUiStyle(style) });
+            return;
+          }
+          const uiState = readHtmlRenderUiState(message);
+          if (uiState !== undefined) {
+            const { ready, ...state } = uiState;
+            const reply = props.ui?.onState(state, ready);
+            if (ready && props.ui) {
+              postToPage(
+                webView.current,
+                htmlRenderUiHostMessage({
+                  ...reply,
+                  otherLabel: gt`Other…`,
+                  style: storedUiStyle(),
+                }),
+              );
+            }
+            return;
+          }
+          const text = readHtmlRenderUiMessage(message);
+          if (text !== undefined) {
+            void props.ui?.onSend?.(text).then((sent) => {
+              if (sent !== undefined) {
+                postToPage(webView.current, htmlRenderUiHostMessage({ sent }));
+              }
+            });
             return;
           }
           const selection = readHtmlRenderSelection(message);
@@ -283,29 +476,28 @@ function NewSessionListener(props: {
   return null;
 }
 
-export function ThreadHtmlRender(props: {
-  readonly onCite?: ((text: string) => boolean) | undefined;
-  readonly citeItemId: string | undefined;
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly render: HtmlRenderReference;
-  readonly frameWidth: number;
-  readonly iconColor: ColorValue;
-}) {
+/** A stored page in its frame: fetches its signed URL and offers a reload when it fails. */
+export function HtmlRenderPage(
+  props: Omit<Parameters<typeof HtmlRenderWebView>[0], "uri" | "nested" | "onLoadError"> & {
+    readonly environmentId: EnvironmentId;
+    readonly attachmentId: string;
+    readonly height: number;
+    /** Drawn above the frame; `available` is false while there is no page to open. */
+    readonly renderHeader?: (available: boolean) => ReactNode;
+  },
+) {
   const gt = useGT();
-  const navigation = useNavigation();
-  const { attachmentId, title } = props.render;
-  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
-  const fileName = htmlRenderFileName(title);
+  const { environmentId, attachmentId, height, renderHeader, ...page } = props;
+  const { title } = page;
   const resource = {
     _tag: "attachment" as const,
     attachmentId,
-    fileName,
+    fileName: htmlRenderFileName(title),
     mimeType: "text/html",
     disposition: "inline" as const,
   };
-  const asset = useAssetUrlState(props.environmentId, resource);
-  const refresh = () => refreshAssetUrl(props.environmentId, resource).catch(() => null);
+  const asset = useAssetUrlState(environmentId, resource);
+  const refresh = () => refreshAssetUrl(environmentId, resource).catch(() => null);
   // Signed URLs are re-minted periodically; following them would reload the page.
   const [uri, setUri] = useState<string | null>(null);
   if (uri === null && asset._tag === "Success") setUri(asset.url);
@@ -332,43 +524,14 @@ export function ThreadHtmlRender(props: {
   };
 
   return (
-    <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
-      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start justify-end">
-        {uri !== null && !failed ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Open ${{ title }}`}
-            hitSlop={8}
-            className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
-            onPress={() =>
-              navigation.navigate("ThreadAttachment", {
-                environmentId: String(props.environmentId),
-                threadId: String(props.threadId),
-                attachmentId,
-                name: fileName,
-                mimeType: "text/html",
-                sizeBytes: "0",
-                htmlRender: "1",
-                ...(props.citeItemId ? { citeItemId: props.citeItemId } : {}),
-              })
-            }
-          >
-            <SymbolView
-              name="arrow.up.left.and.arrow.down.right"
-              size={12}
-              tintColor={props.iconColor}
-              type="monochrome"
-            />
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={{ height }}>
+    <>
+      {renderHeader?.(uri !== null && !failed)}
+      <View style={{ height, flexShrink: 1 }}>
         {uri !== null && !failed ? (
           <HtmlRenderWebView
+            {...page}
             key={`${uri}:${attempt}`}
             uri={uri}
-            title={title}
-            onCite={props.onCite}
             nested
             onLoadError={handleLoadError}
           />
@@ -376,7 +539,7 @@ export function ThreadHtmlRender(props: {
           <>
             {failed ? (
               <NewSessionListener
-                environmentId={props.environmentId}
+                environmentId={environmentId}
                 onSession={() => {
                   retried.current = false;
                   handleLoadError();
@@ -400,6 +563,85 @@ export function ThreadHtmlRender(props: {
           </View>
         )}
       </View>
+    </>
+  );
+}
+
+export function ThreadHtmlRender(props: {
+  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly citeItemId: string | undefined;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly render: HtmlRenderReference;
+  readonly frameWidth: number;
+  readonly iconColor: ColorValue;
+  /** Unset when this thread cannot take a message from here. */
+  readonly onSendPageMessage: SendPageMessage | undefined;
+  /** Takes the row's new height when its page grows or shrinks. */
+  readonly onRowHeight: (height: number) => void;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { attachmentId, title, interactive } = props.render;
+  const fileName = htmlRenderFileName(title);
+  const pageKey = `${props.environmentId}:${attachmentId}`;
+  const [followedHeight, setFollowedHeight] = useState(() =>
+    htmlRenderPageHeight(props.environmentId, props.render, props.frameWidth),
+  );
+  const followContent = (height: number) => {
+    pageHeights.set(`${pageKey}:${props.frameWidth}`, height);
+    pageHeights.set(pageKey, height);
+    setFollowedHeight(height);
+    props.onRowHeight(htmlRenderRowHeight(height));
+  };
+
+  return (
+    <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
+      <HtmlRenderPage
+        environmentId={props.environmentId}
+        attachmentId={attachmentId}
+        title={title}
+        height={
+          interactive ? followedHeight : htmlRenderFrameHeight(props.render, props.frameWidth)
+        }
+        pageKey={pageKey}
+        ui={interactive ? threadPageHost(pageKey, props.onSendPageMessage) : undefined}
+        onContentHeight={interactive ? followContent : undefined}
+        onCite={props.onCite}
+        renderHeader={(available) => (
+          <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start justify-end">
+            {available ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Open ${{ title }}`}
+                hitSlop={8}
+                className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
+                onPress={() => {
+                  if (interactive) fullScreenSenders.set(pageKey, props.onSendPageMessage);
+                  navigation.navigate("ThreadAttachment", {
+                    environmentId: String(props.environmentId),
+                    threadId: String(props.threadId),
+                    attachmentId,
+                    name: fileName,
+                    mimeType: "text/html",
+                    sizeBytes: "0",
+                    htmlRender: "1",
+                    ...(props.citeItemId ? { citeItemId: props.citeItemId } : {}),
+                    ...(interactive ? { interactive: "1" } : {}),
+                  });
+                }}
+              >
+                <SymbolView
+                  name="arrow.up.left.and.arrow.down.right"
+                  size={12}
+                  tintColor={props.iconColor}
+                  type="monochrome"
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+      />
     </View>
   );
 }

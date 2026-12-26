@@ -1,5 +1,6 @@
 import type { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
+import { withoutDiagramSource } from "@t3tools/shared/htmlRenderDiagramSource";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
 import { unknownRecord } from "./clientPolicy.ts";
@@ -271,6 +272,21 @@ export function withOptionalChoices(
         ? { action: "cancel" }
         : form.respond(answers),
   };
+}
+
+/** An agent reads an option's label off its form as text, which includes the source of its diagram. */
+export function withoutDiagramLabels(
+  questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
+  html: string,
+): ReadonlyArray<OrchestrationV2UserInputQuestion> {
+  return questions.map((question) => ({
+    ...question,
+    options: question.options.map((option) => ({
+      ...option,
+      label: withoutDiagramSource(option.label, html) || (option.value ?? option.label),
+      description: withoutDiagramSource(option.description, html),
+    })),
+  }));
 }
 
 // Decline unaskable forms; validate types and selection counts, leaving other constraints to the agent.

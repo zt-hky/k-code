@@ -55,6 +55,8 @@
       ],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
+      // generate-html-render.ts resolves the kit's fonts by a built name.
+      "ignoreDependencies": ["@fontsource-variable/.+"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
@@ -195,7 +197,7 @@
       "includeEntryExports": true,
       // The HTML render generator bundles these entries by path.
       "entry": [
-        "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection}.js!",
+        "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection,ui/ui}.js!",
       ],
     },
     "packages/effect-acp": {

@@ -156,6 +156,8 @@ export interface Preferences {
   readonly codeFontSize?: number | null;
   readonly codeWordBreak?: boolean;
   readonly usageLimitsShowUsed?: boolean;
+  /** The look and colors picked on UI kit pages, as `formatHtmlRenderUiStyle` writes them. */
+  readonly htmlRenderUiStyle?: string;
   readonly mathRenderingEnabled?: boolean;
   readonly fullTranscript?: boolean;
   /** Unset means on: crash reports are sent unless the user turns them off. */
@@ -290,6 +292,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     codeFontSize?: number | null;
     codeWordBreak?: boolean;
     usageLimitsShowUsed?: boolean;
+    htmlRenderUiStyle?: string;
     mathRenderingEnabled?: boolean;
     fullTranscript?: boolean;
     crashReportsEnabled?: boolean;
@@ -426,6 +429,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.codeWordBreak === "boolean") preferences.codeWordBreak = parsed.codeWordBreak;
   if (typeof parsed.usageLimitsShowUsed === "boolean")
     preferences.usageLimitsShowUsed = parsed.usageLimitsShowUsed;
+  if (typeof parsed.htmlRenderUiStyle === "string")
+    preferences.htmlRenderUiStyle = parsed.htmlRenderUiStyle;
   if (typeof parsed.mathRenderingEnabled === "boolean")
     preferences.mathRenderingEnabled = parsed.mathRenderingEnabled;
   if (typeof parsed.fullTranscript === "boolean")

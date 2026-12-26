@@ -65,6 +65,9 @@
     "./toolOutput": "./src/toolOutput.ts",
     "./appLinks": "./src/appLinks.ts",
     "./htmlRender": "./src/htmlRender.ts",
+    "./htmlRenderThemes": "./src/htmlRender/ui/themes.ts",
+    "./htmlRenderUi": "./src/htmlRender/ui/document.ts",
+    "./htmlRenderDiagramSource": "./src/htmlRender/ui/diagramSource.ts",
     "./favicon": "./src/favicon.ts",
     "./Struct": "./src/Struct.ts",
     "./serverSettings": "./src/serverSettings.ts",
@@ -226,6 +229,7 @@
     "@t3tools/contracts": "workspace:*",
     "culori": "catalog:",
     "effect": "catalog:",
+    "elkjs": "0.12.2",
     "ffi-rs": "1.3.7",
     "gt-i18n": "12.0.0",
     "hast-util-sanitize": "^5.0.2",
@@ -262,6 +266,7 @@
     "hast-util-to-html": "^9.0.5",
     "koffi": "3.3.6",
     "micromark-util-types": "catalog:",
+    "motion": "^15.0.3",
     "vite-plus": "catalog:"
   }
 }

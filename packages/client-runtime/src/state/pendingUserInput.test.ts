@@ -2,10 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildPendingUserInputAnswers,
+  formStateFromUserInputDrafts,
   isPendingUserInputOptionSelected,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
+  userInputDraftsFromForm,
 } from "./pendingUserInput.ts";
 
 const singleSelectQuestion = {
@@ -30,6 +32,47 @@ const nativeChoiceQuestion = {
   allowCustomAnswer: false,
   multiSelect: false,
 } as const;
+
+describe("userInputDraftsFromForm", () => {
+  const questions = [
+    { ...singleSelectQuestion, id: "one" },
+    { ...singleSelectQuestion, id: "many", multiSelect: true },
+    {
+      ...singleSelectQuestion,
+      id: "sure",
+      options: [
+        { label: "Yes", value: "true", description: "" },
+        { label: "No", value: "false", description: "" },
+      ],
+    },
+    { ...singleSelectQuestion, id: "count", options: [] },
+  ];
+
+  it("turns a form's fields into answers, and shows them in the form again", () => {
+    const drafts = userInputDraftsFromForm(questions, {
+      values: { one: "Node.js", many: ["Node.js"], sure: false, count: 30, aside: "x" },
+      other: { many: " And tests " },
+    });
+    expect(buildPendingUserInputAnswers(questions, drafts)).toEqual({
+      one: "Node.js",
+      many: ["Node.js", "And tests"],
+      sure: "false",
+      count: "30",
+    });
+    expect(formStateFromUserInputDrafts(questions, drafts)).toEqual({
+      values: { one: "Node.js", many: ["Node.js"], sure: false, count: "30" },
+      other: { many: " And tests " },
+    });
+  });
+
+  it("leaves a question open when the form offers a choice the agent did not", () => {
+    const drafts = userInputDraftsFromForm(questions, {
+      values: { one: "Rust", many: [], sure: true, count: 1 },
+      other: {},
+    });
+    expect(buildPendingUserInputAnswers(questions, drafts)).toBeNull();
+  });
+});
 
 describe("resolvePendingUserInputAnswer", () => {
   it("prefers a custom answer over selected options", () => {

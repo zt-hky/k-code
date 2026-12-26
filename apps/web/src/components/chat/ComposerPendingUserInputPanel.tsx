@@ -16,7 +16,14 @@ import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
-import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
+import {
+  formStateFromUserInputDrafts,
+  userInputDraftsFromForm,
+  type PendingUserInputDraftAnswer,
+} from "@t3tools/client-runtime/state/pending-user-input";
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
+import { HtmlRenderFrame } from "./HtmlRenderFrame";
+import { Button } from "../ui/button";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -40,6 +47,10 @@ interface PendingUserInputPanelProps {
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
+  /** Shows the page the agent drew for the questions in place of the list. */
+  showsForm?: boolean;
+  onShowForm?: (show: boolean) => void;
+  onFormState?: (state: HtmlRenderUiState) => void;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
@@ -53,10 +64,28 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onToggleOption,
   onAdvance,
   onDismiss,
+  showsForm = false,
+  onShowForm,
+  onFormState,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
   if (!activePrompt) return null;
+  if (showsForm && activePrompt.form && onShowForm && onFormState) {
+    return (
+      <PendingUserInputFormCard
+        key={activePrompt.requestId}
+        prompt={activePrompt}
+        form={activePrompt.form}
+        threadRef={threadRef}
+        disabled={disabled || respondingRequestIds.includes(activePrompt.requestId)}
+        answers={answers}
+        onShowList={() => onShowForm(false)}
+        onState={onFormState}
+        onDismiss={onDismiss}
+      />
+    );
+  }
 
   return (
     <ComposerPendingUserInputCard
@@ -71,9 +100,137 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onToggleOption={onToggleOption}
       onAdvance={onAdvance}
       onDismiss={onDismiss}
+      onShowForm={activePrompt.form && onShowForm && (() => onShowForm(true))}
     />
   );
 });
+
+/** A control inside the header, which is itself the button that folds the card. */
+function HeaderAction({ label, onAct }: { label: string; onAct: () => void }) {
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      render={<span role="button" tabIndex={0} />}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onAct();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onAct();
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
+function PendingUserInputFormCard({
+  prompt,
+  form,
+  threadRef,
+  disabled,
+  answers,
+  onShowList,
+  onState,
+  onDismiss,
+}: {
+  prompt: PendingUserInput;
+  form: NonNullable<PendingUserInput["form"]>;
+  threadRef: ScopedThreadRef;
+  disabled: boolean;
+  answers: Record<string, PendingUserInputDraftAnswer>;
+  onShowList: () => void;
+  onState: (state: HtmlRenderUiState) => void;
+  onDismiss: (requestId: RuntimeRequestId) => void;
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(true);
+  const [reported, setReported] = useState<HtmlRenderUiState>();
+  const { questions } = prompt;
+  const drafts = Object.fromEntries(
+    Object.entries(answers).filter(
+      ([, draft]) => draft.customAnswer !== undefined || draft.selectedOptionValues !== undefined,
+    ),
+  );
+  const fromDrafts = formStateFromUserInputDrafts(questions, drafts);
+  // The page also reports what no question asks for, so its own report stands while the answers agree.
+  const agrees =
+    reported !== undefined &&
+    JSON.stringify(
+      formStateFromUserInputDrafts(questions, userInputDraftsFromForm(questions, reported)),
+    ) === JSON.stringify(fromDrafts);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger
+        render={<ComposerBanner.Row render={<button type="button" />} />}
+        title={open ? gt`Hide the question and its options` : gt`Show the question and its options`}
+        className="px-4 py-1.5"
+      >
+        <ComposerBanner.Content>
+          <span className="min-w-0 truncate text-muted-foreground" dir={textDirection(form.title)}>
+            {form.title}
+          </span>
+        </ComposerBanner.Content>
+        <ComposerBanner.Actions className="gap-0">
+          <HeaderAction label={gt`Show as list`} onAct={onShowList} />
+          <ComposerBanner.ToggleIcon expanded={open} />
+          {prompt.dismissible ? (
+            <DismissQuestion disabled={disabled} onDismiss={() => onDismiss(prompt.requestId)} />
+          ) : null}
+        </ComposerBanner.Actions>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <ComposerBanner.Scroll className="max-h-[min(44rem,60dvh)]">
+          <div className="px-1 pb-2" inert={disabled}>
+            <HtmlRenderFrame
+              environmentId={threadRef.environmentId}
+              threadRef={threadRef}
+              htmlRender={form}
+              ui={{
+                state: agrees ? reported : Object.keys(drafts).length > 0 ? fromDrafts : undefined,
+                sent: false,
+                onSend: undefined,
+                onState: (state) => {
+                  setReported(state);
+                  onState(state);
+                },
+              }}
+            />
+          </div>
+        </ComposerBanner.Scroll>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+function DismissQuestion({ disabled, onDismiss }: { disabled: boolean; onDismiss: () => void }) {
+  const gt = useGT();
+  return (
+    <ComposerBanner.Dismiss
+      render={<span role="button" tabIndex={0} />}
+      aria-label={gt`Dismiss question without answering`}
+      title={gt`Dismiss question without answering`}
+      disabled={disabled}
+      data-pending-user-input-dismiss
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss();
+      }}
+    />
+  );
+}
 
 const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard({
   prompt,
@@ -86,6 +243,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption,
   onAdvance,
   onDismiss,
+  onShowForm,
 }: {
   prompt: PendingUserInput;
   cwd: string | undefined;
@@ -97,6 +255,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
+  onShowForm: (() => void) | undefined;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.
@@ -296,25 +455,12 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               {questionIndex + 1}/{prompt.questions.length}
             </ComposerBanner.Count>
           ) : null}
+          {onShowForm ? <HeaderAction label={gt`Show as page`} onAct={onShowForm} /> : null}
           <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
           {prompt.dismissible ? (
-            <ComposerBanner.Dismiss
-              render={<span role="button" tabIndex={0} />}
-              aria-label={gt`Dismiss question without answering`}
-              title={gt`Dismiss question without answering`}
+            <DismissQuestion
               disabled={isResponding}
-              data-pending-user-input-dismiss
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
+              onDismiss={() => onDismiss(prompt.requestId)}
             />
           ) : null}
         </ComposerBanner.Actions>

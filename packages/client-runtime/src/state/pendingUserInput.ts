@@ -1,3 +1,5 @@
+import type { HtmlRenderUiState } from "@t3tools/shared/htmlRender";
+
 /** The question fields answer handling reads. Web and mobile question types both fit it. */
 export interface PendingUserInputQuestion {
   readonly id: string;
@@ -76,7 +78,11 @@ export function resolvePendingUserInputAnswer(
         ? (draft?.customAnswer ?? null)
         : normalizeDraftAnswer(draft?.customAnswer);
   if (customAnswer !== null && customAnswer.length > 0 && !selectionsRequired) {
-    return customAnswer;
+    // Only a form keeps both: there a typed answer joins the checked options.
+    const checked = question.multiSelect
+      ? normalizeSelectedOptionValues(question, draft?.selectedOptionValues)
+      : [];
+    return checked.length > 0 ? [...checked, customAnswer] : customAnswer;
   }
   if (question.required === false && question.options.length === 0) {
     return "";
@@ -190,4 +196,62 @@ export function buildPendingUserInputAnswers(
   }
 
   return Object.fromEntries(entries);
+}
+
+/** The drafts a question form's fields stand for. Fields that name no question are left out. */
+export function userInputDraftsFromForm(
+  questions: ReadonlyArray<PendingUserInputQuestion>,
+  state: HtmlRenderUiState,
+): Record<string, PendingUserInputDraftAnswer> {
+  return Object.fromEntries(
+    questions.map((question): [string, PendingUserInputDraftAnswer] => {
+      const value = Object.hasOwn(state.values, question.id)
+        ? state.values[question.id]
+        : undefined;
+      const typed = Object.hasOwn(state.other, question.id) ? state.other[question.id]! : "";
+      if (question.options.length === 0) {
+        return [
+          question.id,
+          { customAnswer: typeof value === "object" ? "" : String(value ?? "") },
+        ];
+      }
+      const picked = (Array.isArray(value) ? value : [value]).flatMap((entry) =>
+        typeof entry === "object" || entry === undefined || entry === "" ? [] : [String(entry)],
+      );
+      const selectedOptionValues = normalizeSelectedOptionValues(question, picked);
+      return [
+        question.id,
+        {
+          customAnswer: typed,
+          ...(selectedOptionValues.length > 0 ? { selectedOptionValues } : {}),
+        },
+      ];
+    }),
+  );
+}
+
+/** What a form shows for these drafts: the reverse of `userInputDraftsFromForm`. */
+export function formStateFromUserInputDrafts(
+  questions: ReadonlyArray<PendingUserInputQuestion>,
+  drafts: Readonly<Record<string, PendingUserInputDraftAnswer>>,
+): HtmlRenderUiState {
+  const values: Record<string, unknown> = {};
+  const other: Record<string, string> = {};
+  for (const question of questions) {
+    const draft = drafts[question.id];
+    if (draft === undefined) continue;
+    if (question.options.length === 0) {
+      values[question.id] = draft.customAnswer ?? "";
+      continue;
+    }
+    const selected = normalizeSelectedOptionValues(question, draft.selectedOptionValues);
+    const isSwitch =
+      question.options.length === 2 &&
+      question.options.every((option) => option.value === "true" || option.value === "false");
+    if (question.multiSelect) values[question.id] = selected;
+    else if (!isSwitch) values[question.id] = selected[0] ?? "";
+    else if (selected[0] !== undefined) values[question.id] = selected[0] === "true";
+    if (draft.customAnswer) other[question.id] = draft.customAnswer;
+  }
+  return { values, other };
 }

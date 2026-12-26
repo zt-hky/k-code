@@ -237,7 +237,7 @@ import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
-import { PendingUserInputCard } from "./PendingUserInputCard";
+import { PendingUserInputCard, type PendingUserInputCardProps } from "./PendingUserInputCard";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
@@ -383,6 +383,8 @@ export interface ThreadDetailScreenProps {
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
+  readonly onSendPageMessage?: ((text: string) => Promise<boolean>) | undefined;
+  readonly onUserInputForm?: PendingUserInputCardProps["onForm"];
   readonly onReconnectEnvironment: () => void;
   readonly canSwitchThreadProvider: boolean;
   readonly onRespondToApproval: ApprovalResponder;
@@ -664,6 +666,9 @@ function ThreadDetailBody(
     setKeyboardStateSuspect(false);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Any keyboard visibility or height report clears the suspect flag set when the app resumed.
   }, [isKeyboardVisible, liveKeyboardHeight]);
+  const sendPageMessage = useStableCallback(
+    (text: string) => props.onSendPageMessage?.(text) ?? Promise.resolve(false),
+  );
   const handleOwnedInputFocusChange = (focused: boolean) => {
     ownedInputFocusedRef.current = focused;
     if (focused) {
@@ -1924,6 +1929,13 @@ function ThreadDetailBody(
         ? props.onAttachPreviewFile
         : undefined,
     onUseArtifactTemplate: handleUseArtifactTemplate,
+    onSendPageMessage:
+      props.onSendPageMessage &&
+      (props.canOperateThread || props.connectionStateLabel !== "connected") &&
+      !isProviderSubagent &&
+      !composerSlotHidden
+        ? sendPageMessage
+        : undefined,
   } satisfies Omit<ComponentProps<typeof ThreadFeed>, "feed">;
 
   return (
@@ -2282,6 +2294,7 @@ function ThreadDetailBody(
                             answers={props.activePendingUserInputAnswers}
                             respondingUserInputId={props.respondingUserInputId}
                             onSelectOption={props.onSelectUserInputOption}
+                            onForm={props.onUserInputForm}
                             onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
                             onSubmit={props.onSubmitUserInput}
                             onDismiss={props.onDismissUserInput}
