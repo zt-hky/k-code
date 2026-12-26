@@ -868,6 +868,11 @@ export interface AcpAdapterFlavor {
   }) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   /** Tools whose questions arrive as a form elicitation; the question card replaces their tool row. */
   readonly isUserInputTool?: (toolCall: AcpToolCallState) => boolean;
+  /**
+   * The agent runs MCP tools from its shell or scripts, so their calls arrive as commands. The
+   * pages they publish become `html_render` items of their own.
+   */
+  readonly callsMcpToolsFromCommands?: boolean;
   /** The HTML form behind such a tool's questions, its fields named by question id. */
   readonly userInputFormHtml?: (toolCall: AcpToolCallState) => string | undefined;
   readonly normalizeToolCall?: (toolCall: AcpToolCallState) => AcpToolCallState;
@@ -7231,6 +7236,37 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             acpSubagentStatusBlocksTurnSettlement(subagent.task.status),
           );
 
+        const emitPublishedPages = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          for (const page of yield* mcpSessions.takeHtmlRenders(context.input.threadId)) {
+            const nativeItemId = `${context.nativeThreadId}:page:${page.attachmentId}`;
+            const now = yield* DateTime.now;
+            yield* emitProviderEvent({
+              type: "turn_item.updated",
+              driver,
+              turnItem: {
+                id: providerTurnItemId(nativeItemId),
+                threadId: context.input.threadId,
+                runId: context.input.runId,
+                nodeId: context.input.rootNodeId,
+                providerThreadId: context.input.providerThread.id,
+                providerTurnId: context.providerTurnId,
+                nativeItemRef: { driver, nativeId: nativeItemId, strength: "weak" },
+                parentItemId: null,
+                ordinal: yield* resolveItemOrdinal(context, nativeItemId),
+                status: "completed",
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                type: "dynamic_tool",
+                toolName: `t3-code.${HTML_RENDER_TOOL_NAME}`,
+                input: { title: page.title },
+                output: { htmlRender: page },
+              },
+            });
+          }
+        });
+
         const emitTool = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           incoming: AcpToolCallState,
@@ -7583,6 +7619,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             });
           }
           yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
+          if (flavor.callsMcpToolsFromCommands === true && completedAt !== null) {
+            yield* emitPublishedPages(context);
+          }
           if (
             projectedStatus === undefined &&
             flavor.subagentsOutlivingPrompt !== undefined &&

@@ -218,6 +218,7 @@ export const makeOhMyPiAdapter = Effect.fn("makeOhMyPiAdapter")(function* (
     extractElicitationForm: extractOmpAskElicitationForm,
     isUserInputTool: isOmpAskToolCall,
     userInputFormHtml: ompAskFormHtml,
+    callsMcpToolsFromCommands: true,
     extractProposedPlanMarkdown: extractOmpProposedPlanMarkdown,
     planApprovalElicitation: extractOmpPlanApprovalElicitation,
     interactionModeOptionIds: [OMP_MODE_OPTION_ID],

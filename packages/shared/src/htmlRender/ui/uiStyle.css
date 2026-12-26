@@ -1103,6 +1103,13 @@ label > :is(input, select, textarea):not([type="radio"], [type="checkbox"], [typ
   font-weight: 620;
 }
 
+/* A slider without a label holds its own number. */
+:not(label) > .ui-range {
+  position: relative;
+  margin: 12px 0;
+  padding-top: 22px;
+}
+
 label:has(.ui-range) {
   color: var(--muted-foreground);
 }
@@ -1294,10 +1301,24 @@ fieldset > legend {
   margin-bottom: 2px;
 }
 
+/* Choices in a grid start under the question, not beside it. */
+fieldset > legend + * {
+  clear: both;
+}
+
+fieldset > legend:not(:has(+ label)) {
+  margin-bottom: 12px;
+}
+
 fieldset > label {
   flex: 1 1 200px;
   min-width: 0;
   margin: 0 !important;
+}
+
+.ui-grid > label {
+  min-width: 0;
+  margin: 0;
 }
 
 /* ---------- Ordering, comparing, sorting into yes and no */

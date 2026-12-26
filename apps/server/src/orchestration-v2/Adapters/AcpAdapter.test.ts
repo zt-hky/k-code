@@ -62,6 +62,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -559,6 +560,45 @@ describe("acpToolCallDiffPatch", () => {
 });
 
 describe("AcpAdapter", () => {
+  it.effect("shows a page published by a shell command, whatever the command printed", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread-acp-shell-page");
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const page = (name: string) => ({
+        attachmentId: `${threadId}-${name}-html`,
+        title: name,
+        height: 240,
+      });
+      const publish = (name: string) =>
+        mcpSessions.recordHtmlRender(threadId, { html: name, title: name }, page(name));
+      const acp = yield* openAcpHarness({
+        threadId,
+        flavor: { callsMcpToolsFromCommands: true },
+        runtime: {
+          onPrompt: Effect.fn("shellPage.onPrompt")(function* (_payload, _options, ctrl) {
+            const run = (id: string, status: "completed" | "failed") =>
+              Effect.gen(function* () {
+                yield* ctrl.emitSessionUpdate(u.tc(id, "bash", "execute", "in_progress"));
+                yield* publish(`${id}-1`);
+                yield* publish(`${id}-2`);
+                yield* ctrl.emitSessionUpdate(u.tcu(id, { status, rawOutput: "cut short" }));
+              });
+            yield* run("ok", "completed");
+            // The page was published before a later part of the command failed.
+            yield* run("late-error", "failed");
+            yield* ctrl.emitSessionUpdate(u.tc("quiet", "bash", "execute", "completed"));
+            return END_TURN;
+          }),
+        },
+      });
+      yield* acp.thread.turn("draw it");
+      const pages = acp.harness
+        .turnItems()
+        .flatMap((item) => (item.type === "dynamic_tool" ? [htmlRenderFromToolItem(item)] : []));
+      assert.deepEqual(pages, ["ok-1", "ok-2", "late-error-1", "late-error-2"].map(page));
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;

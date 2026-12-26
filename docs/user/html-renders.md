@@ -22,7 +22,9 @@ For explanations, comparisons, workflows, calculators, simulations and small gam
 
 ## Questions as a page
 
-When Oh My Pi asks with a form, its questions appear as one page above the composer, with the pictures and layouts the agent drew. Pick, type and press **Submit**. **Show as list** switches to the plain list and keeps your answers. Other agents' questions keep the list.
+When Oh My Pi asks with a form, its questions appear as one page above the composer, with the pictures and layouts the agent drew. Pick, type and press **Submit**. **Show as list** switches to the plain list and keeps your answers. Other agents' own questions keep the list. When their options need seeing, they can draw a form in the thread instead, and its button sends your answer.
+
+Agents do this on their own when you want to understand, compare or decide something. For ready-made patterns, copy the [`interactive-ui` skill](https://github.com/zt-hky/k-code/blob/main/skills/interactive-ui/SKILL.md) into `~/.agents/skills/` (Oh My Pi, Codex) or `~/.claude/skills/` (Claude Code).
 
 ## MCP apps
 

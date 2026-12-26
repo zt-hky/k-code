@@ -54,7 +54,9 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
 - T3 tools may load late. Try the name once before calling it absent.`,
   `### Visuals and preview
 
-- When a picture explains it better than prose (a flow, a comparison, options, data with a trend) or a visual is asked for here: \`html_render\` with \`ui\`, a few lines and no preview. Only a page the kit cannot draw: an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
+- The user wants to understand, learn, compare, estimate or decide, or a picture beats prose: \`html_render\` with \`ui\`, a few lines and no preview, then a short reply.
+- A question whose options differ in looks, structure, cost or risk: show each option with a picture and its consequence. With an ask tool that takes an HTML form, use \`ui\` elements in that form. Without one, an \`html_render\` form, then end your turn. A plain yes or no stays a normal question.
+- A page the kit cannot draw: an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
 
