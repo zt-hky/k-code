@@ -88,6 +88,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
+import { readAccountOption, withAccountOption } from "@t3tools/client-runtime/sessionPin";
 import {
   detectPastedSecrets,
   pastedSecretReference,
@@ -425,6 +426,11 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import { OmpComposerPanels } from "../omp/OmpComposerPanels";
+import { openOmpCompactDialog } from "../omp/ompCompactDialogState";
+import type { OmpMenuTarget, OmpPanelId } from "../omp/OmpMenu";
+import { openOmpPanel } from "../omp/ompPanelState";
+import { ComposerRunStats } from "./ComposerRunStats";
 import { applyLoopSlashCommand } from "./loopModeStore";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
@@ -641,6 +647,8 @@ export interface ChatComposerProps {
     | undefined;
 
   onCompactContext: () => void;
+  /** Sends a slash command as its own message in the open thread. */
+  onSendCommand?: ((text: string) => void) | undefined;
   onSend: (
     e?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
@@ -834,6 +842,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onPageScrollKeyUp,
     onPageScrollRelease,
     onCompactContext,
+    onSendCommand,
     onSend,
     onSteerNextQueuedMessage,
     threadOwesWork,
@@ -1428,10 +1437,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const selectedPromptEffort = composerProviderState.promptEffort;
   const selectedModelOptionsForDispatch = composerProviderState.modelOptionsForDispatch;
+  // The account is not a model trait, so the traits above leave it out.
   const selectedModelSelection: ModelSelection = createModelSelection(
     selectedInstanceId,
     selectedModel,
-    selectedModelOptionsForDispatch,
+    withAccountOption(
+      selectedModelOptionsForDispatch,
+      readAccountOption(composerModelOptions?.[selectedInstanceId]),
+    ),
   );
   const selectedModelForPicker = selectedModel;
   const modelOptionsByInstance = new Map<ProviderInstanceId, ReadonlyArray<AppModelOption>>();
@@ -3593,6 +3606,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsIconOnlyBlockCount;
+  const ompSnapshot = providerInstanceEntries.find(
+    (entry) => entry.instanceId === selectedInstanceId,
+  )?.snapshot;
+  const ompTarget: OmpMenuTarget | null =
+    selectedProvider === "ohmypi" && ompSnapshot !== undefined
+      ? {
+          environmentId,
+          instanceId: selectedInstanceId,
+          projectId: activeProjectId,
+          accounts: ompSnapshot.usageLimitAccounts ?? [],
+          model: selectedModel,
+          hasThread: typeof composerDraftTarget !== "string" && routeKind === "server",
+          agentControl: ompSnapshot.agentControl === true,
+          mcpManagement: ompSnapshot.mcpManagement === true,
+          modelProviderLogin: ompSnapshot.modelProviderLogin === true,
+        }
+      : null;
+  const openOmpMenuPanel = (panel: OmpPanelId) => {
+    if (panel === "compact") openOmpCompactDialog(routeThreadRef, "compact");
+    else openOmpPanel(composerDraftTargetKey, panel);
+  };
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
@@ -3642,6 +3676,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        ompTarget={ompTarget}
+        onOpenOmpPanel={openOmpMenuPanel}
         options={{
           plan: planModeAvailable
             ? { active: planModeActive, onToggle: togglePlanModeStable }
@@ -5642,7 +5678,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <div
                 data-chat-composer-footer="true"
                 className={cn(
-                  "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
+                  "@container/composer-footer flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
                   pendingUserInputs.length > 0 && "pt-2",
                   showMobilePendingAnswerActions &&
                     keys.length === 0 &&
@@ -5651,6 +5687,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {activeThreadId === null ? null : (
+                  <ComposerRunStats environmentId={environmentId} threadId={activeThreadId} />
+                )}
                 {keys.length > 0 ? (
                   <Button
                     type="button"
@@ -5768,6 +5807,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   return (
     <>
       {composerForm}
+      <OmpComposerPanels
+        composerKey={composerDraftTargetKey}
+        target={ompTarget}
+        threadRef={
+          typeof composerDraftTarget !== "string" && routeKind === "server" ? routeThreadRef : null
+        }
+        composerDraftTarget={composerDraftTarget}
+        onSendCommand={activeThreadId === null ? undefined : onSendCommand}
+        onPromptEdit={editPromptFromTraitsStable}
+      />
       {addingSecret ? (
         <AddSecretDialog
           environmentId={environmentId}

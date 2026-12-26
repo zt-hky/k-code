@@ -4,7 +4,11 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { AgentEffectSpeed, ClientSettings } from "@t3tools/contracts/settings";
+import type {
+  AgentEffectIntensity,
+  AgentEffectSpeed,
+  ClientSettings,
+} from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
@@ -96,6 +100,12 @@ const AGENT_EFFECT_SPEED_SCALE: Record<AgentEffectSpeed, string> = {
   fastest: "0.35",
 };
 
+const AGENT_EFFECT_INTENSITY_SCALE: Record<AgentEffectIntensity, number> = {
+  subtle: 0.6,
+  normal: 1,
+  vivid: 1.4,
+};
+
 /** Writes appearance settings onto the document, touching only the groups that changed. */
 function startClientAppearance(): void {
   const root = document.documentElement;
@@ -139,7 +149,12 @@ function startClientAppearance(): void {
       root.dataset.agentEffects = effects.enabled ? effects.palette : "off";
       root.dataset.agentThinking = effects.thinking;
       root.dataset.agentSubagent = effects.subagent;
-      root.style.setProperty("--agent-live-glow", String(effects.glow / 100));
+      root.dataset.agentReveal = effects.reveal;
+      const intensity = AGENT_EFFECT_INTENSITY_SCALE[effects.intensity];
+      root.style.setProperty("--agent-live-intensity", String(intensity));
+      root.style.setProperty("--agent-custom-a", effects.customColors[0]);
+      root.style.setProperty("--agent-custom-b", effects.customColors[1]);
+      root.style.setProperty("--agent-live-glow", String((effects.glow / 100) * intensity));
       root.style.setProperty("--agent-live-inside", `${effects.insideColor}%`);
       root.style.setProperty("--agent-live-edge", `${effects.edgeWidth}px`);
       root.style.setProperty("--agent-live-speed", AGENT_EFFECT_SPEED_SCALE[effects.speed]);

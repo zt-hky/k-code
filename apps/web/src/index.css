@@ -925,6 +925,107 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --agent-live-c5: oklch(var(--agent-live-l) 0.2 352);
 }
 
+/* K-code's own colours: the blues and violets of its artwork, with one cyan and one magenta
+   accent so a loop never reads as a single hue. */
+:root[data-agent-effects="kcode"],
+[data-agent-palette="kcode"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.19 255);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.21 278);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.04) 0.13 220);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.22 305);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.17 240);
+}
+
+:root[data-agent-effects="citrus"],
+[data-agent-palette="citrus"] {
+  --agent-live-c1: oklch(calc(var(--agent-live-l) + 0.1) 0.17 100);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + 0.04) 0.19 130);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.06) 0.17 70);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.16 150);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.02) 0.19 50);
+}
+
+:root[data-agent-effects="mint"],
+[data-agent-palette="mint"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.13 165);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.12 190);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + 0.03) 0.15 150);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.11 205);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + 0.02) 0.14 175);
+}
+
+:root[data-agent-effects="rose"],
+[data-agent-palette="rose"] {
+  --agent-live-c1: oklch(var(--agent-live-l) 0.2 8);
+  --agent-live-c2: oklch(var(--agent-live-l) 0.19 350);
+  --agent-live-c3: oklch(var(--agent-live-l) 0.18 25);
+  --agent-live-c4: oklch(var(--agent-live-l) 0.2 330);
+  --agent-live-c5: oklch(var(--agent-live-l) 0.17 0);
+}
+
+/* Greys that sit on the readable side of the surface in each theme. */
+:root {
+  --agent-live-mono-dir: -1;
+
+  @variant dark {
+    --agent-live-mono-dir: 1;
+  }
+}
+
+:root[data-agent-effects="mono"],
+[data-agent-palette="mono"] {
+  --agent-live-c1: oklch(calc(var(--agent-live-l) + var(--agent-live-mono-dir) * 0.22) 0.012 260);
+  --agent-live-c2: oklch(calc(var(--agent-live-l) + var(--agent-live-mono-dir) * 0.1) 0.012 260);
+  --agent-live-c3: oklch(calc(var(--agent-live-l) + var(--agent-live-mono-dir) * 0.02) 0.012 260);
+  --agent-live-c4: oklch(calc(var(--agent-live-l) + var(--agent-live-mono-dir) * 0.16) 0.012 260);
+  --agent-live-c5: oklch(calc(var(--agent-live-l) + var(--agent-live-mono-dir) * 0.06) 0.012 260);
+}
+
+/* The provider's accent, spread across a few neighbouring hues. Status labels carry the open
+   thread's provider as --agent-live-provider (data-agent-provider); elsewhere the app accent
+   stands in. */
+:root[data-agent-effects="provider"],
+:root[data-agent-effects="provider"] [data-agent-provider],
+[data-agent-palette="provider"] {
+  --agent-live-c1: oklch(
+    from var(--agent-live-provider, var(--primary)) var(--agent-live-l) max(c, 0.12) calc(h - 30)
+  );
+  --agent-live-c2: oklch(
+    from var(--agent-live-provider, var(--primary)) var(--agent-live-l) max(c, 0.12) calc(h - 12)
+  );
+  --agent-live-c3: oklch(
+    from var(--agent-live-provider, var(--primary)) var(--agent-live-l) max(c, 0.12) h
+  );
+  --agent-live-c4: oklch(
+    from var(--agent-live-provider, var(--primary)) var(--agent-live-l) max(c, 0.12) calc(h + 14)
+  );
+  --agent-live-c5: oklch(
+    from var(--agent-live-provider, var(--primary)) var(--agent-live-l) max(c, 0.12) calc(h + 32)
+  );
+}
+
+/* The two colours picked in settings (--agent-custom-a, --agent-custom-b; see appInit). */
+:root[data-agent-effects="custom"],
+[data-agent-palette="custom"] {
+  --agent-live-c1: var(--agent-custom-a, #7c6cf5);
+  --agent-live-c2: color-mix(
+    in oklch,
+    var(--agent-custom-a, #7c6cf5) 70%,
+    var(--agent-custom-b, #2fc4a8)
+  );
+  --agent-live-c3: color-mix(
+    in oklch,
+    var(--agent-custom-a, #7c6cf5) 35%,
+    var(--agent-custom-b, #2fc4a8)
+  );
+  --agent-live-c4: var(--agent-custom-b, #2fc4a8);
+  --agent-live-c5: color-mix(
+    in oklch,
+    var(--agent-custom-a, #7c6cf5) 50%,
+    var(--agent-custom-b, #2fc4a8)
+  );
+}
+
 /* Lightness steps for the context window breakdown (ContextBreakdownView). */
 :root {
   --context-segment-l-a: 0.58;
@@ -1208,7 +1309,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    shimmer passes a wide band of it over the muted label; sweep (Oh My Pi's classic) sends a
    few coloured characters across the label in its own colour, then rests; scanner swings that
    band back and forth; off leaves the label plain. */
-:root[data-agent-thinking="flow"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="flow"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="flow"] {
   -webkit-text-fill-color: transparent;
   background-image: linear-gradient(
     to right in oklch,
@@ -1239,7 +1342,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 :root:is([data-agent-thinking="sweep"], [data-agent-thinking="scanner"]):not(
     [data-agent-effects="off"]
   )
-  .agent-live-label {
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"])
+  .agent-live-label:is([data-thinking="sweep"], [data-thinking="scanner"]) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     -webkit-text-fill-color: transparent;
     background-image:
@@ -1264,7 +1369,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-:root[data-agent-thinking="scanner"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="scanner"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="scanner"] {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     background-size:
       3.5em 100%,
@@ -1276,21 +1383,27 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Pulse fades the whole label from one palette colour to the next; breathe keeps the label's
    own colour and fades it softly; still paints the palette across it without moving. */
-:root[data-agent-thinking="pulse"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="pulse"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="pulse"] {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     animation: agent-live-icon calc(4s * var(--agent-live-speed, 1)) steps(60) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
 
-:root[data-agent-thinking="breathe"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="breathe"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="breathe"] {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     animation: agent-live-breathe calc(2.4s * var(--agent-live-speed, 1)) steps(36) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
 
-:root[data-agent-thinking="still"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="still"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="still"] {
   @media (forced-colors: none) {
     -webkit-text-fill-color: transparent;
     background-image: linear-gradient(
@@ -1421,7 +1534,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   animation: none;
 }
 
-:root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"]) .agent-live-label {
+:root[data-agent-thinking="shimmer"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="shimmer"] {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     -webkit-text-fill-color: transparent;
     background-image:
@@ -1461,6 +1576,742 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     color: currentColor;
     filter: none;
     animation: none;
+  }
+}
+
+/* More thinking styles. Aurora layers two slow bands of the palette against each other, tide
+   washes one wide wave back and forth, ember flickers the label as the palette warms and
+   cools, ripple sends a band out from the middle, constellation drifts coloured stars across
+   the text at three depths. */
+@keyframes agent-live-text-aurora {
+  to {
+    background-position:
+      14rem 0,
+      -22rem 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-text-tide {
+  0%,
+  100% {
+    background-position: 0% 0;
+  }
+  50% {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes agent-live-text-ember {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  12% {
+    opacity: 0.78;
+  }
+  27% {
+    opacity: 0.96;
+  }
+  41% {
+    opacity: 0.7;
+  }
+  58% {
+    opacity: 1;
+  }
+  73% {
+    opacity: 0.84;
+  }
+  88% {
+    opacity: 0.94;
+  }
+}
+
+@keyframes agent-live-text-ripple {
+  0% {
+    background-position:
+      50% 0,
+      50% 0,
+      0 0;
+  }
+  70%,
+  100% {
+    background-position:
+      100% 0,
+      0% 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-text-stars {
+  to {
+    background-position:
+      30rem 0,
+      -30rem 0,
+      60rem 0,
+      0 0;
+  }
+}
+
+:root[data-agent-thinking="aurora"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="aurora"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        color-mix(in oklch, var(--agent-live-c3) 35%, white),
+        transparent
+      ),
+      linear-gradient(
+        to right in oklch,
+        var(--agent-live-c1),
+        var(--agent-live-c5),
+        var(--agent-live-c3),
+        var(--agent-live-c1)
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      14rem 100%,
+      22rem 100%,
+      100% 100%;
+    background-repeat: repeat-x, repeat-x, no-repeat;
+    background-clip: text;
+    animation: agent-live-text-aurora calc(7s * var(--agent-live-speed, 1)) steps(96) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="tide"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="tide"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c5),
+      var(--agent-live-c1),
+      var(--agent-live-c3),
+      var(--agent-live-c2),
+      var(--agent-live-c5)
+    );
+    background-size: 260% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-tide calc(6s * var(--agent-live-speed, 1)) steps(72) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="ember"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="ember"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation:
+      agent-live-icon calc(5s * var(--agent-live-speed, 1)) steps(40) infinite,
+      agent-live-text-ember calc(1.9s * var(--agent-live-speed, 1)) steps(19) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="ripple"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="ripple"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c1),
+        var(--agent-live-c3),
+        var(--agent-live-c2),
+        transparent
+      ),
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c2),
+        var(--agent-live-c4),
+        var(--agent-live-c5),
+        transparent
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      3.5em 100%,
+      3.5em 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-ripple calc(2.2s * var(--agent-live-speed, 1)) steps(66) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root[data-agent-thinking="constellation"]:not([data-agent-effects="off"])
+  .agent-live-label:not([data-thinking]),
+:root:not([data-agent-effects="off"]) .agent-live-label[data-thinking="constellation"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      radial-gradient(circle at 50% 50%, var(--agent-live-c2), transparent 0.32em),
+      radial-gradient(circle at 50% 50%, var(--agent-live-c4), transparent 0.26em),
+      radial-gradient(circle at 50% 50%, var(--agent-live-c1), transparent 0.36em),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      2rem 100%,
+      3rem 100%,
+      5rem 100%,
+      100% 100%;
+    background-repeat: repeat-x, repeat-x, repeat-x, no-repeat;
+    background-clip: text;
+    animation: agent-live-text-stars calc(9s * var(--agent-live-speed, 1)) steps(120) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+/* The working indicator glyph: a small mark of the palette beside the status word. Every glyph
+   is a few absolutely placed parts moved by transform and opacity only, paused off-screen
+   through --visible-animation-state, and rests in its open pose when motion is reduced. */
+.agent-glyph {
+  --glyph-dur: calc(1.8s * var(--agent-live-speed, 1));
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+  opacity: min(1, calc(0.55 + 0.45 * var(--agent-live-intensity, 1)));
+  pointer-events: none;
+
+  & > i {
+    --c: var(--agent-live-c1);
+    position: absolute;
+    display: block;
+  }
+
+  & > i:nth-child(5n + 2) {
+    --c: var(--agent-live-c2);
+  }
+
+  & > i:nth-child(5n + 3) {
+    --c: var(--agent-live-c3);
+  }
+
+  & > i:nth-child(5n + 4) {
+    --c: var(--agent-live-c4);
+  }
+
+  & > i:nth-child(5n) {
+    --c: var(--agent-live-c5);
+  }
+}
+
+@keyframes agent-live-glyph-bloom {
+  0%,
+  100% {
+    transform: rotate(calc(var(--i) * 45deg)) scaleX(0.2);
+    opacity: 0.55;
+  }
+  50% {
+    transform: rotate(calc(var(--i) * 45deg)) scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes agent-live-glyph-asterisk {
+  0% {
+    transform: rotate(calc(var(--i) * 60deg)) scaleX(0.22);
+  }
+  17% {
+    transform: rotate(calc(var(--i) * 60deg + 10deg)) scaleX(0.5);
+  }
+  34% {
+    transform: rotate(calc(var(--i) * 60deg + 20deg)) scaleX(0.85);
+  }
+  50% {
+    transform: rotate(calc(var(--i) * 60deg + 30deg)) scaleX(1);
+  }
+  67% {
+    transform: rotate(calc(var(--i) * 60deg + 40deg)) scaleX(0.7);
+  }
+  84% {
+    transform: rotate(calc(var(--i) * 60deg + 50deg)) scaleX(0.4);
+  }
+  100% {
+    transform: rotate(calc(var(--i) * 60deg + 60deg)) scaleX(0.22);
+  }
+}
+
+@keyframes agent-live-glyph-pulse {
+  0%,
+  100% {
+    transform: scale(0.7);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes agent-live-glyph-prism {
+  to {
+    background-position: 3em 3em;
+  }
+}
+
+@keyframes agent-live-glyph-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes agent-live-glyph-chase {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  40% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes agent-live-glyph-pixel {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.3);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes agent-live-glyph-twinkle {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.45);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes agent-live-glyph-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes agent-live-glyph-spark {
+  0%,
+  100% {
+    transform: scale(0.62) rotate(0deg);
+  }
+  50% {
+    transform: scale(1) rotate(90deg);
+  }
+}
+
+@keyframes agent-live-glyph-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.agent-glyph[data-glyph="bloom"] {
+  animation: agent-live-rotate calc(var(--glyph-dur) * 5) linear infinite;
+
+  & > i {
+    inset-inline: 0;
+    top: calc(50% - 0.07em);
+    height: 0.14em;
+    border-radius: 9999px;
+    background: var(--c);
+    transform: rotate(calc(var(--i) * 45deg));
+    animation: agent-live-glyph-bloom var(--glyph-dur) ease-in-out infinite;
+    animation-delay: calc(var(--glyph-dur) * var(--i) * -0.18);
+  }
+}
+
+.agent-glyph[data-glyph="asterisk"] > i {
+  inset-inline: 0;
+  top: calc(50% - 0.07em);
+  height: 0.14em;
+  border-radius: 9999px;
+  background: var(--c);
+  transform: rotate(calc(var(--i) * 60deg));
+  animation: agent-live-glyph-asterisk calc(var(--glyph-dur) * 1.6) steps(1, end) infinite;
+}
+
+.agent-glyph[data-glyph="orbit"] {
+  & > i:nth-child(1) {
+    inset: 36%;
+    border-radius: 50%;
+    background: var(--c);
+    animation: agent-live-glyph-pulse var(--glyph-dur) ease-in-out infinite;
+  }
+
+  & > i:nth-child(n + 2) {
+    inset: 0;
+    animation: agent-live-rotate calc(var(--glyph-dur) * 0.9) linear infinite;
+  }
+
+  & > i:nth-child(3) {
+    inset: 18%;
+    animation-duration: calc(var(--glyph-dur) * 0.6);
+    animation-direction: reverse;
+  }
+
+  & > i:nth-child(n + 2)::before {
+    content: "";
+    position: absolute;
+    top: -0.02em;
+    left: calc(50% - 0.1em);
+    width: 0.2em;
+    height: 0.2em;
+    border-radius: 50%;
+    background: var(--c);
+  }
+}
+
+.agent-glyph[data-glyph="prism"] > i {
+  inset: 6% 3%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(
+    135deg in oklch,
+    var(--agent-live-c1),
+    var(--agent-live-c2),
+    var(--agent-live-c3),
+    var(--agent-live-c4),
+    var(--agent-live-c5),
+    var(--agent-live-c1)
+  );
+  background-size: 3em 3em;
+  animation:
+    agent-live-glyph-prism calc(var(--glyph-dur) * 2.2) linear infinite,
+    agent-live-rotate calc(var(--glyph-dur) * 6) linear infinite;
+}
+
+.agent-glyph[data-glyph="bars"] > i {
+  top: 0;
+  bottom: 0;
+  left: calc(0.06em + var(--i) * 0.25em);
+  width: 0.17em;
+  border-radius: 9999px;
+  background: var(--c);
+  animation: agent-live-glyph-bar var(--glyph-dur) ease-in-out infinite;
+  animation-delay: calc(var(--glyph-dur) * var(--i) * -0.16);
+}
+
+.agent-glyph[data-glyph="braille"] > i {
+  top: var(--y);
+  left: var(--x);
+  width: 0.2em;
+  height: 0.2em;
+  margin: -0.1em 0 0 -0.1em;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0.6;
+  animation: agent-live-glyph-chase var(--glyph-dur) ease-in-out infinite;
+  animation-delay: calc(var(--glyph-dur) * var(--i) / -8);
+}
+
+.agent-glyph[data-glyph="pixel"] > i {
+  top: var(--y);
+  left: var(--x);
+  width: 0.26em;
+  height: 0.26em;
+  margin: -0.13em 0 0 -0.13em;
+  border-radius: 0.05em;
+  background: var(--c);
+  animation: agent-live-glyph-pixel var(--glyph-dur) ease-in-out infinite;
+  animation-delay: calc(var(--glyph-dur) * var(--i) / -5);
+}
+
+.agent-glyph[data-glyph="constellation"] {
+  animation: agent-live-rotate calc(var(--glyph-dur) * 10) linear infinite;
+
+  & > i {
+    top: var(--y);
+    left: var(--x);
+    width: 0.17em;
+    height: 0.17em;
+    margin: -0.085em 0 0 -0.085em;
+    border-radius: 50%;
+    background: var(--c);
+    animation: agent-live-glyph-twinkle var(--glyph-dur) ease-in-out infinite;
+    animation-delay: calc(var(--glyph-dur) * var(--i) * -0.37);
+  }
+}
+
+.agent-glyph[data-glyph="ink"] {
+  & > i:nth-child(1) {
+    inset: 32%;
+    border-radius: 50%;
+    background: var(--c);
+    animation: agent-live-glyph-pulse var(--glyph-dur) ease-in-out infinite;
+  }
+
+  & > i:nth-child(n + 2) {
+    inset: 0;
+    box-sizing: border-box;
+    border: 0.09em solid var(--c);
+    border-radius: 50%;
+    opacity: 0.6;
+    transform: scale(0.8);
+    animation: agent-live-glyph-ring calc(var(--glyph-dur) * 1.4) ease-out infinite;
+  }
+
+  & > i:nth-child(3) {
+    animation-delay: calc(var(--glyph-dur) * -0.7);
+  }
+}
+
+.agent-glyph[data-glyph="spark"] {
+  & > i {
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  }
+
+  & > i:nth-child(1) {
+    inset: 0;
+    background: linear-gradient(135deg in oklch, var(--agent-live-c2), var(--agent-live-c4));
+    animation: agent-live-glyph-spark calc(var(--glyph-dur) * 1.4) ease-in-out infinite;
+  }
+
+  & > i:nth-child(2) {
+    top: -0.1em;
+    right: -0.1em;
+    width: 0.4em;
+    height: 0.4em;
+    background: var(--agent-live-c5);
+    animation: agent-live-glyph-twinkle var(--glyph-dur) ease-in-out infinite;
+    animation-delay: calc(var(--glyph-dur) * -0.5);
+  }
+}
+
+/* After every animation shorthand above, so the off-screen pause is not reset by them. */
+.agent-glyph[data-glyph],
+.agent-glyph[data-glyph] > i,
+.agent-glyph[data-glyph] > i::before {
+  animation-play-state: var(--visible-animation-state, paused);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-glyph[data-glyph],
+  .agent-glyph[data-glyph] > i,
+  .agent-glyph[data-glyph] > i::before {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .agent-glyph {
+    --agent-live-c1: currentColor;
+    --agent-live-c2: currentColor;
+    --agent-live-c3: currentColor;
+    --agent-live-c4: currentColor;
+    --agent-live-c5: currentColor;
+  }
+}
+
+/* The status word beside the glyph. With the default effect it is an ordinary
+   .agent-live-label, painted by the thinking style; the others paint the word on their own.
+   Without an effect of its own the word stays plain inline text: a positioned, transformed or
+   fading child is left out of the parent's background-clip text and would render invisible. */
+.agent-live-word {
+  white-space: nowrap;
+}
+
+.agent-live-word[data-effect] {
+  display: inline-block;
+
+  /* A new word is a new element, so it eases in instead of swapping in place. */
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity 350ms ease-out;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+.agent-live-word[data-effect="glow"] {
+  position: relative;
+}
+
+@keyframes agent-live-word-wave {
+  to {
+    background-position: 7em 0;
+  }
+}
+
+@keyframes agent-live-word-glow {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes agent-live-word-type {
+  0% {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  60%,
+  100% {
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+
+@keyframes agent-live-word-lift {
+  0%,
+  45%,
+  100% {
+    opacity: 0.7;
+    transform: translateY(0);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-0.26em);
+  }
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-word[data-effect="shimmer"] {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image:
+      linear-gradient(
+        to right in oklch,
+        transparent,
+        var(--agent-live-c1),
+        var(--agent-live-c2),
+        var(--agent-live-c3),
+        var(--agent-live-c4),
+        var(--agent-live-c5),
+        transparent
+      ),
+      linear-gradient(currentColor, currentColor);
+    background-size:
+      9rem 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-text-shine calc(2.6s * var(--agent-live-speed, 1)) steps(36) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-word[data-effect="wave"] {
+  @media (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right in oklch,
+      var(--agent-live-c1),
+      var(--agent-live-c2),
+      var(--agent-live-c3),
+      var(--agent-live-c4),
+      var(--agent-live-c5),
+      var(--agent-live-c1)
+    );
+    background-size: 7em 100%;
+    background-repeat: repeat-x;
+    background-clip: text;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    animation: agent-live-word-wave calc(2.4s * var(--agent-live-speed, 1)) steps(48) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-word[data-effect="glow"]::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: var(--agent-live-c2);
+  filter: blur(calc(5px * var(--agent-live-intensity, 1)));
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: agent-live-word-glow calc(2.2s * var(--agent-live-speed, 1)) ease-in-out infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-word[data-effect="typewriter"] {
+  &::after {
+    content: "";
+    display: inline-block;
+    width: 0.08em;
+    height: 1em;
+    margin-inline-start: 0.12em;
+    vertical-align: -0.15em;
+    background: var(--agent-live-c2);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: agent-live-glyph-blink 1s steps(1) infinite;
+      animation-play-state: var(--visible-animation-state, paused);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    -webkit-text-fill-color: transparent;
+    /* The second layer keeps the untyped letters faintly readable. */
+    background-image:
+      linear-gradient(to right, currentColor 50%, transparent 50%),
+      linear-gradient(
+        color-mix(in srgb, currentColor 30%, transparent),
+        color-mix(in srgb, currentColor 30%, transparent)
+      );
+    background-size:
+      200% 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-clip: text;
+    animation: agent-live-word-type calc(3.6s * var(--agent-live-speed, 1)) steps(var(--n, 8), end)
+      infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+:root:not([data-agent-effects="off"]) .agent-live-word[data-effect="lift"] > span {
+  display: inline-block;
+  white-space: pre;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: agent-live-word-lift calc(1.8s * var(--agent-live-speed, 1)) ease-in-out infinite;
+    animation-delay: calc(var(--i) * 70ms);
+    animation-play-state: var(--visible-animation-state, paused);
   }
 }
 
@@ -3219,9 +4070,9 @@ code {
    switch, virtualized scroll) never replays the fade. Opacity only, one shot,
    no layout change. */
 @media (prefers-reduced-motion: no-preference) {
-  .chat-markdown[data-streaming] > *,
-  .chat-markdown[data-streaming] .chat-markdown-shiki,
-  .chat-markdown[data-streaming] .chat-markdown-mermaid {
+  :root:not([data-agent-reveal="none"]) .chat-markdown[data-streaming] > *,
+  :root:not([data-agent-reveal="none"]) .chat-markdown[data-streaming] .chat-markdown-shiki,
+  :root:not([data-agent-reveal="none"]) .chat-markdown[data-streaming] .chat-markdown-mermaid {
     transition: opacity 600ms ease-out;
 
     @starting-style {
@@ -3230,7 +4081,12 @@ code {
   }
 
   /* With agent effects on, new text also settles from the palette into the text colour. */
-  :root:not([data-agent-effects="off"]) .chat-markdown[data-streaming] > * {
+  :root:not([data-agent-effects="off"]):is(
+      [data-agent-reveal="droplet"],
+      [data-agent-reveal="caret"]
+    )
+    .chat-markdown[data-streaming]
+    > * {
     transition:
       opacity 600ms ease-out,
       color 1100ms ease-out;
@@ -3242,11 +4098,38 @@ code {
   }
 }
 
-/* A liquid droplet trails the text while it is still being written. */
-:root:not([data-agent-effects="off"])
+/* A thin palette-coloured caret blinks after the text while it is still being written. */
+:root:not([data-agent-effects="off"])[data-agent-reveal="caret"]
   .chat-markdown[data-streaming]
   > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
-:root:not([data-agent-effects="off"])
+:root:not([data-agent-effects="off"])[data-agent-reveal="caret"]
+  .chat-markdown[data-streaming]
+  > :last-child:is(ul, ol)
+  > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.14em;
+  height: 1em;
+  margin-inline-start: 0.2em;
+  vertical-align: -0.15em;
+  border-radius: 0.05em;
+  background: var(--agent-live-c2);
+  animation: agent-live-glyph-blink 1.1s steps(1) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/* A liquid droplet trails the text while it is still being written. */
+:root:not([data-agent-effects="off"])[data-agent-reveal="droplet"]
+  .chat-markdown[data-streaming]
+  > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
+:root:not([data-agent-effects="off"])[data-agent-reveal="droplet"]
   .chat-markdown[data-streaming]
   > :last-child:is(ul, ol)
   > li:last-child::after {

@@ -21,8 +21,10 @@ import {
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { deriveRunStats, formatRunTokens, windowsTimes } from "@t3tools/client-runtime/runStats";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
+import { useThreadOutline } from "../../state/use-thread-detail";
 import { ListSection } from "../../components/ui/ListSection";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
@@ -2083,21 +2085,28 @@ function compactionLabel(
 
 function RunFoldWorking(props: {
   environmentId: EnvironmentId;
+  threadId: ThreadId;
   startedAt: string;
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
 }) {
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
   const gt = useGT();
   const messages = useMessages();
+  const locale = useLocale();
+  const outline = useThreadOutline(scopeThreadRef(props.environmentId, props.threadId));
+  const stats = outline === null ? null : deriveRunStats(outline.projection);
+  const run = stats?.running === true ? stats.current : null;
+  const elapsedMs =
+    run === null ? nowMs - Date.parse(props.startedAt) : windowsTimes(run.windows, nowMs).activeMs;
+  const tokens = run === null ? null : formatRunTokens(run.tokens, locale);
   return (
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
       className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
     >
-      {gt`Working for ${{
-        duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
-      }}`}
+      {gt`Working for ${{ duration: formatWholeSecondsDuration(elapsedMs, messages) }}`}
+      {tokens === null ? null : ` · ${tokens}`}
     </Text>
   );
 }
@@ -2164,6 +2173,7 @@ function RunFoldButton({
         {entry.workingSince ? (
           <RunFoldWorking
             environmentId={environmentId}
+            threadId={threadId}
             startedAt={entry.workingSince}
             rowSizing={rowSizing}
           />
@@ -2471,6 +2481,7 @@ function renderFeedEntry(
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
               environmentId={props.environmentId}
+              threadId={props.threadId}
               startedAt={entry.workingSince}
               rowSizing={props.workRowSizing}
             />

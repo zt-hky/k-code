@@ -4,6 +4,13 @@ import {
   withStoredModelOptions,
 } from "@t3tools/client-runtime/model-option-memory";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import { accountRows, soleUpstream, type AccountRow } from "@t3tools/client-runtime/ompAccountRows";
+import {
+  carryAccountOption,
+  findChosenAccount,
+  modelUpstreamProvider,
+  readAccountSelector,
+} from "@t3tools/client-runtime/sessionPin";
 import {
   isReasoningSelect,
   selectableProviderOptionChoices,
@@ -14,6 +21,8 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/base
 import { managedRuntimeModeDenial } from "@t3tools/contracts/managedPolicy";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { OMP_ACCOUNT_AUTOMATIC, OMP_ACCOUNT_OPTION_ID } from "@t3tools/contracts/ompControl";
+import type { ServerProviderUsageAccount } from "@t3tools/contracts/providerUsageLimits";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
@@ -223,9 +232,12 @@ type PickerActions = {
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly setOption: (id: string, value: string | boolean) => void;
   readonly setRuntimeMode: (mode: RuntimeMode) => void;
+  readonly checkAccounts: () => void;
 };
 
 type OptionsState = {
+  /** The Oh My Pi accounts of the selected instance. */
+  readonly accounts: ReadonlyArray<ServerProviderUsageAccount>;
   readonly descriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly selection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode;
@@ -547,6 +559,63 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
   const runtimeTitle = m(msg({ context: "agent permission mode setting" })`Runtime`);
 
   const rows: Array<{ readonly key: string; readonly node: ReactNode }> = [];
+  const upstream = modelUpstreamProvider(state.selection?.model) ?? soleUpstream(state.accounts);
+  const accounts = accountRows(state.accounts, upstream);
+  if (accounts.length > 1) {
+    const selector = readAccountSelector(state.selection?.options);
+    const chosen = findChosenAccount(
+      accounts.map((row) => row.account),
+      upstream,
+      selector,
+    );
+    const quota = (row: AccountRow) =>
+      [
+        row.session ? m(msg`5h ${{ left: row.session.left }}%`) : null,
+        row.weekly ? m(msg`Week ${{ left: row.weekly.left }}%`) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    const status = (row: AccountRow) =>
+      row.account.access?.state === "org_rejected"
+        ? m(msg("No seat"))
+        : row.account.access?.state === "sign_in_needed"
+          ? m(msg("Sign in again"))
+          : m(msg("No data"));
+    const chosenRow = accounts.find((row) => row.account === chosen);
+    rows.push({
+      key: "account",
+      node: (
+        <OptionMenuRow
+          label={m(msg("Account"))}
+          value={
+            chosenRow
+              ? [chosenRow.selector, chosenRow.usable ? quota(chosenRow) : status(chosenRow)]
+                  .filter(Boolean)
+                  .join(" · ")
+              : m(msg("Automatic"))
+          }
+          items={[
+            { id: OMP_ACCOUNT_AUTOMATIC, title: m(msg("Automatic")), on: chosenRow === undefined },
+            ...accounts.map((row) => ({
+              id: row.selector,
+              title: [row.selector, row.usable ? quota(row) : status(row)]
+                .filter(Boolean)
+                .join(" · "),
+              on: row === chosenRow,
+            })),
+          ]}
+          onSelect={(id) => {
+            // A refused account cannot be chosen; picking it asks omp to check it again.
+            if (accounts.some((row) => row.selector === id && !row.usable)) {
+              actions?.current.checkAccounts();
+              return;
+            }
+            actions?.current.setOption(OMP_ACCOUNT_OPTION_ID, id);
+          }}
+        />
+      ),
+    });
+  }
   for (const item of state.descriptors) {
     if (item.type === "select" && item.options.length > 0) {
       const selectedValue = getProviderOptionCurrentValue(item, state.selection) as
@@ -762,6 +831,7 @@ function ModelPickerContent() {
     toggleFavorite: () => {},
     setOption: () => {},
     setRuntimeMode: () => {},
+    checkAccounts: () => {},
   });
   useLayoutEffect(() => {
     const applySelection = (next: ModelSelection) => {
@@ -789,7 +859,12 @@ function ModelPickerContent() {
         const option = options.find((candidate) => candidate.key === key);
         if (!option || target === null) return;
         if (key !== current?.key) {
-          applySelection(isDraftTarget(target) ? option.selection : restoreOptions(option));
+          applySelection(
+            carryAccountOption(
+              selection,
+              isDraftTarget(target) ? option.selection : restoreOptions(option),
+            ),
+          );
         }
         uikit().dismissSheet();
       },
@@ -819,6 +894,13 @@ function ModelPickerContent() {
       },
       setOption: (id, value) => {
         if (selection) applySelection(withOption(selection, id, value));
+      },
+      checkAccounts: () => {
+        if (target === null || !selection) return;
+        void runAtomCommand(appAtomRegistry, serverEnvironment.recheckOmpAccounts, {
+          environmentId: target.environmentId,
+          input: { instanceId: selection.instanceId },
+        });
       },
       setRuntimeMode: (mode) => {
         if (target === null) return;
@@ -882,6 +964,14 @@ function ModelPickerContent() {
     current !== null && visible.some((option) => option.key === current.key);
   const optionsSignature = [
     current?.key ?? "",
+    readAccountSelector(selection?.options) ?? "",
+    providers
+      .find((provider) => provider.instanceId === selection?.instanceId)
+      ?.usageLimitAccounts?.map(
+        (account) =>
+          `${account.id}:${account.access?.state}:${account.usageLimits.windows.map((window) => window.usedPercent)}`,
+      )
+      .join() ?? "",
     currentInVisibleRail ? "1" : "0",
     runtimeMode,
     runtimeModes.map((choice) => choice.mode).join(","),
@@ -893,6 +983,9 @@ function ModelPickerContent() {
     !searching && sheetSize.height - insets.top - bottomInset >= PINNED_OPTIONS_MIN_HEIGHT;
 
   const optionsState: OptionsState = {
+    accounts:
+      providers.find((provider) => provider.instanceId === selection?.instanceId)
+        ?.usageLimitAccounts ?? [],
     descriptors,
     selection,
     runtimeMode,

@@ -110,7 +110,7 @@ import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 import { useStore } from "zustand";
 
-import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { composerTargetKey, type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -294,6 +294,9 @@ import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openContextWindowDialog } from "./contextWindowDialogState";
+import { openOmpCompactDialog } from "./omp/ompCompactDialogState";
+import { ompPanelsFor } from "./omp/ompPanels";
+import { openOmpPanel } from "./omp/ompPanelState";
 import { openResumeSessionDialog } from "./resumeSessionDialogState";
 import {
   readEnvironmentSupportsSessionResume,
@@ -1850,6 +1853,35 @@ function OpenCommandPaletteDialog(props: {
         openContextWindowDialog(scopeThreadRef(activeThread.environmentId, activeThread.id));
       },
     });
+  }
+
+  if (activeThread != null) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    const snapshot = providersByEnvironment
+      .get(activeThread.environmentId)
+      ?.find((provider) => provider.instanceId === activeThread.modelSelection.instanceId);
+    const panels =
+      snapshot?.driver === "ohmypi"
+        ? ompPanelsFor({
+            hasThread: true,
+            agentControl: snapshot.agentControl === true,
+            mcpManagement: snapshot.mcpManagement === true,
+          })
+        : [];
+    for (const panel of panels) {
+      const name = messages(panel.label);
+      actionItems.push({
+        kind: "action",
+        value: `action:omp:${panel.id}`,
+        searchTerms: ["oh my pi", "omp", name],
+        title: gt`Oh My Pi: ${{ name }}`,
+        icon: <panel.icon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          if (panel.id === "compact") openOmpCompactDialog(threadRef, "compact");
+          else openOmpPanel(composerTargetKey(threadRef), panel.id);
+        },
+      });
+    }
   }
 
   if (activeThread != null) {

@@ -79,6 +79,54 @@ picker as soon as a sign-in finishes, grouped by the service that provides them.
 The sign-in runs on the environment that hosts Oh My Pi, so it works from the web, desktop, and
 mobile apps.
 
+## The Oh My Pi menu
+
+When a thread or draft uses Oh My Pi, an **Oh My Pi** button sits beside the model picker. Each entry
+opens its own window:
+
+- **Accounts**: sign in and out, see every account's limits, and share sign-ins between machines.
+- **Compact**: compact now or change when Oh My Pi compacts. See [Compaction](#compaction).
+- **MCP servers**, **Skills**, **Tools** and **Plugins & extensions**: add, remove, turn on and off.
+- **Models & roles**: the model behind each role. An arrow marks a role with a newer release of its
+  model and switches it.
+- **Agents**, **Advisor & memory** and **All settings**: the rest of Oh My Pi's configuration.
+
+These are Oh My Pi's own settings on that machine, so your terminal uses them too. Changes apply to
+new sessions.
+
+## Use the same accounts on several machines
+
+**Oh My Pi → Accounts → Sync between machines** lets your computers share one set of sign-ins. Copying
+them does not work: services replace a sign-in's token each time it is renewed, so two copies log each
+other out.
+
+1. Connect both machines to K-code, and open the window from either one.
+2. Choose the machine that keeps the sign-ins. Pick one that stays on, and an address the others can
+   reach, such as its Tailscale address.
+3. Select the other machines and choose **Share sign-ins**.
+
+If both machines have the same account, the newest sign-in is kept. After that, sign in once on any of
+them. When the host is off, the others keep working only until their current tokens expire, usually
+within a few hours. Sessions that were already open keep their old sign-ins until you restart them.
+**Disconnect** gives a machine its own sign-ins back; some may need a new sign-in.
+
+Anyone with access to the host's token can use the accounts. K-code accepts private and Tailscale
+addresses only.
+
+## Accounts that lost their seat
+
+When a team moves a Claude seat to another account, Oh My Pi stops using the old one for 7 days, even if
+the seat comes back sooner. K-code keeps the account in every list, dimmed and marked **No seat**. When
+its limits can be read again, K-code makes it available by itself. **Check again** does this right away.
+Turn the automatic part off with **Reuse accounts when their seat returns** in the provider settings.
+
+## Compaction
+
+**Oh My Pi → Compact**, or the settings button on the **Context** row in Thread details, opens the
+compaction window. **Compact now** offers Oh My Pi's methods and an optional focus. **Auto-compact** sets
+the point where it happens: drag the marker along the model's context window, or type tokens or a
+percentage. Set one point for all models, or one per model. The Context row marks the same point.
+
 ## What carries over
 
 - **Plan**: choose **Modes → Plan mode** in the composer (or type `/plan`) to plan before any
@@ -108,11 +156,12 @@ mobile apps.
   subcommand, and the one you pick goes to the thread's Oh My Pi session.
 - **Usage**: the card and Usage page show each signed-in account's limits. Token totals come from
   Oh My Pi's session logs.
-- **Pinned account**: Thread details shows the email of the account serving the thread under
-  **Usage limits**. When the model's provider has several accounts, click the email to send
-  `/session pin <account>` for another one; while the agent is working, the switch waits for the
-  next turn. Emails stay hidden unless **Settings → General → Show account emails** is on. The
-  mobile usage panel marks the pinned account.
+- **Account per thread**: under **Usage limits** in Thread details, choose **Automatic** or one of
+  the accounts for the model's provider, before the first message or later. The choice applies to
+  the thread's next turn, and its limits show right away. Accounts that cannot be used now are
+  listed last with the reason, and can be checked again. On mobile the same choice is in the
+  thread settings. The web app shows only the part before the `@` unless **Settings → General →
+  Show account emails** is on.
 - **Context usage**: context usage refreshes about every two seconds while the agent works and
   shows right after you reopen a thread. Thread details and `/context` split it into system
   prompt, tools, instruction files, skills, and the conversation; before Oh My Pi 19.4.7 the
@@ -120,10 +169,6 @@ mobile apps.
   updates during a turn.
 - **Retries**: when Oh My Pi retries a failed model request on its own, the turn shows the retry
   with its attempt number and delay.
-- **Auto-compaction**: turn it off in the provider settings to stop Oh My Pi compacting a
-  conversation on its own, including idle compaction. This overrides Oh My Pi's own
-  `compaction.enabled` and `compaction.idleEnabled` for sessions K-code starts. When it is on, Oh
-  My Pi's config decides.
 
 Approvals follow the thread's [permission mode](./permission-modes.md), as for other
 [ACP agents](./providers-acp.md#permissions-and-terminals). Oh My Pi can write commit messages,

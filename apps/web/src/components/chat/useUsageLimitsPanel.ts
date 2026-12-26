@@ -30,8 +30,9 @@ export function useUsageLimitsPanel(input: {
   readonly sources: UsageLimitSourceSnapshots;
   /** Current model slug (`<upstream>/<model>`); selects which hub accounts are pinnable. */
   readonly modelSlug: string | null;
-  readonly pinDisabled: boolean;
-  readonly sendPinCommand: (commandText: string) => void;
+  /** The email or account id the thread uses now, if it chose one. */
+  readonly chosenAccount: string | undefined;
+  readonly onChooseAccount: (selector: string) => void;
 }) {
   const {
     environmentId,
@@ -44,8 +45,8 @@ export function useUsageLimitsPanel(input: {
     providers,
     sources,
     modelSlug,
-    pinDisabled,
-    sendPinCommand,
+    chosenAccount,
+    onChooseAccount,
   } = input;
   const upstream = modelUpstreamProvider(modelSlug);
   const messages = useMessages();
@@ -98,10 +99,10 @@ export function useUsageLimitsPanel(input: {
           () => setPanel(null),
           {
             upstream,
-            disabled: pinDisabled,
-            onPin: (commandText) => {
+            selected: chosenAccount,
+            onChoose: (selector) => {
               setPanel(null);
-              sendPinCommand(commandText);
+              onChooseAccount(selector);
             },
           },
           messages,

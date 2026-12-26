@@ -60,6 +60,11 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import {
+  carryAccountOption,
+  withoutAccountOption,
+  withoutAccountSelection,
+} from "@t3tools/client-runtime/sessionPin";
 import * as Schema from "effect/Schema";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
@@ -1524,10 +1529,24 @@ export function deriveEffectiveComposerModelState(input: {
       : null,
   );
 
-  return {
-    selectedModel,
-    modelOptions: draftOptions || storedOptions ? { ...storedOptions, ...draftOptions } : null,
-  };
+  const modelOptions = draftOptions || storedOptions ? { ...storedOptions, ...draftOptions } : null;
+  // A trait pick or another model of the same upstream rewrites a started thread's options without
+  // the account it was pinned to; the account is the thread's, so it stays unless the draft names one.
+  if (selectedInstanceId && baseSelection?.instanceId === selectedInstanceId) {
+    const current = modelOptions?.[selectedInstanceId];
+    const carried = carryAccountOption(baseSelection, {
+      instanceId: selectedInstanceId,
+      model: selectedModel,
+      ...(current ? { options: current } : {}),
+    });
+    if (carried.options && carried.options !== current) {
+      return {
+        selectedModel,
+        modelOptions: { ...modelOptions, [selectedInstanceId]: carried.options },
+      };
+    }
+  }
+  return { selectedModel, modelOptions };
 }
 
 interface InstanceModel {
@@ -3501,7 +3520,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           });
         },
         setStickyModelSelection: (modelSelection) => {
-          const normalized = normalizeModelSelection(modelSelection);
+          const unfiltered = normalizeModelSelection(modelSelection);
+          // The account belongs to one thread, never to what new threads start with.
+          const normalized = unfiltered && withoutAccountSelection(unfiltered);
           set((state) => {
             if (!normalized) {
               return state;
@@ -3631,15 +3652,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const nextMap = { ...base.modelSelectionByProvider };
             if (normalized) {
               const current = nextMap[normalized.instanceId];
-              if (normalized.options !== undefined || opts?.replaceOptions) {
-                nextMap[normalized.instanceId] = normalized as ModelSelection;
-              } else {
-                nextMap[normalized.instanceId] = createModelSelection(
-                  normalized.instanceId,
-                  normalized.model,
-                  current?.options,
-                );
-              }
+              const picked =
+                normalized.options !== undefined || opts?.replaceOptions
+                  ? (normalized as ModelSelection)
+                  : createModelSelection(normalized.instanceId, normalized.model, current?.options);
+              nextMap[normalized.instanceId] = carryAccountOption(current, picked);
             }
             const nextActiveProvider = normalized?.instanceId ?? base.activeProvider;
             if (
@@ -3701,6 +3718,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             DEFAULT_MODEL;
           const providerOpts =
             nextProviderOptions && nextProviderOptions.length > 0 ? nextProviderOptions : undefined;
+          const stickyOpts = withoutAccountOption(providerOpts);
 
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey];
@@ -3709,12 +3727,15 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const nextMap = { ...base.modelSelectionByProvider };
             // Traits apply to the model the composer shows, which on a started
             // thread is the thread's model rather than a stored seed.
-            nextMap[instanceKey] = createModelSelection(
-              instanceKey,
-              normalizeCustomModelSlug(options?.model) ??
-                nextMap[instanceKey]?.model ??
-                fallbackModel,
-              providerOpts,
+            nextMap[instanceKey] = carryAccountOption(
+              nextMap[instanceKey],
+              createModelSelection(
+                instanceKey,
+                normalizeCustomModelSlug(options?.model) ??
+                  nextMap[instanceKey]?.model ??
+                  fallbackModel,
+                providerOpts,
+              ),
             );
 
             let nextStickyMap = state.stickyModelSelectionByProvider;
@@ -3730,19 +3751,19 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               // Traits for another shown model belong in per-model memory only;
               // the sticky selection keeps its own model's traits.
               const appliesToSticky = rememberedModel === stickyBase.model;
-              if (providerOpts) {
+              if (stickyOpts) {
                 if (appliesToSticky) {
                   nextStickyMap[instanceKey] = createModelSelection(
                     instanceKey,
                     stickyBase.model,
-                    providerOpts,
+                    stickyOpts,
                   );
                 }
                 nextOptionsByModel = {
                   ...state.stickyOptionsByModelByProvider,
                   [instanceKey]: {
                     ...state.stickyOptionsByModelByProvider[instanceKey],
-                    [rememberedModel]: providerOpts,
+                    [rememberedModel]: stickyOpts,
                   },
                 };
               } else {

@@ -14,6 +14,7 @@ import { useEnvironment, useEnvironmentHttpBaseUrl } from "../../state/environme
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOmpResource } from "../omp/useOmpResource";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -253,6 +254,17 @@ export function OmpModelLoginSection(props: {
     canManage ? serverEnvironment.ompLoginState({ environmentId, input: { instanceId } }) : null,
   );
   const loginState = loginQuery.data;
+  // `omp auth import` refuses on a machine that reads another host's sign-ins.
+  const readSyncStatus = useAtomCommand(serverEnvironment.readOmpSyncStatus, {
+    reportFailure: false,
+  });
+  const syncStatus = useOmpResource(
+    () => readSyncStatus({ environmentId, input: { instanceId } }),
+    {
+      loadKey: `${environmentId}:${instanceId}`,
+      enabled: locality === "remote" && desktopBridge !== undefined,
+    },
+  );
   const listProviders = useAtomCommand(serverEnvironment.listOmpLoginProviders, {
     reportFailure: false,
   });
@@ -832,7 +844,10 @@ export function OmpModelLoginSection(props: {
               ) : null}
             </div>
           )}
-          {locality === "remote" && desktopBridge !== undefined && providers !== null ? (
+          {locality === "remote" &&
+          desktopBridge !== undefined &&
+          providers !== null &&
+          syncStatus.data?.role !== "client" ? (
             <OmpLocalSignIns
               environmentId={environmentId}
               instanceId={instanceId}

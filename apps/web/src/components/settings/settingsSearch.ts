@@ -398,14 +398,54 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("glow liquid glass animation composer thinking working colors")],
   },
   {
+    id: "agent-effects-presets",
+    title: msg("Presets"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects style theme k-code claude minimal playful terminal off")],
+  },
+  {
     id: "agent-effects-palette",
     title: msg("Effect colors"),
     to: "/settings/appearance",
     searchTerms: [
       msg(
-        "agent effects palette aurora ocean sunset forest rainbow neon candy ember glacier orchid",
+        "agent effects palette aurora ocean sunset forest rainbow neon candy ember glacier orchid citrus mint rose mono provider custom accent",
       ),
     ],
+  },
+  {
+    id: "agent-effects-glyph",
+    title: msg("Working indicator"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg(
+        "agent effects glyph spinner mark bloom asterisk orbit prism bars braille pixel ink spark",
+      ),
+    ],
+  },
+  {
+    id: "agent-effects-words",
+    title: msg("Status words"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects verbs thinking working weaving playful craft custom words")],
+  },
+  {
+    id: "agent-effects-text",
+    title: msg("Word effect"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects text shimmer wave lift typewriter glow letters")],
+  },
+  {
+    id: "agent-effects-reveal",
+    title: msg("Streaming text"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects reveal fade caret droplet cursor typing")],
+  },
+  {
+    id: "agent-effects-intensity",
+    title: msg("Intensity"),
+    to: "/settings/appearance",
+    searchTerms: [msg("agent effects subtle vivid strength")],
   },
   {
     id: "agent-effects-glow",
@@ -441,7 +481,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "agent-effects-thinking",
     title: msg("Thinking and working"),
     to: "/settings/appearance",
-    searchTerms: [msg("agent effects label icon flow sweep scanner shimmer oh my pi")],
+    searchTerms: [
+      msg(
+        "agent effects label icon flow sweep scanner shimmer oh my pi aurora tide ember ripple constellation",
+      ),
+    ],
   },
   {
     id: "agent-effects-subagent",

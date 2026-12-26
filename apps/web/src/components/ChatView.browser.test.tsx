@@ -1768,7 +1768,7 @@ it("a tool call's start and finish reach the timeline without rendering the chat
     command(id, index + 3, "completed");
   }
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
-  await expect.element(page.getByText("Ran ls")).toBeVisible();
+  await expect.element(page.getByText("ls second")).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
 });
 
@@ -1794,4 +1794,36 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
     expect(document.querySelector('[data-mobile="true"][data-open]')).not.toBeNull(),
   );
   await expect.element(search).not.toBeInTheDocument();
+});
+
+// Pressing the menu item expands the resting composer, which remounts its controls.
+it("an Oh My Pi popup opened from the resting phone composer stays open", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  const thread = threadWithHistory("thread-omp-menu", 1);
+  using _environment = installFakeEnvironment([thread], {
+    providers: [{ ...CODEX_PROVIDER, driver: "ohmypi" }],
+  });
+  await page.viewport(390, 844);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  // Reading the transcript lets the composer rest.
+  await userEvent.click(page.getByText(`Answer 0 for ${thread.id}.`));
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector("[data-chat-composer-resting-controls] [data-omp-menu-trigger]"),
+    ).not.toBeNull(),
+  );
+
+  // The controls that do not fit the resting row are in its overflow menu.
+  await page.getByRole("button", { name: "More composer controls" }).click();
+  await page.getByRole("menuitem", { name: "Oh My Pi" }).click();
+  const accounts = page.getByRole("menuitem", { name: /Accounts/ });
+  await expect.element(accounts).toBeVisible();
+  // Moving the test pointer to the item closes this narrow submenu, so press it in place.
+  await act(() => (accounts.element() as HTMLElement).click());
+
+  await expect.element(page.getByRole("dialog", { name: "Accounts" })).toBeVisible();
 });

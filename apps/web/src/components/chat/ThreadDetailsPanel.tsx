@@ -46,6 +46,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { openContextWindowDialog } from "../contextWindowDialogState";
+import { OmpContextCompaction } from "../omp/OmpContextCompaction";
+import { openOmpCompactDialog } from "../omp/ompCompactDialogState";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
@@ -356,6 +358,18 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsContext
                 usage={props.usage.contextWindow}
                 onOpenDetails={() => openContextWindowDialog(activeThreadRef)}
+                compaction={
+                  props.usage.compactionControl && props.usage.providerInstanceId !== null ? (
+                    <OmpContextCompaction
+                      environmentId={props.environmentId}
+                      instanceId={props.usage.providerInstanceId}
+                      projectId={props.projectId}
+                      model={props.usage.model}
+                      usage={props.usage.contextWindow}
+                      onOpen={() => openOmpCompactDialog(activeThreadRef, "settings")}
+                    />
+                  ) : null
+                }
               />
             ) : null,
           machineLoad: visible.machineLoad ? (

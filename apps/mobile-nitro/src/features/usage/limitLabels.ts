@@ -51,11 +51,6 @@ export function paceTickFraction(timeLeftPercent: number | null): number | null 
   return Math.min(Math.max(timeLeftPercent / 100, 0.02), 0.98);
 }
 
-export function emailInitials(email: string): string {
-  const [local = "", domain = ""] = email.split("@");
-  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
-}
-
 /** Same hashed hue as the web and RN account chips, so an account keeps its color. */
 export function accountHue(email: string): number {
   let hash = 0;

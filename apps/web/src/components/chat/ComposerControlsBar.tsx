@@ -4,6 +4,8 @@ import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
+import { OmpComposerButton } from "../omp/OmpComposerButton";
+import type { OmpMenuTarget, OmpPanelId } from "../omp/OmpMenu";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { ComposerOptionsControl, type ComposerOptions } from "./ComposerOptionsControl";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
@@ -87,6 +89,9 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  /** Null unless Oh My Pi serves the selected model. */
+  ompTarget: OmpMenuTarget | null;
+  onOpenOmpPanel: (panel: OmpPanelId) => void;
   /** Plan mode, loop and other per-thread options; the bar adds the thread key. */
   options: Omit<ComposerOptions, "threadKey">;
 }) {
@@ -136,6 +141,7 @@ export function ComposerControlsBar(props: {
     getModelDisabledReason,
   } = props;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
+  const { ompTarget, onOpenOmpPanel } = props;
   const {
     accessDisplay,
     showModeBlock,
@@ -146,6 +152,7 @@ export function ComposerControlsBar(props: {
   } = resolveComposerControlsOwnership({
     matchesDefault: accessMatchesDefault || props.permissionsShownInStrip,
     hasOptions: true,
+    hasOmp: ompTarget !== null,
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });
@@ -187,6 +194,21 @@ export function ComposerControlsBar(props: {
                 accessDisplay={accessDisplay}
                 emphasized={!accessMatchesDefault}
                 onRuntimeModeChange={handleRuntimeModeChange}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(ompTarget !== null
+      ? [
+          {
+            id: "omp",
+            content: (
+              <OmpComposerButton
+                target={ompTarget}
+                size={controlSize}
+                hidden={composerControlsHidden || hiddenRestingBlockIds.includes("omp")}
+                onOpen={onOpenOmpPanel}
               />
             ),
           },
@@ -326,6 +348,11 @@ export function ComposerControlsBar(props: {
             size={controlSize}
             hidden={composerControlsHidden || hiddenRestingBlockIds.length === 0}
             options={hiddenRestingBlockIds.includes("options") ? options : undefined}
+            omp={
+              ompTarget !== null && hiddenRestingBlockIds.includes("omp")
+                ? { target: ompTarget, onOpen: onOpenOmpPanel }
+                : undefined
+            }
             // Permissions join the overflow only when their normal home is in it.
             showPermissions={overflowShowsPermissions}
             onRuntimeModeChange={handleRuntimeModeChange}

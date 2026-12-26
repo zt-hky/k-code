@@ -63,6 +63,7 @@ import {
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { deriveRunStats, formatRunTokens, windowsTimes } from "@t3tools/client-runtime/runStats";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -74,7 +75,7 @@ import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 import type { View as NativeView } from "nitro-ui-renderer/hybrids";
 
-import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useLocale, useMessages } from "../../i18n/messages.ts";
 import { openScheduledTask } from "../../navigation/rootNavigation.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
@@ -869,7 +870,7 @@ const UserMessage = memo(function UserMessage(props: {
             color={theme.muted}
             layout={USER_ATTRIBUTION_LAYOUT}
           >
-            {m(msg("Sent by T3 Code"))}
+            {m(msg("Sent by K-code"))}
           </Text>
         ) : presentation.attribution === "guest" ? (
           <GuestMessageName name={presentation.guestName ?? m(msg("Guest"))} />
@@ -1098,21 +1099,30 @@ const RunFold = memo(function RunFold(props: {
   const workingSince = entry.workingSince;
   const working = workingSince !== undefined;
   const nowMs = useSecondClock(working);
+  const locale = useLocale();
+  const outline = useAtomValue(environmentThreadDetails.threadOutlineAtom(threadRef));
+  const stats = !working || outline === null ? null : deriveRunStats(outline.projection);
+  const run = stats?.running === true ? stats.current : null;
+  const tokens = run === null ? null : formatRunTokens(run.tokens, locale);
   const hasDeferredWork = (entry.deferredWorkItemIds?.length ?? 0) > 0;
   const error =
     !working && hasDeferredWork && props.foldLoadFailed === true
       ? m(msg("Couldn't load work. Tap to retry."))
       : null;
   const loading = !working && entry.expanded && hasDeferredWork && error === null;
+  const workingLabel = () => {
+    const serverNowMs = toServerClock(threadRef.environmentId, nowMs);
+    const duration = formatWholeSecondsDuration(
+      run === null
+        ? serverNowMs - Date.parse(workingSince ?? "")
+        : windowsTimes(run.windows, serverNowMs).activeMs,
+      m,
+    );
+    const text = m(msg`Working for ${{ duration }}`);
+    return tokens === null ? text : `${text} · ${tokens}`;
+  };
   const label = working
-    ? m(
-        msg`Working for ${{
-          duration: formatWholeSecondsDuration(
-            toServerClock(threadRef.environmentId, nowMs) - Date.parse(workingSince),
-            m,
-          ),
-        }}`,
-      )
+    ? workingLabel()
     : error === null
       ? entry.label
       : `${entry.label} · ${error}`;

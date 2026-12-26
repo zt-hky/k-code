@@ -56,7 +56,10 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import { resolveProviderMentionSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
-import { pinnedAccount, type ThreadUsagePin } from "@t3tools/client-runtime/sessionPin";
+import {
+  resolveServingAccount,
+  type ThreadAccountChoice,
+} from "@t3tools/client-runtime/sessionPin";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { NativeLayoutObserver } from "../../native/NativeLayoutObserver";
 import {
@@ -309,8 +312,8 @@ export interface ThreadDetailScreenProps {
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly pendingHandoff?: HandoffEndpoints | null;
-  /** Decides which account the usage-limits panel marks as pinned (`threadUsagePin`). */
-  readonly usagePin?: ThreadUsagePin;
+  /** Decides which account the usage-limits panel marks as the one in use (`threadAccountChoice`). */
+  readonly accountChoice?: ThreadAccountChoice;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
@@ -1289,15 +1292,14 @@ function ThreadDetailBody(
         )
       : null;
   const pinnedUsageAccountId =
-    usageLimitsReport === null || props.usagePin === undefined
+    usageLimitsReport === null || props.accountChoice === undefined
       ? undefined
-      : pinnedAccount(
+      : resolveServingAccount(
           usageLimitsReport.accounts.filter(
             (account) => account.instanceId === props.selectedThread.modelSelection.instanceId,
           ),
-          props.usagePin.upstream,
-          props.usagePin.pin,
-        )?.id;
+          props.accountChoice,
+        )?.account.id;
   const showUsageLimits = (report: UsageLimitsReport | null) =>
     setUsageLimitsPanel(
       report === null

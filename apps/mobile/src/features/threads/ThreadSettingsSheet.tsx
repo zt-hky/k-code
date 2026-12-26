@@ -69,6 +69,17 @@ import {
 } from "../../lib/modelOptions";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
+import { accountRows, soleUpstream } from "@t3tools/client-runtime/ompAccountRows";
+import {
+  carryAccountOption,
+  findChosenAccount,
+  modelUpstreamProvider,
+  readAccountOption,
+  readAccountSelector,
+  withAccountOption,
+} from "@t3tools/client-runtime/sessionPin";
+import { OMP_ACCOUNT_AUTOMATIC } from "@t3tools/contracts/ompControl";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
   rememberModelOptions,
@@ -331,6 +342,8 @@ type ThreadSettingsSessionValue = {
   readonly selectRail: (key: string) => void;
   readonly searchQuery: string;
   readonly applyOptionChange: (id: string, value: string | boolean) => void;
+  /** Sets the Oh My Pi account the thread uses, or `OMP_ACCOUNT_AUTOMATIC`. */
+  readonly chooseAccount: (value: string) => void;
   readonly isApplied: (option: ModelOption) => boolean;
   readonly pressModel: (option: ModelOption) => void;
   readonly setSearchQuery: (query: string) => void;
@@ -531,8 +544,15 @@ function ThreadSettingsSessionProvider(
     const next = change
       ? (change.modelOptions ?? [])
       : applyProviderOptionSelection(displayedDescriptors, { id, value });
-    if (next) props.onUpdateOptionSelections(next);
+    // Descriptors do not list the account, so a trait change would otherwise drop it.
+    if (next) {
+      props.onUpdateOptionSelections(
+        withAccountOption(next, readAccountOption(props.selectedModel?.options)) ?? [],
+      );
+    }
   };
+  const chooseAccount = (value: string) =>
+    props.onUpdateOptionSelections(withAccountOption(props.selectedModel?.options, value) ?? []);
 
   const toggleProvider = (providerKey: string) => {
     setProviderExpansionOverrides((current) => {
@@ -594,6 +614,7 @@ function ThreadSettingsSessionProvider(
     providerExpansionOverrides,
     searchQuery,
     applyOptionChange,
+    chooseAccount,
     isApplied,
     pressModel,
     rail,
@@ -812,6 +833,75 @@ function buildThreadSettingsCatalogItems(
   return items;
 }
 
+/** The Oh My Pi account this thread uses; the row appears when the login has several accounts. */
+function OmpAccountMenu(props: { readonly provider: ServerProvider | null }) {
+  const gt = useGT();
+  const session = useThreadSettingsSession();
+  const recheck = useAtomCommand(serverEnvironment.recheckOmpAccounts, { reportFailure: false });
+  const accounts = props.provider?.usageLimitAccounts ?? [];
+  const model = session.displayedModelSelection;
+  const upstream = modelUpstreamProvider(model?.model) ?? soleUpstream(accounts);
+  const rows = accountRows(accounts, upstream);
+  if (props.provider === null || session.environmentId === null || rows.length < 2) return null;
+
+  const environmentId = session.environmentId;
+  const instanceId = props.provider.instanceId;
+  const selector = readAccountSelector(model?.options);
+  const chosen = findChosenAccount(
+    rows.map((row) => row.account),
+    upstream,
+    selector,
+  );
+  const hasBlocked = rows.some((row) => !row.usable);
+  const left = (row: (typeof rows)[number]) =>
+    [
+      row.session ? gt`5h ${{ left: row.session.left }}%` : null,
+      row.weekly ? gt`Week ${{ left: row.weekly.left }}%` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const statusText = (row: (typeof rows)[number]) =>
+    row.account.access?.state === "org_rejected"
+      ? gt`No seat`
+      : row.account.access?.state === "sign_in_needed"
+        ? gt`Sign in again in provider settings`
+        : gt`No data`;
+  return (
+    <OptionMenu
+      label={gt`Account`}
+      value={chosen ? selector : gt`Automatic`}
+      choices={[
+        {
+          id: OMP_ACCOUNT_AUTOMATIC,
+          label: gt`Automatic`,
+          selected: chosen === undefined,
+          onPress: () => session.chooseAccount(OMP_ACCOUNT_AUTOMATIC),
+        },
+        ...rows.map((row) => ({
+          id: row.selector,
+          label: row.selector,
+          description: row.usable
+            ? left(row)
+            : [statusText(row), row.account.access?.message].filter(Boolean).join(" · "),
+          disabled: !row.usable,
+          selected: row.account === chosen,
+          onPress: () => session.chooseAccount(row.selector),
+        })),
+        ...(hasBlocked
+          ? [
+              {
+                id: "recheck",
+                label: gt`Check unavailable accounts again`,
+                selected: false,
+                onPress: () => void recheck({ environmentId, input: { instanceId } }),
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
 function ThreadSettingsOptionsItem(props: {
   readonly animationsReady: boolean;
   readonly showModel: boolean;
@@ -909,6 +999,7 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
+        <OmpAccountMenu provider={selectedProvider} />
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <OptionMenu
             isLast
@@ -1333,7 +1424,10 @@ export function ExistingThreadSettingsRouteScreen({
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
       onSelectModel={(option) => {
-        const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
+        const selection = carryAccountOption(
+          modelSelection,
+          withStoredThreadModelOptions(option, selectedThread.modelSelection),
+        );
         rememberModelOptions(selection);
         updateModelSelection(selection);
       }}

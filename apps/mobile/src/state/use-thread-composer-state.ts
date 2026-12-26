@@ -25,7 +25,7 @@ import {
   threadSteersDuringCompaction,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
-import { threadUsagePin } from "@t3tools/client-runtime/sessionPin";
+import { threadAccountChoice } from "@t3tools/client-runtime/sessionPin";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -418,13 +418,11 @@ export function useThreadComposerState(input: {
     projection: selectedThreadProjection?.projection,
   });
   const selectedProjection = selectedThreadProjection?.projection;
-  const usagePin = threadUsagePin({
-    model: selectedThread?.modelSelection.model,
+  const accountChoice = threadAccountChoice({
+    selection: modelSelection,
     providerThread: selectedProjection?.providerThreads.find(
       (thread) => thread.id === selectedProjection.thread.activeProviderThreadId,
     ),
-    messages: selectedProjection?.messages ?? [],
-    runs: selectedProjection?.runs ?? [],
   });
   const detailRuntime = useThreadStructureValue(selectedThreadDetailRef, selectRuntime);
   const selectedThreadRuntime = selectedThreadProjection
@@ -1205,7 +1203,7 @@ export function useThreadComposerState(input: {
     modelSelection,
     pendingHandoff,
     canSwitchThreadProvider,
-    usagePin,
+    accountChoice,
     runtimeMode,
     interactionMode,
     activeThreadBusy,

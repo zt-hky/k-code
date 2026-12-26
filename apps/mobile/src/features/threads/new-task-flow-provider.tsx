@@ -4,6 +4,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { normalizeSelectionOptions, trimMessageText } from "@t3tools/shared/model";
+import { carryAccountOption, withoutAccountSelection } from "@t3tools/client-runtime/sessionPin";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { MessageResolver } from "../../i18n/messages";
@@ -533,14 +534,17 @@ export function NewTaskFlowProvider(
     if (!option) {
       return;
     }
-    const selection = normalizeSelectionOptions(
-      options ? { ...option.selection, options } : withRememberedModelOptions(option.selection),
-      option.providerDriver,
-      option.capabilities,
+    const selection = carryAccountOption(
+      selectedModel,
+      normalizeSelectionOptions(
+        options ? { ...option.selection, options } : withRememberedModelOptions(option.selection),
+        option.providerDriver,
+        option.capabilities,
+      ),
     );
     rememberModelOptions(selection);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
-    setStickyComposerModelSelection(selection);
+    setStickyComposerModelSelection(withoutAccountSelection(selection));
   };
   const setSelectedModelOptions = (options: ReadonlyArray<ProviderOptionSelection> | undefined) => {
     if (!selectedModel || !selectedProjectDraftKey) {
@@ -556,7 +560,7 @@ export function NewTaskFlowProvider(
     updateComposerDraftSettings(selectedProjectDraftKey, {
       modelSelection: nextSelection,
     });
-    setStickyComposerModelSelection(nextSelection);
+    setStickyComposerModelSelection(withoutAccountSelection(nextSelection));
   };
 
   const providerGroups = groupByProvider(modelOptions);

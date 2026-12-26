@@ -565,6 +565,8 @@ export function UsagePage() {
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
                 now={limitsNow}
+                preferences={preferences}
+                onPreferencesChange={updatePreferences}
               />
             ) : shown === null ? (
               <UsageSkeleton />

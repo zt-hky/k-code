@@ -8,6 +8,7 @@ import {
   type LimitPool,
   type LimitPoolMember,
   type LimitPoolWindow,
+  emailInitials,
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
@@ -55,11 +56,10 @@ import {
 } from "@t3tools/shared/usageLimitsCopy";
 
 export function accountInitials(email: string): string {
-  const [local = "", domain = ""] = email.split("@");
-  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase() || "?";
+  return emailInitials(email) || "?";
 }
 
-function accountHue(email: string): number {
+export function accountHue(email: string): number {
   let hash = 0;
   for (let index = 0; index < email.length; index += 1) {
     hash = (hash * 31 + email.charCodeAt(index)) | 0;
@@ -135,8 +135,11 @@ function AccountName({
   if (account.displayName) return <span className={className}>{account.displayName}</span>;
   if (account.email) {
     return (
-      <span className={cn("inline-flex min-w-0 items-center", className)}>
+      <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
         <AccountChip email={account.email} />
+        <span dir="auto" className="min-w-0 truncate">
+          {account.email.split("@")[0]}
+        </span>
       </span>
     );
   }
@@ -421,8 +424,7 @@ function SegmentTriggers({
   const refillIn = formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   const gt = useGT();
-  const name =
-    account.displayName ?? (account.email ? accountInitials(account.email) : account.driver);
+  const name = account.displayName ?? account.email ?? account.driver;
   const segmentLabel = [
     showUsed
       ? gt`${{ name }}: ${{ used: displayed }}% used`

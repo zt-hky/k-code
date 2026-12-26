@@ -8,6 +8,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  emailInitials,
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
@@ -37,13 +38,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { OpenLink } from "../../ui/OpenLink.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
-import {
-  accountHue,
-  emailInitials,
-  paceTickFraction,
-  refillLabel,
-  resetLabels,
-} from "./limitLabels.ts";
+import { accountHue, paceTickFraction, refillLabel, resetLabels } from "./limitLabels.ts";
 import { useProviderColors } from "./usageColors.ts";
 import { usageProviderKind } from "./usageProviders.ts";
 import {

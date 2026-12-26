@@ -20,7 +20,7 @@ import {
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { cn } from "~/lib/utils";
 import { reportAcpFailure } from "../../hooks/useAcpNativeSessions";
@@ -47,6 +47,7 @@ import { Input } from "../ui/input";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Skeleton } from "../ui/skeleton";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
@@ -636,13 +637,14 @@ function ResourcesAndPrompts(props: {
   );
 }
 
-function OmpMcpBody(props: {
+/** Everything the MCP list needs, so the settings dialog and the composer popup share it. */
+export function useOmpMcpServers(props: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
-  readonly projects: ReadonlyArray<McpProject>;
+  readonly projectId: ProjectId | null;
   readonly readOnly: boolean;
-}) {
-  const { environmentId, instanceId } = props;
+}): OmpMcpController {
+  const { environmentId, instanceId, projectId } = props;
   const canManage = useAtomValue(serverEnvironment.addOmpMcpServer.permissionAtom(environmentId));
   const controlsDisabled = props.readOnly || !canManage;
   const listMcp = useAtomCommand(serverEnvironment.listOmpMcp, { reportFailure: false });
@@ -657,9 +659,6 @@ function OmpMcpBody(props: {
   const inspectMcp = useAtomCommand(serverEnvironment.inspectOmpMcp, { reportFailure: false });
   const startAuth = useAtomCommand(serverEnvironment.startOmpMcpAuth, { reportFailure: false });
 
-  const [projectSelection, setProjectSelection] = useState<string>(NO_PROJECT);
-  const projectId = props.projects.find((project) => project.id === projectSelection)?.id ?? null;
-  const [tab, setTab] = useState<"servers" | "skills">("servers");
   const [data, setData] = useState<OmpMcpListResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -823,8 +822,225 @@ function OmpMcpBody(props: {
 
   const servers = data?.servers ?? [];
   const skills = data?.skills ?? [];
-  const visibleServers = filterMcpServers(servers, serverFilter);
-  const visibleSkills = filterMcpSkills(skills, skillFilter);
+
+  return {
+    canManage,
+    controlsDisabled,
+    data,
+    servers,
+    skills,
+    loading,
+    loadError,
+    serverFilter,
+    setServerFilter,
+    skillFilter,
+    setSkillFilter,
+    adding,
+    setAdding,
+    draft,
+    setDraft,
+    draftError,
+    setDraftError,
+    submitting,
+    busyKey,
+    tests,
+    inspect,
+    inspectLoading,
+    authState,
+    authActive,
+    startedFlowId,
+    projectId,
+    load,
+    submitDraft,
+    toggle,
+    test,
+    authorize,
+    remove,
+    openInspect: () => {
+      setInspectOpened(true);
+      void loadInspect(projectId);
+    },
+    dismissAuth: (flowId: string) => setDismissedFlowId(flowId),
+  };
+}
+
+export interface OmpMcpController {
+  readonly canManage: boolean;
+  readonly controlsDisabled: boolean;
+  readonly data: OmpMcpListResult | null;
+  readonly servers: ReadonlyArray<OmpMcpServer>;
+  readonly skills: OmpMcpListResult["skills"];
+  readonly loading: boolean;
+  readonly loadError: string | null;
+  readonly serverFilter: string;
+  readonly setServerFilter: (value: string) => void;
+  readonly skillFilter: string;
+  readonly setSkillFilter: (value: string) => void;
+  readonly adding: boolean;
+  readonly setAdding: (value: boolean) => void;
+  readonly draft: McpServerDraft;
+  readonly setDraft: Dispatch<SetStateAction<McpServerDraft>>;
+  readonly draftError: string | null;
+  readonly setDraftError: (value: string | null) => void;
+  readonly submitting: boolean;
+  readonly busyKey: string | null;
+  readonly tests: Readonly<Record<string, TestEntry>>;
+  readonly inspect: OmpMcpInspectResult | null;
+  readonly inspectLoading: boolean;
+  readonly authState: OmpMcpAuthState | null;
+  readonly authActive: boolean;
+  readonly startedFlowId: string | null;
+  readonly projectId: ProjectId | null;
+  readonly load: (projectId: ProjectId | null) => Promise<void>;
+  readonly submitDraft: () => Promise<void>;
+  readonly toggle: (server: OmpMcpServer, enabled: boolean) => Promise<void>;
+  readonly test: (server: OmpMcpServer) => Promise<void>;
+  readonly authorize: (server: OmpMcpServer) => Promise<void>;
+  readonly remove: (server: OmpMcpServer) => Promise<void>;
+  readonly openInspect: () => void;
+  readonly dismissAuth: (flowId: string) => void;
+}
+
+/** The server list with its filter, add form, authorization and resources. */
+export function OmpMcpServersView(props: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly ctl: OmpMcpController;
+}) {
+  const { ctl, environmentId, instanceId } = props;
+  const visibleServers = filterMcpServers(ctl.servers, ctl.serverFilter);
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          size="sm"
+          className="min-w-0 flex-1"
+          aria-label="Filter servers"
+          placeholder="Filter servers"
+          value={ctl.serverFilter}
+          onChange={(event) => ctl.setServerFilter(event.target.value)}
+        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Refresh"
+                disabled={ctl.loading}
+                onClick={() => void ctl.load(ctl.projectId)}
+              />
+            }
+          >
+            {ctl.loading ? <Spinner className="size-3.5" /> : <RefreshCwIcon />}
+          </TooltipTrigger>
+          <TooltipPopup>Refresh</TooltipPopup>
+        </Tooltip>
+        <Button
+          type="button"
+          size="sm"
+          disabled={ctl.controlsDisabled || ctl.adding}
+          onClick={() => ctl.setAdding(true)}
+        >
+          <PlusIcon />
+          Add server
+        </Button>
+      </div>
+
+      {ctl.adding ? (
+        <AddServerForm
+          draft={ctl.draft}
+          projectSelected={ctl.projectId !== null}
+          submitting={ctl.submitting}
+          error={ctl.draftError}
+          onChange={ctl.setDraft}
+          onSubmit={() => void ctl.submitDraft()}
+          onCancel={() => {
+            ctl.setAdding(false);
+            ctl.setDraftError(null);
+          }}
+        />
+      ) : null}
+
+      {ctl.authState !== null ? (
+        <McpAuthPanel
+          key={ctl.authState.flowId}
+          environmentId={environmentId}
+          instanceId={instanceId}
+          state={ctl.authState}
+          startedFlowId={ctl.startedFlowId}
+          controlsDisabled={ctl.controlsDisabled}
+          onDismiss={() => ctl.dismissAuth(ctl.authState?.flowId ?? "")}
+        />
+      ) : null}
+
+      {ctl.loadError !== null && ctl.data === null ? (
+        <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+          <p className="text-sm text-destructive-foreground">{ctl.loadError}</p>
+          <Button size="sm" variant="outline" onClick={() => void ctl.load(ctl.projectId)}>
+            <RefreshCwIcon />
+            Retry
+          </Button>
+        </div>
+      ) : ctl.data === null ? (
+        <div className="grid gap-3 py-2" aria-hidden>
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-10 w-full" />
+          ))}
+        </div>
+      ) : visibleServers.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {ctl.servers.length === 0
+            ? "No MCP servers configured."
+            : "No servers match that filter."}
+        </p>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {visibleServers.map((server) => (
+            <ServerRow
+              key={serverKey(server)}
+              server={server}
+              test={ctl.tests[serverKey(server)]}
+              busy={ctl.busyKey === serverKey(server)}
+              disabled={ctl.controlsDisabled}
+              authActive={ctl.authActive}
+              onToggle={(enabled) => void ctl.toggle(server, enabled)}
+              onTest={() => void ctl.test(server)}
+              onAuthorize={() => void ctl.authorize(server)}
+              onRemove={() => void ctl.remove(server)}
+            />
+          ))}
+        </ul>
+      )}
+
+      <ResourcesAndPrompts
+        inspect={ctl.inspect}
+        loading={ctl.inspectLoading}
+        onOpen={ctl.openInspect}
+      />
+    </div>
+  );
+}
+
+function OmpMcpBody(props: {
+  readonly environmentId: EnvironmentId;
+  readonly instanceId: ProviderInstanceId;
+  readonly projects: ReadonlyArray<McpProject>;
+  readonly readOnly: boolean;
+}) {
+  const { environmentId, instanceId } = props;
+  const [projectSelection, setProjectSelection] = useState<string>(NO_PROJECT);
+  const projectId = props.projects.find((project) => project.id === projectSelection)?.id ?? null;
+  const [tab, setTab] = useState<"servers" | "skills">("servers");
+  const ctl = useOmpMcpServers({
+    environmentId,
+    instanceId,
+    projectId,
+    readOnly: props.readOnly,
+  });
+  const { canManage, servers, skills, data, submitting } = ctl;
+  const visibleSkills = filterMcpSkills(skills, ctl.skillFilter);
   const selectedProjectTitle =
     props.projects.find((project) => project.id === projectId)?.title ??
     "No project (user servers)";
@@ -844,7 +1060,7 @@ function OmpMcpBody(props: {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setProjectSelection(value);
-                setDraft((current) => ({
+                ctl.setDraft((current) => ({
                   ...current,
                   scope: value === NO_PROJECT ? "user" : current.scope,
                 }));
@@ -884,105 +1100,7 @@ function OmpMcpBody(props: {
             You do not have permission to manage Oh My Pi on this environment.
           </p>
         ) : tab === "servers" ? (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Input
-                size="sm"
-                className="min-w-0 flex-1 basis-40"
-                aria-label="Filter servers"
-                placeholder="Filter servers"
-                value={serverFilter}
-                onChange={(event) => setServerFilter(event.target.value)}
-              />
-              <Button
-                type="button"
-                size="sm"
-                disabled={controlsDisabled || adding}
-                onClick={() => setAdding(true)}
-              >
-                <PlusIcon />
-                Add server
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={loading}
-                onClick={() => void load(projectId)}
-              >
-                {loading ? <Spinner className="size-3.5" /> : <RefreshCwIcon />}
-                Refresh
-              </Button>
-            </div>
-
-            {adding ? (
-              <AddServerForm
-                draft={draft}
-                projectSelected={projectId !== null}
-                submitting={submitting}
-                error={draftError}
-                onChange={setDraft}
-                onSubmit={() => void submitDraft()}
-                onCancel={() => {
-                  setAdding(false);
-                  setDraftError(null);
-                }}
-              />
-            ) : null}
-
-            {authState !== null ? (
-              <McpAuthPanel
-                key={authState.flowId}
-                environmentId={environmentId}
-                instanceId={instanceId}
-                state={authState}
-                startedFlowId={startedFlowId}
-                controlsDisabled={controlsDisabled}
-                onDismiss={() => setDismissedFlowId(authState.flowId)}
-              />
-            ) : null}
-
-            {loadError !== null && data === null ? (
-              <p className="text-sm text-destructive-foreground">{loadError}</p>
-            ) : data === null ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                <Spinner className="size-4" />
-                Asking Oh My Pi for its servers…
-              </div>
-            ) : visibleServers.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {servers.length === 0
-                  ? "No MCP servers configured."
-                  : "No servers match that filter."}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border/60">
-                {visibleServers.map((server) => (
-                  <ServerRow
-                    key={serverKey(server)}
-                    server={server}
-                    test={tests[serverKey(server)]}
-                    busy={busyKey === serverKey(server)}
-                    disabled={controlsDisabled}
-                    authActive={authActive}
-                    onToggle={(enabled) => void toggle(server, enabled)}
-                    onTest={() => void test(server)}
-                    onAuthorize={() => void authorize(server)}
-                    onRemove={() => void remove(server)}
-                  />
-                ))}
-              </ul>
-            )}
-
-            <ResourcesAndPrompts
-              inspect={inspect}
-              loading={inspectLoading}
-              onOpen={() => {
-                setInspectOpened(true);
-                void loadInspect(projectId);
-              }}
-            />
-          </div>
+          <OmpMcpServersView environmentId={environmentId} instanceId={instanceId} ctl={ctl} />
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <p className="text-xs text-muted-foreground">
@@ -992,8 +1110,8 @@ function OmpMcpBody(props: {
               size="sm"
               aria-label="Filter skills"
               placeholder="Filter skills"
-              value={skillFilter}
-              onChange={(event) => setSkillFilter(event.target.value)}
+              value={ctl.skillFilter}
+              onChange={(event) => ctl.setSkillFilter(event.target.value)}
             />
             {data === null ? (
               <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">

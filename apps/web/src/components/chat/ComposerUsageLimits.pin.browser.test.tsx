@@ -37,44 +37,44 @@ const report: UsageLimitsReport = {
   notices: [],
 };
 
-it("offers Pin to thread only for the current model's upstream and sends the pin command", async () => {
-  const onPin = vi.fn();
+it("offers the account choice only for the current model's upstream", async () => {
+  const onChoose = vi.fn();
   await using screen = await render(
     <ComposerBannerStack
       items={[
         usageLimitsBannerItem("usage", report, environmentId, () => {}, {
           upstream: "anthropic",
-          disabled: false,
-          onPin,
+          selected: undefined,
+          onChoose,
         }),
       ]}
     />,
   );
 
-  const buttons = screen.getByRole("button", { name: "Pin to thread" });
+  const buttons = screen.getByRole("button", { name: "Use for this thread" });
   await expect.element(buttons).toBeInTheDocument();
   expect(
     [...screen.container.querySelectorAll("button")].filter(
-      (button) => button.textContent === "Pin to thread",
+      (button) => button.getAttribute("aria-label") === "Use for this thread",
     ),
   ).toHaveLength(1);
   await buttons.click();
-  expect(onPin).toHaveBeenCalledWith("/session pin a@example.com");
+  expect(onChoose).toHaveBeenCalledWith("a@example.com");
 });
 
-it("disables the pin action while the composer holds a draft", async () => {
+it("marks the account the thread already uses and does not offer it again", async () => {
   await using screen = await render(
     <ComposerBannerStack
       items={[
         usageLimitsBannerItem("usage", report, environmentId, () => {}, {
           upstream: "anthropic",
-          disabled: true,
-          onPin: vi.fn(),
+          selected: "A@example.com",
+          onChoose: vi.fn(),
         }),
       ]}
     />,
   );
-  await expect.element(screen.getByRole("button", { name: "Pin to thread" })).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Used by this thread" })).toBeDisabled();
 });
 
 it("recognizes only the bare session pin command", () => {
@@ -113,8 +113,8 @@ function PanelHarness({ model }: { readonly model: string }) {
     providers: [hubProvider],
     sources: [],
     modelSlug: model,
-    pinDisabled: false,
-    sendPinCommand: () => {},
+    chosenAccount: undefined,
+    onChooseAccount: () => {},
   });
   return (
     <>
@@ -131,7 +131,9 @@ it("offers bare /session pin when the model's upstream has hub accounts", async 
   await using screen = await render(<PanelHarness model="anthropic/claude-sonnet-5-5" />);
   expect(screen.getByTestId("offered").element().textContent).toBe("true");
   await screen.getByRole("button", { name: "open" }).click();
-  await expect.element(screen.getByRole("button", { name: "Pin to thread" })).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Use for this thread" }))
+    .toBeInTheDocument();
 });
 
 it("does not offer bare /session pin for an upstream without hub accounts", async () => {

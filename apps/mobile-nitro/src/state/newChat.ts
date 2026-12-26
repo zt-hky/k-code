@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { rememberModelOptions } from "@t3tools/client-runtime/model-option-memory";
+import { withoutAccountSelection } from "@t3tools/client-runtime/sessionPin";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   CommandId,
@@ -411,7 +412,7 @@ export function rememberModelPick(threadId: ThreadId, pick: ModelSelection): voi
   void savePreferences({
     modelOptionMemory: rememberModelOptions(readPreferences().modelOptionMemory, pick),
     ...(appAtomRegistry.get(newChatDraftAtom)?.threadId === threadId
-      ? { lastModelSelection: pick }
+      ? { lastModelSelection: withoutAccountSelection(pick) }
       : {}),
   });
 }

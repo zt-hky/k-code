@@ -4,15 +4,12 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   ServerProviderUsageWindow,
-  UsageLimitsReport,
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import {
-  isPinnableAccount,
-  pinnedAccount,
-  type SessionPin,
-  sessionPinCommandText,
+  resolveServingAccount,
+  type ThreadAccountChoice,
 } from "@t3tools/client-runtime/sessionPin";
 import {
   collectProviderUsageLimits,
@@ -30,7 +27,7 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -45,19 +42,10 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { providerClients } from "../settings/providerDriverMeta";
-import { redactedPlaceholder, RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { OmpAccountChooser } from "../omp/OmpAccountChooser";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
@@ -75,8 +63,6 @@ import {
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
 } from "./ThreadDetailsUsage.logic";
-
-type UsageLimitsAccount = UsageLimitsReport["accounts"][number];
 
 const LegacyCollapsedLimitGroups = Schema.Array(Schema.String);
 const isLegacyCollapsed = Schema.is(LegacyCollapsedLimitGroups);
@@ -96,18 +82,18 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
-  /** Upstream login of the selected model (`<upstream>/<model>`); picks the account of a multi-login harness. */
-  readonly upstreamProvider?: string | null;
-  /** What decides the serving account for `upstreamProvider` (`threadUsagePin`). */
-  readonly pin?: SessionPin;
-  /** Sends a `/session pin` prompt; set when the thread can change its pinned account. */
-  readonly onPinAccount?: (commandText: string) => void;
-  readonly pinDisabled?: boolean;
+  /** The selected model's upstream login and the account chosen or last used; picks the account of a multi-login harness. */
+  readonly accountChoice?: ThreadAccountChoice;
+  /** Where the thread's account choice is stored; set when the thread can change its account. */
+  readonly accountChooser?: {
+    readonly composerDraftTarget: ComponentProps<typeof OmpAccountChooser>["composerDraftTarget"];
+    readonly threadRef: ComponentProps<typeof OmpAccountChooser>["threadRef"];
+  };
+  /** Set for providers whose compaction K-code can configure (Oh My Pi). */
+  readonly compactionControl?: boolean;
 }
 
 export type UsageTone = "error" | "warning" | null;
-
-const NO_PIN: SessionPin = { selector: undefined, credentialPin: undefined };
 
 function limitTone(left: number, ahead: boolean): UsageTone {
   if (left <= 10) return "error";
@@ -125,10 +111,8 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
-  upstreamProvider = null,
-  pin = NO_PIN,
-  onPinAccount,
-  pinDisabled = false,
+  accountChoice,
+  accountChooser,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
@@ -159,18 +143,15 @@ export function ThreadDetailsUsage({
   // selected model's upstream decides which one this thread draws from.
   const instanceAccounts =
     report?.accounts.filter((entry) => entry.instanceId === providerInstanceId) ?? [];
-  const upstreamAccounts = instanceAccounts.filter(
-    (entry) => upstreamProvider !== null && entry.nativeProvider === upstreamProvider,
-  );
-  const pinned = pinnedAccount(upstreamAccounts, upstreamProvider, pin);
-  const servingAccount = pinned ?? upstreamAccounts[0];
+  // With several accounts and none chosen or recorded, omp picks per request: no account is named
+  // and the instance's own summary stays.
+  const servingAccount = accountChoice
+    ? resolveServingAccount(instanceAccounts, accountChoice)?.account
+    : undefined;
   const resolved: typeof instanceResolved =
     instanceResolved?.kind === "instance" && servingAccount
       ? { kind: "instance", limits: servingAccount.limits }
       : instanceResolved;
-  const pinnableAccounts = upstreamAccounts.filter((account) =>
-    isPinnableAccount(account, upstreamProvider),
-  );
 
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
@@ -233,12 +214,14 @@ export function ThreadDetailsUsage({
         ref={limitsRef}
         className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 gap-y-1 text-xs"
       >
-        {onPinAccount && pinnableAccounts.length > 0 ? (
-          <PinnedAccountRow
-            accounts={pinnableAccounts}
-            pinned={pinned}
-            disabled={pinDisabled}
-            onPin={onPinAccount}
+        {accountChooser && providerInstanceId !== null ? (
+          <OmpAccountChooser
+            environmentId={environmentId}
+            instanceId={providerInstanceId}
+            composerDraftTarget={accountChooser.composerDraftTarget}
+            threadRef={accountChooser.threadRef}
+            model={model}
+            className="col-span-3"
           />
         ) : null}
         {limits?.needsUsageAccess && providerInstanceId !== null ? (
@@ -420,9 +403,12 @@ function UsageAccessRow({
 export function ThreadDetailsContext({
   usage,
   onOpenDetails,
+  compaction = null,
 }: {
   readonly usage: ContextWindowSnapshot;
   readonly onOpenDetails: () => void;
+  /** Shown under the row, such as where the provider compacts and how to change it. */
+  readonly compaction?: ReactNode;
 }) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
@@ -525,6 +511,7 @@ export function ThreadDetailsContext({
           }
         />
       </div>
+      {compaction}
       <Collapsible
         open={breakdown !== null && breakdownExpanded}
         onOpenChange={setBreakdownExpanded}
@@ -579,99 +566,6 @@ function limitReading(
     pace === "ahead" && left > 0 && untilReset !== null && left < untilReset && untilReset < 100;
   const tone = limitTone(left, ahead);
   return { window, pool, weeklyMembers, left, displayed, pace, timeLeft, next, ahead, tone };
-}
-
-/** The email of the account serving the thread; with other accounts, hover reveals the switcher. */
-function PinnedAccountRow({
-  accounts,
-  pinned,
-  disabled,
-  onPin,
-}: {
-  readonly accounts: readonly UsageLimitsAccount[];
-  readonly pinned: UsageLimitsAccount | undefined;
-  readonly disabled: boolean;
-  readonly onPin: (commandText: string) => void;
-}) {
-  const gt = useGT();
-  const revealEmails = useClientSettings((settings) => settings.revealAccountEmails);
-  const pinnedLabel = pinned?.email ?? pinned?.nativeAccountId;
-  if (accounts.length < 2) {
-    return pinnedLabel ? (
-      <div className="col-span-3 flex h-6 min-w-0 items-center px-2.5">
-        <RedactedSensitiveText
-          key={pinnedLabel}
-          value={pinnedLabel}
-          ariaLabel={gt`Toggle pinned account visibility`}
-          revealTooltip={gt`Click to reveal account`}
-          hideTooltip={gt`Click to hide account`}
-          className="max-w-full truncate font-sans text-xs"
-        />
-      </div>
-    ) : null;
-  }
-  return (
-    <Menu>
-      <MenuTrigger
-        disabled={disabled}
-        render={
-          <button
-            type="button"
-            aria-label={
-              revealEmails && pinnedLabel
-                ? gt`Pinned account: ${{ account: pinnedLabel }}. Change account`
-                : gt`Pinned account. Change account`
-            }
-            className="group col-span-3 flex h-6 min-w-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-start outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08] pointer-coarse:h-9"
-          />
-        }
-      >
-        <span
-          className={cn(
-            "min-w-0 truncate text-foreground/80",
-            pinnedLabel && !revealEmails && "select-none blur-xs",
-            !pinnedLabel && "text-muted-foreground",
-          )}
-        >
-          {pinnedLabel
-            ? revealEmails
-              ? pinnedLabel
-              : redactedPlaceholder(pinnedLabel)
-            : gt`Choose an account`}
-        </span>
-        <ChevronDownIcon
-          aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-popup-open:opacity-100 pointer-coarse:opacity-100"
-        />
-      </MenuTrigger>
-      <MenuPopup align="start">
-        <MenuGroup>
-          <MenuGroupLabel>{gt`Pin an account to this thread`}</MenuGroupLabel>
-          <MenuRadioGroup
-            value={pinned?.id ?? ""}
-            onValueChange={(value) => {
-              const account = accounts.find((candidate) => candidate.id === value);
-              if (account && account.id !== pinned?.id) onPin(sessionPinCommandText(account));
-            }}
-          >
-            {accounts.map((account) => {
-              const label = account.email ?? account.nativeAccountId ?? account.label;
-              return (
-                <MenuRadioItem key={account.id} value={account.id} closeOnClick>
-                  <span className={cn("min-w-0", !revealEmails && "select-none blur-xs")}>
-                    {revealEmails ? label : redactedPlaceholder(label)}
-                  </span>
-                  {account.plan ? (
-                    <span className="ms-auto ps-3 text-muted-foreground">{account.plan}</span>
-                  ) : null}
-                </MenuRadioItem>
-              );
-            })}
-          </MenuRadioGroup>
-        </MenuGroup>
-      </MenuPopup>
-    </Menu>
-  );
 }
 
 function limitValueColor(tone: UsageTone) {

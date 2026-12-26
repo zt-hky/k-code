@@ -9,6 +9,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  emailInitials,
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
@@ -52,11 +53,6 @@ function accountName(account: LimitAccount, resolve: MessageResolver) {
   return (
     emailInitials(account.email) || resolve(msg({ context: "fallback account name" })`Account`)
   );
-}
-
-function emailInitials(email: string) {
-  const [local = "", domain = ""] = email.split("@");
-  return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
 }
 
 function accountHue(email: string) {

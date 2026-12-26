@@ -315,7 +315,6 @@ import {
 } from "../sidebarPendingFileDropStore";
 import {
   composerDraftHasNonPromptContent,
-  composerDraftHasUserContent,
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   type DraftThreadEnvMode,
@@ -377,6 +376,8 @@ import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { contextWindowDialogThreadKeyAtom } from "./contextWindowDialogState";
 import { ContextWindowDialog } from "./ContextWindowDialog";
+import { OmpCompactDialog } from "./omp/OmpCompactDialog";
+import { closeOmpCompactDialog, ompCompactDialogAtom } from "./omp/ompCompactDialogState";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -443,7 +444,8 @@ import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ThreadWorkPanelsDock } from "./chat/ThreadWorkPanels";
-import { threadUsagePin } from "@t3tools/client-runtime/sessionPin";
+import { threadAccountChoice } from "@t3tools/client-runtime/sessionPin";
+import { useOmpAccountChoice } from "./omp/useOmpAccountChoice";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { hasAvailableCompactionProvider } from "./chat/compaction.logic";
 import {
@@ -1274,6 +1276,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeThreadRef = useActiveThreadRef(activeThread);
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   const contextWindowDialogThreadKey = useAtomValue(contextWindowDialogThreadKeyAtom);
+  const ompCompactDialog = useAtomValue(ompCompactDialogAtom);
   const activeEnvironmentServerBrowser = useEnvironmentSupportsServerBrowser(
     activeThreadRef?.environmentId ?? null,
   );
@@ -1634,10 +1637,6 @@ export default function ChatView(props: ChatViewProps) {
     canAutoBalanceEnvironments &&
     loadBalancingSettings.loadBalancingEnabled,
   );
-  const composerHasUserContent = useComposerDraftStore((store) => {
-    const draft = store.getComposerDraft(composerDraftTarget);
-    return draft ? composerDraftHasUserContent(draft) : false;
-  });
   const composerHasAttachments = useComposerDraftStore((store) => {
     if (!canAutoBalanceDraft) return false;
     const draft = store.getComposerDraft(composerDraftTarget);
@@ -1701,6 +1700,7 @@ export default function ChatView(props: ChatViewProps) {
     [
       composerModelSelectionApplies ? composerSelectedModelSelection : null,
       activeThread?.modelSelection,
+      draftResolvedDefaultSelection,
     ].find((selection) => selection?.instanceId === activeProviderInstanceId)?.model ?? null;
   const conversationProviderStatus =
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
@@ -1846,12 +1846,12 @@ export default function ChatView(props: ChatViewProps) {
     isCompacting,
     runlessWorkStartedAt,
   });
-  // omp reads `/session pin` only as a turn's prompt, so mid-run it waits for the next turn
-  // instead of being steered in as plain text, like omp's own CLI.
-  const sendPinCommand = useStableCallback((text: string) => {
-    promptRef.current = text;
-    setComposerDraftPrompt(composerDraftTarget, text);
-    composerRef.current?.submit(isWorking ? "queue" : undefined);
+  const ompAccount = useOmpAccountChoice({
+    environmentId,
+    instanceId: activeProviderInstanceId,
+    composerDraftTarget,
+    threadRef: isServerThread ? routeThreadDetailRef : null,
+    model: activeUsageModel,
   });
   const {
     banner: usageLimitsBanner,
@@ -1867,8 +1867,8 @@ export default function ChatView(props: ChatViewProps) {
     providerInstanceId: activeProviderInstanceId,
     model: activeUsageModel,
     modelSlug: activeUsageModel,
-    pinDisabled: composerHasUserContent,
-    sendPinCommand,
+    chosenAccount: ompAccount.selector,
+    onChooseAccount: ompAccount.choose,
     providerDriver: activeProviderStatus?.driver ?? null,
     providers: providerStatuses,
     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
@@ -2012,11 +2012,9 @@ export default function ChatView(props: ChatViewProps) {
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
-  const usagePin = threadUsagePin({
-    model: activeUsageModel,
+  const usageAccountChoice = threadAccountChoice({
+    selection: ompAccount.selection ?? (activeUsageModel ? { model: activeUsageModel } : null),
     providerThread: activeProviderThread,
-    messages: timelineMessages,
-    runs: serverProjection?.runs ?? EMPTY_RUNS,
   });
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
@@ -3650,6 +3648,15 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
   };
+  const ompCompactDisabledReason = isCompacting
+    ? null
+    : isWorking
+      ? gt`A turn is running.`
+      : !isServerThread
+        ? gt`Send a message first.`
+        : compactDisabled
+          ? gt`Nothing to compact yet.`
+          : null;
 
   const {
     getModelDisabledReason,
@@ -3820,6 +3827,9 @@ export default function ChatView(props: ChatViewProps) {
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
   const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
+  const onComposerSendCommandStable = useStableCallback((text: string) => {
+    void sendStandaloneCommand(text, gt`Failed to run the command.`);
+  });
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
   // Read from the projection the footer renders, so the scroll below sees the new message.
@@ -4747,6 +4757,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollKeyUp={onComposerPageScrollKeyUpStable}
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
+                                onSendCommand={onComposerSendCommandStable}
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 threadOwesWork={threadOwesWorkStable}
@@ -4908,6 +4919,30 @@ export default function ChatView(props: ChatViewProps) {
                 contextWindowDialogThreadKey === activeThreadKey ? (
                   <ContextWindowDialog usage={activeContextWindow} />
                 ) : null}
+                {ompCompactDialog !== null &&
+                ompCompactDialog.threadKey === activeThreadKey &&
+                activeProviderInstanceId !== null &&
+                activeProviderStatus?.agentControl === true ? (
+                  <OmpCompactDialog
+                    environmentId={detailsEnvironmentId}
+                    instanceId={activeProviderInstanceId}
+                    projectId={activeProject?.id ?? null}
+                    threadRef={activeThreadRef}
+                    open
+                    onOpenChange={(open) => {
+                      if (!open) closeOmpCompactDialog();
+                    }}
+                    initialSection={ompCompactDialog.section}
+                    thread={{
+                      usage: activeContextWindow,
+                      model: activeUsageModel,
+                      disabledReason: ompCompactDisabledReason,
+                      running: isCompacting,
+                      onCompact: (command) =>
+                        void sendStandaloneCommand(command, gt`Failed to compact context.`),
+                    }}
+                  />
+                ) : null}
 
                 <ThreadDetailsPanelHost
                   anchor={threadPanelPopoverAnchorRef}
@@ -4978,10 +5013,16 @@ export default function ChatView(props: ChatViewProps) {
                     model: activeUsageModel,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
-                    upstreamProvider: usagePin.upstream,
-                    pin: usagePin.pin,
-                    pinDisabled: composerHasUserContent,
-                    onPinAccount: sendPinCommand,
+                    accountChoice: usageAccountChoice,
+                    ...(ompAccount.accounts.length > 0
+                      ? {
+                          accountChooser: {
+                            composerDraftTarget,
+                            threadRef: isServerThread ? routeThreadDetailRef : null,
+                          },
+                        }
+                      : {}),
+                    compactionControl: activeProviderStatus?.agentControl === true,
                   }}
                   taskList={detailsTaskList}
                 />

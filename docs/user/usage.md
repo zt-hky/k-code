@@ -18,17 +18,23 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 ## See your year in Wrapped
 
-**T3 Code Wrapped 2026** is a short story about your year: your models, your hours, and what your agents did across all your computers. It ends with a card you can share.
+**K-code Wrapped 2026** is a short story about your year: your models, your hours, and what your agents did across all your computers. It ends with a card you can share.
 
 - **Open it**: Click the gift in the sidebar, run **Open Wrapped 2026** from the command palette, or type `/wrapped` in the composer. On mobile, it is at the top of **Usage**.
-- **All your computers**: Every connected environment counts. One that is offline still counts if this device read it before. An environment on an older T3 Code is read from its threads, so some numbers are missing.
-- **Other tools**: Wrapped can compare T3 Code with what your agents cost everywhere. That uses the same permission as Usage, so it asks first. Changing it later in **Settings → Providers** changes both.
-- **Prices** are API-equivalent estimates, not what you paid, and start when T3 Code began storing token counts.
+- **All your computers**: Every connected environment counts. One that is offline still counts if this device read it before. An environment on an older K-code is read from its threads, so some numbers are missing.
+- **Other tools**: Wrapped can compare K-code with what your agents cost everywhere. That uses the same permission as Usage, so it asks first. Changing it later in **Settings → Providers** changes both.
+- **Prices** are API-equivalent estimates, not what you paid, and start when K-code began storing token counts.
 - **Privacy**: Rankings are looked up on your device, so Wrapped itself sends no numbers anywhere. The card has no project names, computer names, or prices.
+
+## See what a run used
+
+The composer shows how long the agent has worked and how many tokens went in and out, counted from the message that started the run. Messages you send while it works keep the count going. Time spent waiting for your answer is left out.
+
+Point at the numbers for the breakdown. Click them (web and desktop) for **Run details**: time, tokens, and cost for every agent and subagent, for this run or the whole thread. Tokens of a turn are added when it ends.
 
 ## Read usage from the CLI
 
-Run these commands on the machine hosting your T3 Code server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
+Run these commands on the machine hosting your K-code server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
 
 ```sh
 t3 usage limits
@@ -58,6 +64,7 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
+- **Accounts**: Switch between accounts and provider pools, sort them, and use **Add account** or an account's menu to sign in and out. A marker on each bar shows how much would be left at an even pace. Accounts that cannot be used stay listed, dimmed, with the reason.
 - **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
 - **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:

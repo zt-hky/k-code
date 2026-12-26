@@ -41,6 +41,8 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
+import { LimitsViewToggle, UsageAccounts } from "./UsageAccounts";
+import type { UsagePagePreferences } from "./usagePagePreferences";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -415,10 +417,14 @@ export function UsageLimitsSection({
   selectedEnvironmentIds,
   hiddenProviders,
   now,
+  preferences,
+  onPreferencesChange,
 }: {
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly now: number;
+  readonly preferences: UsagePagePreferences;
+  readonly onPreferencesChange: (patch: Partial<UsagePagePreferences>) => void;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const hiddenDrivers = new Set<ServerProvider["driver"]>(
@@ -461,5 +467,57 @@ export function UsageLimitsSection({
       ];
     }),
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  const view = preferences.limitsView ?? "accounts";
+  if (view === "accounts") {
+    return (
+      <UsageAccounts
+        presentations={selected}
+        hiddenDrivers={hiddenDrivers}
+        now={now}
+        view={view}
+        onViewChange={(limitsView) => onPreferencesChange({ limitsView })}
+        sort={preferences.limitsSort ?? "attention"}
+        onSortChange={(limitsSort) => onPreferencesChange({ limitsSort })}
+        density={preferences.limitsDensity ?? "comfortable"}
+        onDensityChange={(limitsDensity) => onPreferencesChange({ limitsDensity })}
+      />
+    );
+  }
+  // Accounts their organization refuses are not capacity, so combined totals leave them out.
+  const pooled = new Map(
+    [...selected].map(([id, presentation]) => {
+      const config = presentation.serverConfig;
+      if (config === null) return [id, presentation] as const;
+      return [
+        id,
+        {
+          ...presentation,
+          serverConfig: {
+            ...config,
+            providers: config.providers.map((provider) =>
+              provider.usageLimitAccounts
+                ? {
+                    ...provider,
+                    usageLimitAccounts: provider.usageLimitAccounts.filter(
+                      (account) => account.access === undefined,
+                    ),
+                  }
+                : provider,
+            ),
+          },
+        },
+      ] as const;
+    }),
+  );
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex">
+        <LimitsViewToggle
+          view={view}
+          onViewChange={(limitsView) => onPreferencesChange({ limitsView })}
+        />
+      </div>
+      <UsageLimitsPooled presentations={pooled} now={now} />
+    </div>
+  );
 }

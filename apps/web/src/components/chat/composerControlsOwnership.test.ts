@@ -18,6 +18,20 @@ describe("resolveComposerControlsOwnership", () => {
     });
   });
 
+  it("overflows options, then the Oh My Pi button, then permissions", () => {
+    const hidden = (measuredHiddenBlockCount: number) =>
+      resolveComposerControlsOwnership({
+        ...base,
+        matchesDefault: false,
+        hasOptions: true,
+        hasOmp: true,
+        measuredHiddenBlockCount,
+      }).hiddenBlockIds;
+    expect(hidden(1)).toEqual(["options"]);
+    expect(hidden(2)).toEqual(["omp", "options"]);
+    expect(hidden(3)).toEqual(["mode", "omp", "options"]);
+  });
+
   it("overflows the options button before the permissions chip as the row narrows", () => {
     const overflow = (measuredHiddenBlockCount: number) =>
       resolveComposerControlsOwnership({

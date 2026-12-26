@@ -71,6 +71,9 @@ import {
   workEntryToolName,
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
+import { statusWordsFor } from "@t3tools/client-runtime/agent-effects";
+import { useClientSettings } from "~/hooks/useSettings";
+import { AgentGlyph, AgentStatusWord, useAgentProviderProps } from "./AgentStatus";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -446,23 +449,54 @@ export function WorkDisclosure({
 }
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
-  const { onToggleWorkGroup } = use(TimelineRowCtx);
+  const { onToggleWorkGroup, threadRef, activeThreadEnvironmentId, routeThreadKey } =
+    use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
+  const effects = useClientSettings((settings) => settings.agentEffects);
+  const providerProps = useAgentProviderProps(threadRef, activeThreadEnvironmentId);
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
   const live = !shimmer;
+  const words = live ? statusWordsFor(effects, "working") : [];
+  const startedAtMs = row.createdAt ? Date.parse(row.createdAt) : Number.NaN;
+  const word =
+    words.length === 0 ? null : (
+      <AgentStatusWord
+        words={words}
+        seed={`${routeThreadKey}:working:${row.id}`}
+        startedAtMs={Number.isFinite(startedAtMs) ? startedAtMs : null}
+        textEffect={effects.textEffect}
+      />
+    );
   const label = isPreparingWorktree ? (
     <T>Setting up worktree…</T>
   ) : compacting ? (
     <CompactingLabel createdAt={row.createdAt} />
   ) : row.createdAt ? (
-    <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
-    </T>
+    word ? (
+      <>
+        {word}{" "}
+        <T>
+          for <WorkingTimer createdAt={row.createdAt} />
+        </T>
+      </>
+    ) : (
+      <T>
+        Working for <WorkingTimer createdAt={row.createdAt} />
+      </T>
+    )
   ) : (
-    <T>Working...</T>
+    (word ?? <T>Working...</T>)
   );
+  // A word with its own effect paints itself; the label gradient would show through its gaps.
+  const paintLabel = live && (word === null || effects.textEffect === "style");
+  const mark =
+    live && effects.enabled && effects.glyph !== "none" ? (
+      <span className="me-1.5 inline-block">
+        <AgentGlyph glyph={effects.glyph} />
+      </span>
+    ) : null;
   const agents = row.agents;
   return (
     <div className="border-b border-border/60 pb-2 pt-1 select-none">
@@ -474,7 +508,12 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       >
         {agents ? (
           <WorkDisclosure
-            label={label}
+            label={
+              <span ref={live ? observeVisibleAnimation : undefined} {...providerProps}>
+                {mark}
+                {label}
+              </span>
+            }
             expanded={agents.expanded}
             agents={agents}
             onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
@@ -482,11 +521,14 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         ) : (
           <span
             ref={observeVisibleAnimation}
+            {...providerProps}
             className={cn(
-              "relative shrink-0 overflow-hidden whitespace-nowrap",
-              live && "agent-live-label",
+              "relative shrink-0 whitespace-nowrap",
+              !live && "overflow-hidden",
+              paintLabel && "agent-live-label",
             )}
           >
+            {mark}
             {label}
             {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
           </span>
@@ -564,21 +606,40 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     providerStartingLabel,
     providerStarting,
   } = use(TimelineRowActivityCtx);
+  const effects = useClientSettings((settings) => settings.agentEffects);
+  const providerProps = useAgentProviderProps(ctx.threadRef, ctx.activeThreadEnvironmentId);
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
-  const label =
-    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-    row.label ??
-    liveAnswerPreview ??
-    gt`Thinking`;
+  const providerLabel = providerStartingLabel === null ? null : m(providerStartingLabel);
+  const ownLabel = providerLabel ?? row.label ?? liveAnswerPreview;
+  const labelText = ownLabel ?? gt`Thinking`;
+  // Only the generic "Thinking" gives way to a status word and glyph; real text stays.
+  const words = live && ownLabel === null ? statusWordsFor(effects, "thinking") : [];
+  const showGlyph = live && ownLabel === null && effects.enabled && effects.glyph !== "none";
+  const paintLabel = words.length === 0 || effects.textEffect === "style";
   const activity = (
     <LiveActivityRow
-      label={label}
-      dir={textDirection(label)}
+      label={
+        words.length === 0 ? (
+          labelText
+        ) : (
+          <AgentStatusWord
+            words={words}
+            seed={`${ctx.routeThreadKey}:thinking:${row.id}`}
+            startedAtMs={null}
+            textEffect={effects.textEffect}
+          />
+        )
+      }
+      dir={textDirection(labelText)}
       iconName={row.label === undefined ? "brain" : "bot"}
       iconNode={
-        providerStarting === null ? undefined : (
+        providerStarting === null ? (
+          showGlyph ? (
+            <AgentGlyph glyph={effects.glyph} />
+          ) : undefined
+        ) : (
           <ProviderStartingIcon
             environmentId={ctx.activeThreadEnvironmentId ?? null}
             instanceId={providerStarting.instanceId}
@@ -589,12 +650,19 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       active={live}
       shimmer={live}
       tone="liquid"
+      paintLabel={paintLabel}
     />
   );
   const { groupId } = row;
-  if (groupId === undefined) return activity;
+  if (groupId === undefined)
+    return (
+      <div className="contents" {...providerProps}>
+        {activity}
+      </div>
+    );
   return (
     <button
+      {...providerProps}
       type="button"
       className="group/live-work flex min-h-6 w-full max-w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       aria-expanded={row.expanded === true}
@@ -616,6 +684,7 @@ function LiveActivityRow({
   shimmer = false,
   tone = "glass",
   wrap = false,
+  paintLabel = true,
 }: {
   label: ReactNode;
   /** The direction of a label the agent wrote. */
@@ -628,6 +697,8 @@ function LiveActivityRow({
   active?: boolean;
   shimmer?: boolean;
   tone?: "glass" | "liquid";
+  /** Off when the label paints itself, as a status word with its own text effect does. */
+  paintLabel?: boolean;
   /** Shows the whole label over up to three lines instead of one truncated line. */
   wrap?: boolean;
 }) {
@@ -649,6 +720,7 @@ function LiveActivityRow({
         announceFailure={failed}
         active={animated && !shimmer && !live}
         live={live}
+        paintLabel={paintLabel}
         wrap={wrap}
       />
       {showShimmer ? (
@@ -678,6 +750,7 @@ function LiveActivityContent({
   active = false,
   highlighted = false,
   live = false,
+  paintLabel = true,
   wrap = false,
 }: {
   label: ReactNode;
@@ -692,6 +765,7 @@ function LiveActivityContent({
   highlighted?: boolean;
   /** Agent-live colour for the agent's own work (see `.agent-live-label` in index.css). */
   live?: boolean;
+  paintLabel?: boolean;
   wrap?: boolean;
 }) {
   const gt = useGT();
@@ -734,7 +808,7 @@ function LiveActivityContent({
             wrap ? "line-clamp-3 break-words whitespace-pre-wrap" : "block truncate",
             highlighted && "text-foreground",
             active && "live-tool-shine relative",
-            live && "agent-live-label",
+            live && paintLabel && "agent-live-label",
           )}
           dir={dir}
         >
