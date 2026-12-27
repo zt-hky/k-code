@@ -94,6 +94,11 @@ export const ModManifest = Schema.Struct({
   api: Schema.Literal(MOD_API_VERSION),
   slot: ModSlot,
   permissions: Schema.optionalKey(Schema.Array(ModPermission)),
+  /**
+   * An overlay the user picks as their pet instead of turning it on. All pets share one size, one
+   * place and one set of habits, so none of them may ask for a permission of its own.
+   */
+  pet: Schema.optionalKey(Schema.Boolean),
   /** An overlay's size in pixels. */
   width: Schema.optionalKey(ModSize),
   height: Schema.optionalKey(ModSize),
@@ -107,7 +112,14 @@ export const ModManifest = Schema.Struct({
       ),
     ),
   ),
-});
+}).check(
+  Schema.makeFilter(
+    ({ pet, slot, permissions = [] }) =>
+      !pet ||
+      (slot === "overlay" && permissions.length === 0) ||
+      "a pet is an overlay without permissions",
+  ),
+);
 export type ModManifest = typeof ModManifest.Type;
 
 /**
@@ -123,6 +135,8 @@ export const DEFAULT_ENABLED_MODS: EnabledMods = { "agent-stage": ["labels"], "b
 export const InstalledMod = Schema.Struct({
   manifest: ModManifest,
   builtin: Schema.Boolean,
+  /** A small still picture as a data URL, for lists. */
+  icon: Schema.optionalKey(Schema.String),
   /** Changes with the page, so an open mod reloads when its files do. */
   revision: TrimmedNonEmptyString,
 });

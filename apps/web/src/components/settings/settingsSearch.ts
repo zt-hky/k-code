@@ -40,6 +40,7 @@ export type SettingsPath =
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
+  | "/settings/pets"
   | "/settings/mods"
   | "/settings/maintenance"
   | "/settings/labs"
@@ -125,6 +126,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
+  "/settings/pets": msg("Pets"),
   "/settings/mods": msg("Mods"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
@@ -160,6 +162,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/keybindings",
       "/settings/voice",
       "/settings/snap-shot",
+      "/settings/pets",
       "/settings/mods",
     ],
   },
@@ -665,7 +668,25 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mods",
     title: msg("Mods"),
     to: "/settings/mods",
-    searchTerms: [msg("plugin extension pet game sounds agent stage")],
+    searchTerms: [msg("plugin extension game sounds agent stage")],
+  },
+  {
+    id: "pet",
+    title: msg("Show a pet"),
+    to: "/settings/pets",
+    searchTerms: [msg("mascot companion character animation desktop buddy")],
+  },
+  {
+    id: "pet-choice",
+    title: msg("Choose your pet"),
+    to: "/settings/pets",
+    searchTerms: [msg("mascot companion character codex pixel")],
+  },
+  {
+    id: "pet-make",
+    title: msg("Make a pet with a prompt"),
+    to: "/settings/pets",
+    searchTerms: [msg("custom new pet generate create agent")],
   },
   {
     id: "mods-paused",
@@ -2011,6 +2032,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/scheduled-tasks": null,
   "/settings/tools": null,
   "/settings/maintenance": null,
+  "/settings/pets": null,
   "/settings/mods": null,
   "/settings/labs": null,
   "/settings/about": null,

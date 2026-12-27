@@ -236,6 +236,8 @@ function layerPool(
           allowThreadPopout: () => Effect.void,
           revealThreadPopout: () => Effect.void,
           threadPopout: () => Effect.succeedNone,
+          allowPetWindow: () => Effect.succeed(false),
+          placePetWindow: () => Effect.succeed(null),
           runMainContentsCommand:
             options.onMainContentsCommand ?? (() => Effect.die("unexpected main contents command")),
           syncAppearance: Effect.void,

@@ -35,6 +35,7 @@ import {
   SmartphoneIcon,
   WrenchIcon,
   XIcon,
+  PawPrintIcon,
   PuzzleIcon,
 } from "lucide-react";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
@@ -122,6 +123,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/access": ShieldCheckIcon,
   "/settings/secrets": KeyRoundIcon,
   "/settings/maintenance": WrenchIcon,
+  "/settings/pets": PawPrintIcon,
   "/settings/mods": PuzzleIcon,
   "/settings/labs": FlaskConicalIcon,
   "/settings/about": InfoIcon,

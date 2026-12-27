@@ -1,11 +1,17 @@
 import { deriveModRunActivity, deriveModState } from "@t3tools/client-runtime/mods/mod-state";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { EnabledMods, InstalledMod, ModPermission, ModSlot } from "@t3tools/contracts/mods";
+import type {
+  EnabledMods,
+  InstalledMod,
+  ModPermission,
+  ModSettingValue,
+  ModSlot,
+} from "@t3tools/contracts/mods";
 import type { ModState } from "@t3tools/shared/mods";
 import { type Msg, msg, useMessages } from "gt-react";
 
-import { useClientSettings } from "~/hooks/useSettings";
+import { getClientSettings, updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import {
   useQuietThreadShell,
   useQuietThreadVisibleTurnItemsValue,
@@ -29,7 +35,19 @@ export function useModsList(environmentId: EnvironmentId | null) {
   );
 }
 
-/** The mods to run in `slots`. Asks the environment only while some mod is on. */
+/** Saves some settings of a mod, or of all pets. An undefined one goes back to its default. */
+export function saveModSettings(
+  id: string,
+  changes: Readonly<Record<string, ModSettingValue | undefined>>,
+): void {
+  const { modSettings } = getClientSettings();
+  const next = Object.entries({ ...modSettings[id], ...changes }).filter(
+    (entry): entry is [string, ModSettingValue] => entry[1] !== undefined,
+  );
+  void updateClientSettings({ modSettings: { ...modSettings, [id]: Object.fromEntries(next) } });
+}
+
+/** The mods to run in `slots`, without pets. Asks the environment only while some mod is on. */
 export function useRunningMods(
   environmentId: EnvironmentId,
   slots: ReadonlyArray<ModSlot>,
@@ -39,7 +57,10 @@ export function useRunningMods(
   const running = !paused && Object.keys(enabled).length > 0;
   const mods = useModsList(running ? environmentId : null).data?.mods ?? [];
   return running
-    ? mods.filter((mod) => slots.includes(mod.manifest.slot) && isModEnabled(enabled, mod))
+    ? mods.filter(
+        (mod) =>
+          !mod.manifest.pet && slots.includes(mod.manifest.slot) && isModEnabled(enabled, mod),
+      )
     : [];
 }
 
@@ -63,18 +84,6 @@ const BUILTIN_COPY = {
       "Watch the agents work: who reads, edits or runs, and who hands work to whom.",
     ),
   },
-  pet: {
-    name: msg("Pet"),
-    description: msg(
-      "A small octopus that sleeps, works, asks for you and celebrates with your agent.",
-    ),
-  },
-  "pixel-pets": {
-    name: msg("Pixel pets"),
-    description: msg(
-      "Pick one of 29 small companions. It types, reads, naps and celebrates with your agent.",
-    ),
-  },
   sounds: {
     name: msg("Sounds"),
     description: msg("A soft chime when the open thread finishes, needs you or fails."),
@@ -87,15 +96,18 @@ const BUILTIN_COPY = {
   },
 };
 
-/** What K-code wrote itself, for its own mods and for Codex pets, which bring no settings. */
+/** What K-code wrote itself, for its own mods and for all pets. */
 const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
   Size: msg("Size"),
   Color: msg("Color"),
-  Character: msg("Character"),
-  "Moves on its own": msg("Moves on its own"),
-  "Small moves now and then while nothing happens.": msg(
-    "Small moves now and then while nothing happens.",
+  Liveliness: msg("Liveliness"),
+  "How often it moves on its own while nothing happens.": msg(
+    "How often it moves on its own while nothing happens.",
   ),
+  Still: msg({ context: "how lively a pet is: it never moves on its own" })`Still`,
+  Calm: msg({ context: "how lively a pet is" })`Calm`,
+  Normal: msg({ context: "how lively a pet is" })`Normal`,
+  Lively: msg({ context: "how lively a pet is" })`Lively`,
   Naps: msg("Naps"),
   "Falls asleep when the open thread stays quiet.": msg(
     "Falls asleep when the open thread stays quiet.",

@@ -7,6 +7,8 @@ import {
   type ModHostMessage,
   type ModRequest,
   type ModState,
+  PET_HABITS,
+  PETS_ID,
   resolveModSettings,
 } from "@t3tools/shared/mods";
 import * as Option from "effect/Option";
@@ -19,6 +21,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useThreadTurnSubagents } from "~/state/entities";
 import { useModCopy, useModState } from "./useMods";
@@ -41,8 +44,8 @@ export function ModFrame({
   threadRef,
   previewState,
   className,
-  drag = null,
   onMove,
+  onMenu,
 }: {
   readonly mod: InstalledMod;
   readonly environmentId: EnvironmentId;
@@ -50,12 +53,13 @@ export function ModFrame({
   /** Shown instead of a thread. */
   readonly previewState?: ModState;
   readonly className?: string;
-  /** Set while the user drags the mod by the handle. */
-  readonly drag?: ModDrag | null;
-  /** The user drags the page itself. Only an overlay can move. */
+  /** The user drags the page. Only an overlay can move. */
   readonly onMove?: (drag: ModDrag, done: boolean) => void;
+  /** The user asked for the menu, at this point of the page. */
+  readonly onMenu?: (at: { readonly x: number; readonly y: number }) => void;
 }) {
   const { manifest, revision } = mod;
+  const view = useOwnerWindow();
   const permissions = manifest.permissions ?? [];
   const frameRef = useRef<HTMLIFrameElement>(null);
   const loaded = useRef(false);
@@ -70,10 +74,11 @@ export function ModFrame({
   const subagents = useThreadTurnSubagents(threadRef)?.subagents;
   const theme = { appearance: useTheme().resolvedTheme, locale: useLocale() };
   const { name } = useModCopy()(mod);
-  const settings = resolveModSettings(
-    manifest,
-    useClientSettings((all) => all.modSettings[manifest.id]),
-  );
+  const saved = useClientSettings((all) => all.modSettings);
+  const settings = {
+    ...(manifest.pet ? resolveModSettings(PET_HABITS, saved[PETS_ID]) : {}),
+    ...resolveModSettings(manifest.settings ?? [], saved[manifest.id]),
+  };
 
   /** Does what the page asked, or returns the code its promise rejects with. */
   const answer = (request: Exclude<ModRequest, { method: "ready" }>): string | undefined => {
@@ -104,6 +109,10 @@ export function ModFrame({
         onMove(request, request.done);
         return undefined;
       }
+      case "overlay.menu": {
+        onMenu?.(request);
+        return undefined;
+      }
     }
   };
 
@@ -123,6 +132,7 @@ export function ModFrame({
         storage,
         settings,
         permissions,
+        slot: manifest.slot,
       });
       return;
     }
@@ -141,9 +151,9 @@ export function ModFrame({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens to the mod's page, which only speaks through window messages
   useEffect(() => {
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, []);
+    view.addEventListener("message", receive);
+    return () => view.removeEventListener("message", receive);
+  }, [view]);
 
   // The state is derived again on every render; its text says whether the page needs it.
   const stateJson = JSON.stringify(state);
@@ -168,11 +178,6 @@ export function ModFrame({
     sentSettings.current = settingsJson;
     postTo(frameRef.current, { kcode: 1, type: "settings", settings: JSON.parse(settingsJson) });
   }, [status, settingsJson]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the mod's page, outside React, that it is being dragged
-  useEffect(() => {
-    if (status === "ready") postTo(frameRef.current, { kcode: 1, type: "drag", drag });
-  }, [status, drag]);
 
   // A reconnect signs a new URL for the same page. Loading that would restart the mod, and look
   // like the page sent itself elsewhere.

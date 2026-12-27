@@ -34,10 +34,20 @@ it.layer(TestLayer)("mods", (it) => {
       yield* writeMod("renamed", manifest("cat"));
       yield* writeMod("newer", manifest("newer", { api: 2 }));
       yield* writeMod("greedy", manifest("greedy", { permissions: ["files"] }));
+      yield* writeMod("nosy", manifest("nosy", { pet: true, permissions: ["labels"] }));
+      // "pets" holds the settings that all pets share.
+      yield* writeMod("pets", manifest("pets"));
       const { mods, problems } = yield* listMods();
       expect(mods.filter((mod) => !mod.builtin).map((mod) => mod.manifest.id)).toEqual(["cat"]);
       expect(mods.filter((mod) => mod.manifest.id === "pet")).toMatchObject([{ builtin: true }]);
-      expect(problems.map(({ folder }) => folder)).toEqual(["greedy", "newer", "pet", "renamed"]);
+      expect(problems.map(({ folder }) => folder)).toEqual([
+        "greedy",
+        "newer",
+        "nosy",
+        "pet",
+        "pets",
+        "renamed",
+      ]);
     }),
   );
 
@@ -97,6 +107,7 @@ it.layer(TestLayer)("mods", (it) => {
       expect(mods.find((mod) => mod.manifest.id === "fox")?.manifest).toMatchObject({
         name: "Fox",
         slot: "overlay",
+        pet: true,
       });
       expect(yield* readModDocument("fox")).toContain("data:image/webp;base64,AQ==");
       expect(problems.map(({ folder }) => folder)).toContain("sly-fox");

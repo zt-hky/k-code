@@ -37,6 +37,17 @@ export interface ContextMenuItem<T extends string = string> {
   children?: readonly ContextMenuItem<T>[];
 }
 
+export const PetWindowPoint = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
+export type PetWindowPoint = typeof PetWindowPoint.Type;
+
+/** The pet window's size in the page's pixels, and its corner on the screen once it has one. */
+export const PetWindowPlace = Schema.Struct({
+  width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+  height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+  at: Schema.optionalKey(PetWindowPoint),
+});
+export type PetWindowPlace = typeof PetWindowPlace.Type;
+
 export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
@@ -1221,6 +1232,13 @@ export interface DesktopBridge {
    */
   allowThreadPopout: (name: string) => Promise<void>;
   revealThreadPopout: (name: string) => Promise<void>;
+  /**
+   * Lets the next `window.open("about:blank", name)` through as a small see-through window above
+   * all apps. False where a window cannot place itself, as on Wayland.
+   */
+  allowPetWindow: (name: string) => Promise<boolean>;
+  /** Moves, sizes and shows that window. Resolves with where it is; null once it is gone. */
+  placePetWindow: (name: string, place: PetWindowPlace) => Promise<PetWindowPoint | null>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

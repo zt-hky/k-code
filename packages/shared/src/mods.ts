@@ -1,9 +1,4 @@
-import type {
-  ModManifest,
-  ModPermission,
-  ModSetting,
-  ModSettingValue,
-} from "@t3tools/contracts/mods";
+import type { ModPermission, ModSetting, ModSettingValue, ModSlot } from "@t3tools/contracts/mods";
 import * as Schema from "effect/Schema";
 import { mcpAppContentSecurityPolicy } from "./mcpApp.ts";
 
@@ -66,11 +61,53 @@ export const OVERLAY_SIZE = {
   type: "range",
   label: "Size",
   min: 50,
-  max: 200,
-  step: 10,
+  max: 300,
+  step: 1,
   unit: "%",
   default: 100,
 } as const satisfies ModSetting;
+
+/** Where the saved mod settings keep what all pets share. No mod may take this id. */
+export const PETS_ID = "pets";
+
+/** The habits every pet has; it reads them from `kcode.settings` beside its own settings. */
+export const PET_HABITS = [
+  {
+    key: "liveliness",
+    type: "select",
+    label: "Liveliness",
+    description: "How often it moves on its own while nothing happens.",
+    options: [
+      { value: "still", label: "Still" },
+      { value: "calm", label: "Calm" },
+      { value: "normal", label: "Normal" },
+      { value: "lively", label: "Lively" },
+    ],
+    default: "normal",
+  },
+  {
+    key: "naps",
+    type: "toggle",
+    label: "Naps",
+    description: "Falls asleep when the open thread stays quiet.",
+    default: true,
+  },
+] as const satisfies ReadonlyArray<ModSetting>;
+
+export interface PetChoice {
+  readonly on: boolean;
+  readonly id: string;
+  /** Desktop only: it floats over other apps in a window of its own. */
+  readonly outside: boolean;
+}
+
+export function petChoice(saved: ModSettingValues | undefined): PetChoice {
+  return {
+    on: saved?.on === true,
+    id: typeof saved?.pet === "string" ? saved.pet : "pet",
+    outside: saved?.outside !== false,
+  };
+}
 
 export function overlayScale(saved: ModSettingValues | undefined): number {
   const size = saved?.[OVERLAY_SIZE.key];
@@ -79,11 +116,11 @@ export function overlayScale(saved: ModSettingValues | undefined): number {
 
 /** Every setting's value. A saved one the mod no longer accepts gives way to the default. */
 export function resolveModSettings(
-  manifest: ModManifest,
+  settings: ReadonlyArray<ModSetting>,
   saved: ModSettingValues | undefined,
 ): ModSettingValues {
   return Object.fromEntries(
-    (manifest.settings ?? []).map((setting) => {
+    settings.map((setting) => {
       const value = saved?.[setting.key];
       return [setting.key, fits(setting, value) ? value : setting.default];
     }),
@@ -106,12 +143,11 @@ export type ModHostMessage =
       readonly storage: Readonly<Record<string, unknown>>;
       readonly settings: ModSettingValues;
       readonly permissions: ReadonlyArray<ModPermission>;
+      readonly slot: ModSlot;
     }
   | { readonly kcode: 1; readonly type: "state"; readonly state: ModState }
   | { readonly kcode: 1; readonly type: "theme"; readonly theme: ModTheme }
   | { readonly kcode: 1; readonly type: "settings"; readonly settings: ModSettingValues }
-  /** The user drags the overlay by K-code's own handle; null once they let go. */
-  | { readonly kcode: 1; readonly type: "drag"; readonly drag: ModDrag | null }
   | {
       readonly kcode: 1;
       readonly type: "reply";
@@ -138,6 +174,12 @@ const ModRequest = Schema.Union([
     dy: Schema.Finite,
     done: Schema.Boolean,
   }),
+  /** The user asked for the overlay's menu, at this point of the page. */
+  Schema.Struct({
+    method: Schema.Literal("overlay.menu"),
+    x: Schema.Finite,
+    y: Schema.Finite,
+  }),
 ]);
 export type ModRequest = typeof ModRequest.Type;
 
@@ -152,8 +194,9 @@ export const decodeModMessage = Schema.decodeUnknownOption(
  */
 const MOD_SDK = String.raw`(() => {
   const listeners = { state: new Set(), theme: new Set(), status: new Set(), settings: new Set() };
-  const hands = new Set();
   const pending = new Map();
+  const CONTROLS = "a,button,input,select,textarea,label,[contenteditable]";
+  let hasHandle = false;
   let next = 1, markReady;
   const ready = new Promise((resolve) => { markReady = resolve; });
   const call = (method, params) => new Promise((resolve, reject) => {
@@ -167,7 +210,7 @@ const MOD_SDK = String.raw`(() => {
     }
   };
   const kcode = {
-    api: 1, state: null, theme: null, settings: null, permissions: [], ready,
+    api: 1, slot: null, state: null, theme: null, settings: null, permissions: [], ready,
     on(type, listener) {
       listeners[type].add(listener);
       if (type === "state" && kcode.state) listener(kcode.state, null);
@@ -187,16 +230,7 @@ const MOD_SDK = String.raw`(() => {
     openAgent: (agentId) => call("agent.open", { agentId }),
     draggable(element, { lift, drag, drop } = {}) {
       let grab = null, held = false;
-      const hand = {
-        move(offset) {
-          if (!held) { held = true; lift?.(); }
-          drag?.(offset);
-        },
-        end() {
-          if (held) { held = false; drop?.(); }
-        },
-      };
-      hands.add(hand);
+      hasHandle = true;
       const tell = (done) => call("overlay.move", { dx: grab.dx, dy: grab.dy, done }).catch(() => {});
       const release = () => {
         if (!grab) return;
@@ -209,11 +243,14 @@ const MOD_SDK = String.raw`(() => {
           setTimeout(() => element.removeEventListener("click", swallow, { capture: true }));
         }
         grab = null;
-        hand.end();
+        if (held) { held = false; drop?.(); }
       };
       element.style.touchAction = "none";
       element.addEventListener("pointerdown", (event) => {
         if (event.button !== 0 || grab) return;
+        // A control inside the element keeps its own presses.
+        const control = event.target.closest?.(CONTROLS);
+        if (control && control !== element && element.contains(control)) return;
         element.setPointerCapture(event.pointerId);
         // The frame moves along, so only screen coordinates stay put.
         grab = { x: event.screenX, y: event.screenY, dx: 0, dy: 0, frame: 0 };
@@ -226,8 +263,12 @@ const MOD_SDK = String.raw`(() => {
         if (!grab) return;
         if (event.buttons === 0) return release();
         track(event);
-        if (!held && Math.hypot(grab.dx, grab.dy) < 5) return;
-        hand.move({ dx: grab.dx, dy: grab.dy });
+        if (!held) {
+          if (Math.hypot(grab.dx, grab.dy) < 5) return;
+          held = true;
+          lift?.();
+        }
+        drag?.({ dx: grab.dx, dy: grab.dy });
         cancelAnimationFrame(grab.frame);
         grab.frame = requestAnimationFrame(() => tell(false));
       });
@@ -237,8 +278,109 @@ const MOD_SDK = String.raw`(() => {
       });
       for (const type of ["pointercancel", "lostpointercapture"]) element.addEventListener(type, release);
       addEventListener("blur", release);
+      element.addEventListener("keydown", (event) => {
+        if (event.target !== element) return;
+        const dx = { ArrowLeft: -24, ArrowRight: 24 }[event.key] || 0;
+        const dy = { ArrowUp: -24, ArrowDown: 24 }[event.key] || 0;
+        if (!dx && !dy) return;
+        event.preventDefault();
+        call("overlay.move", { dx, dy, done: true }).catch(() => {});
+      });
+    },
+    pet(element, { show, acts = {}, antics = [] }) {
+      const NAP_MS = 90000, still = matchMedia("(prefers-reduced-motion:reduce)");
+      const PACE = { still: 0, calm: 2.5, normal: 1, lively: 0.4 };
+      const act = (name) => ({ frames: [undefined], ms: [0], rest: 0, ...acts[name] });
+      const pace = () => PACE[kcode.settings.liveliness] ?? 1;
+      let name = "", frameTimer, brief = "", briefTimer, held = "", napping = false, napTimer, workedSince = 0, lastX = 0;
+      const run = (next) => {
+        if (next === name) return;
+        name = next;
+        clearTimeout(frameTimer);
+        const { frames, ms, rest } = act(next);
+        let index = 0;
+        const step = () => {
+          show(next, frames[index]);
+          if (still.matches || frames.length < 2) return;
+          const hold = ms[index] + (index === frames.length - 1 ? rest || 0 : 0);
+          index = (index + 1) % frames.length;
+          frameTimer = setTimeout(step, hold);
+        };
+        step();
+      };
+      const mood = () => {
+        const state = kcode.state;
+        if (state && (state.status === "needsYou" || state.status === "failed")) return state.status;
+        if (state && state.status === "working") return (state.agents[0] && state.agents[0].activity) || "think";
+        return napping ? "sleep" : "idle";
+      };
+      const update = () => run(held || brief || mood());
+      const briefly = (next, ms) => {
+        clearTimeout(briefTimer);
+        brief = next;
+        briefTimer = setTimeout(() => { brief = ""; update(); }, ms);
+        update();
+      };
+      const stir = () => {
+        clearTimeout(napTimer);
+        napping = false;
+        napTimer = setTimeout(() => { napping = kcode.settings.naps; update(); }, NAP_MS);
+        update();
+      };
+      const plan = () => setTimeout(() => {
+        if (antics.length && pace() && !still.matches && !document.hidden && name === "idle") {
+          const next = antics[Math.floor(Math.random() * antics.length)];
+          const { ms } = act(next);
+          const total = ms.reduce((sum, hold) => sum + hold, 0);
+          briefly(next, total ? total * (ms.length < 4 ? 2 : 1) : 1600);
+        }
+        plan();
+      }, (7000 + Math.random() * 11000) * (pace() || 1));
+      ready.then(() => {
+        stir();
+        plan();
+        kcode.on("state", update);
+        kcode.on("settings", (settings) => { if (!settings.naps) napping = false; name = ""; update(); });
+        kcode.on("status", (status, before) => {
+          if (status === "working" && before !== "needsYou") workedSince = Date.now();
+          clearTimeout(briefTimer);
+          brief = "";
+          stir();
+          // A long task earns a longer party.
+          if (status === "idle" && before === "working") briefly("done", Math.min(9000, 2500 + (Date.now() - workedSince) / 60));
+        });
+      });
+      kcode.draggable(element, {
+        lift() { lastX = 0; held = "drag"; stir(); },
+        drag({ dx }) {
+          if (Math.abs(dx - lastX) < 4) return;
+          held = dx > lastX ? "dragRight" : "dragLeft";
+          lastX = dx;
+          update();
+        },
+        drop() { held = ""; stir(); },
+      });
+      element.addEventListener("pointerenter", stir);
+      element.addEventListener("click", () => { stir(); briefly("petted", 1500); });
     },
   };
+  // An overlay that names no handle is dragged by its page.
+  addEventListener("pointerdown", () => {
+    if (kcode.slot === "overlay" && !hasHandle) kcode.draggable(document.documentElement);
+  }, true);
+  const menu = (x, y) => call("overlay.menu", { x, y }).catch(() => {});
+  addEventListener("contextmenu", (event) => {
+    if (kcode.slot !== "overlay" || event.defaultPrevented) return;
+    event.preventDefault();
+    menu(event.clientX, event.clientY);
+  });
+  // macOS turns neither key into a contextmenu event.
+  addEventListener("keydown", (event) => {
+    if (kcode.slot !== "overlay" || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
+    event.preventDefault();
+    const { left, bottom } = (document.activeElement ?? document.body).getBoundingClientRect();
+    menu(left, bottom);
+  });
   const setState = (state) => {
     const previous = kcode.state;
     kcode.state = state;
@@ -256,8 +398,10 @@ const MOD_SDK = String.raw`(() => {
   };
   addEventListener("message", (event) => {
     const message = event.data;
-    if (event.source !== parent || !message || message.kcode !== 1) return;
+    // K-code draws a pet's own window from its main one, which is then the sender.
+    if ((event.source !== parent && event.source !== parent.opener) || !message || message.kcode !== 1) return;
     if (message.type === "init") {
+      kcode.slot = message.slot;
       kcode.permissions = message.permissions;
       kcode.storage.data = { ...message.storage };
       kcode.settings = message.settings;
@@ -271,10 +415,7 @@ const MOD_SDK = String.raw`(() => {
       const previous = kcode.settings;
       kcode.settings = message.settings;
       emit("settings", message.settings, previous);
-    } else if (message.type === "drag") {
-      for (const hand of hands) message.drag ? hand.move(message.drag) : hand.end();
-    }
-    else if (message.type === "reply") {
+    } else if (message.type === "reply") {
       const call = pending.get(message.id);
       pending.delete(message.id);
       if (message.error) call?.reject(new Error(message.error));
@@ -325,7 +466,7 @@ index.html is one page, 2 MB at most, with inline style and script. It has no ne
 - kcode.on("status", (status, previousStatus) => {}) runs when the thread open on screen changes status.
 - kcode.on("theme", ({ appearance, locale }) => {}); appearance is "light" or "dark", also in <html data-theme>.
 - kcode.on("settings", (settings, previous) => {}) runs now and when the user changes one; kcode.settings.volume reads a value at any time.
-- kcode.draggable(element, { lift, drag, drop }) lets the user drag an overlay by that element. All three are optional: lift() when it is picked up, drag({ dx, dy }) as it moves, drop() at the end. They also run when K-code's own handle is used. Clicks on the element still work.
+- An overlay is dragged by its whole page; controls keep their own presses. kcode.draggable(element, { lift, drag, drop }) narrows that to one element and tells you about it: lift() when it is picked up, drag({ dx, dy }) as it moves, drop() at the end, all optional. Clicks on the element still work. A right-click opens K-code's menu, unless your page prevents the contextmenu event.
 - kcode.storage.get(key, fallback) and kcode.storage.set(key, value): 64 KB of JSON on this device.
 - kcode.insert(text) puts text in the message box; it never sends. kcode.openAgent(id) opens a subagent's thread.
 Calls return promises; they reject with not-permitted, storage-full, no-thread or failed.
@@ -333,4 +474,53 @@ Calls return promises; they reject with not-permitted, storage-full, no-thread o
 Rules: move something only when the state changes, never in an endless loop; stop when document.hidden; respect prefers-reduced-motion; work in light and dark; give controls aria-labels.
 
 The mod I want: `;
+}
+
+/** Everything an agent needs to draw a pet and bring it to life, or to change one. */
+export function petAuthoringPrompt(modsDir: string, wish: string): string {
+  return `Make a pet for K-code: a small character that floats over the screen and reacts to my coding agents. If I describe a pet that already exists in ${modsDir}, change that one instead.
+
+A pet is a folder ${modsDir}/<id>/ with three files. Write only there. When they are done I pick it in Settings, Pets, which reads the folder again each time it opens.
+
+1. mod.json, exactly these keys ("settings" may be left out):
+{ "id": "<same as the folder: a-z 0-9 ->", "name": "<a short pet name>", "description": "<one sentence>", "api": 1,
+  "slot": "overlay", "pet": true, "width": 120, "height": 120,
+  "settings": [{ "key": "body", "type": "color", "label": "Body color", "default": "#86e3d0" }] }
+Write names, labels and aria-labels in the language I describe the pet in. width and height are the size at 100%, each 80 to 160; I can scale the pet from 50% to 300%. Settings are for this pet's own looks; types are toggle, select (options: [{ value, label }]), range (min, max, step, unit), color and text. K-code already gives every pet its size, how lively it is and naps, so do not add those.
+
+2. icon.svg (or icon.webp, icon.png), square, under 32 KB: the pet at rest, for the list.
+
+3. index.html, one page under 2 MB with inline style and script, no network, transparent background, exactly width x height, nothing cut off at the edges in any pose. Pictures may lie beside it: write mod-file:sheet.webp where a URL goes.
+
+K-code defines window.kcode before your script runs. One call gives the page its life: K-code decides which act plays and when, and does the dragging and the menu; every movement you see is yours to draw.
+<button id="pet" aria-label="..." style="all:unset"><svg>...</svg></button>
+kcode.pet(document.getElementById("pet"), {
+  show(name, frame) { document.documentElement.dataset.act = name; },
+  antics: ["<two to four small habits that fit this pet>"],
+});
+show() runs once each time the act changes, with its name. Draw idle until then.
+- idle, sleep: for minutes
+- think, explore (reading, searching), edit (changes a file), write (writes its answer), run (a command), delegate (hands work to another agent), work (anything else): from a second to minutes
+- needsYou (it must catch my eye) and failed: until I act
+- done: a celebration of 2.5 to 9 seconds
+- petted (I clicked it): 1.5 seconds
+- drag, dragLeft, dragRight: while I carry it, and the way it is carried
+- your antics: 1.6 seconds each, now and then while idle
+Every one of them needs its own pose or prop, so that I can tell them apart at a glance. Let each one loop, so that it can play for any time.
+For a sprite sheet pass acts too: acts: { idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 }, ... }; show() then gets each frame at its time, and rest is the pause before the act repeats.
+kcode.on("settings", (settings) => {}) runs at the start and on each change, with your settings by key.
+
+How it should look:
+- Unless I ask for pixel art, draw smooth shapes: inline SVG with gradients, soft shading, highlights and rounded outlines, like a sticker or a vinyl toy. Big head, big expressive eyes, small body, a clear silhouette on light and dark backgrounds.
+- Build it from grouped parts (body, head, ears, arms, eyes, mouth, props) and pose each act by moving parts, with squash and stretch, anticipation and overlap. Faces change with the act: eyes, brows, mouth, blush.
+- An original character, not one from a film, game or brand.
+- If you can make images, you may instead draw a transparent sprite sheet with the same character at the same size in every frame.
+
+How it should move:
+- Animate only transform and opacity, with CSS or element.animate, so it stays smooth. Move between poses in 200 to 400 ms, never with a jump.
+- A loop is fine while an act runs, if it is slow and small. idle and sleep breathe gently. Stop when document.hidden, and hold still under prefers-reduced-motion.
+
+Before you finish, look at it if you can. In a copy of the page, first set window.kcode = { on: (name, run) => name === "settings" && run({ <your defaults> }), pet: (element, { show }) => show("<act>", 0) }, render every act on a light and a dark background after its pose has settled, and fix whatever is ugly, cut off or hard to read.
+
+The pet I want: ${wish}`;
 }

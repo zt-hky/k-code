@@ -155,6 +155,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   revealWindow: () => ipcRenderer.invoke(IpcChannels.REVEAL_WINDOW_CHANNEL),
   allowThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_THREAD_POPOUT_CHANNEL, name),
   revealThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.REVEAL_THREAD_POPOUT_CHANNEL, name),
+  allowPetWindow: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_PET_WINDOW_CHANNEL, name),
+  placePetWindow: (name, place) =>
+    ipcRenderer.invoke(IpcChannels.PLACE_PET_WINDOW_CHANNEL, { name, place }),
   getPrimaryPasteEnabled: () => primaryPasteEnabled,
   getSystemLocale: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_SYSTEM_LOCALE_CHANNEL);
