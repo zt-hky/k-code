@@ -24,6 +24,68 @@ export type ModPermission = typeof ModPermission.Type;
 
 const ModSize = Schema.Int.check(Schema.isBetween({ minimum: 24, maximum: 640 }));
 
+const HexColor = Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/));
+const settingText = {
+  /** The name `kcode.settings` gives the value. */
+  key: Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/)),
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+  description: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(240))),
+};
+
+/** One thing the user can set. K-code draws the control, so every mod's settings look alike. */
+export const ModSetting = Schema.Union([
+  Schema.Struct({ ...settingText, type: Schema.Literal("toggle"), default: Schema.Boolean }),
+  Schema.Struct({
+    ...settingText,
+    type: Schema.Literal("select"),
+    options: Schema.Array(
+      Schema.Struct({
+        value: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+        label: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+      }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+    default: Schema.String,
+  }).check(
+    Schema.makeFilter(
+      (setting) =>
+        setting.options.some(({ value }) => value === setting.default) ||
+        `the default of "${setting.key}" is not one of its options`,
+    ),
+  ),
+  Schema.Struct({
+    ...settingText,
+    type: Schema.Literal("range"),
+    min: Schema.Finite,
+    max: Schema.Finite,
+    step: Schema.Finite.check(Schema.isGreaterThan(0)),
+    unit: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(8))),
+    default: Schema.Finite,
+  }).check(
+    Schema.makeFilter(
+      (setting) =>
+        (setting.min < setting.max &&
+          setting.default >= setting.min &&
+          setting.default <= setting.max) ||
+        `"${setting.key}" needs min < max and a default between them`,
+    ),
+  ),
+  Schema.Struct({ ...settingText, type: Schema.Literal("color"), default: HexColor }),
+  Schema.Struct({
+    ...settingText,
+    type: Schema.Literal("text"),
+    placeholder: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(60))),
+    default: Schema.String.check(Schema.isMaxLength(500)),
+  }),
+]);
+export type ModSetting = typeof ModSetting.Type;
+
+export const ModSettingValue = Schema.Union([Schema.Boolean, Schema.Finite, Schema.String]);
+export type ModSettingValue = typeof ModSettingValue.Type;
+
+/** What the user changed, by mod and setting. A setting left alone is absent and follows the mod. */
+export const SavedModSettings = Schema.Record(ModId, Schema.Record(Schema.String, ModSettingValue));
+export type SavedModSettings = typeof SavedModSettings.Type;
+
 /** `mod.json`, beside the `index.html` it describes. */
 export const ModManifest = Schema.Struct({
   id: ModId,
@@ -35,6 +97,16 @@ export const ModManifest = Schema.Struct({
   /** An overlay's size in pixels. */
   width: Schema.optionalKey(ModSize),
   height: Schema.optionalKey(ModSize),
+  settings: Schema.optionalKey(
+    Schema.Array(ModSetting).check(
+      Schema.isMaxLength(24),
+      Schema.makeFilter(
+        (settings) =>
+          new Set(settings.map(({ key }) => key)).size === settings.length ||
+          "two settings share a key",
+      ),
+    ),
+  ),
 });
 export type ModManifest = typeof ModManifest.Type;
 

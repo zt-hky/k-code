@@ -203,11 +203,11 @@ const pathIsTaken = (filePath: string): boolean => {
 
 /** Validates and reads one handle; rejects symlinked files, allows symlinked directories.
  * Uses non-blocking opens against FIFOs; Windows lacks these flags and checks symlinks with lstat. */
-export const readThemeFileGuarded = (
+export const readFileGuarded = (
   filePath: string,
   maxBytes: number,
   onMissing?: () => void,
-): string | null => {
+): Buffer | null => {
   let fd: number;
   try {
     if (NodeFS.constants.O_NOFOLLOW === undefined && NodeFS.lstatSync(filePath).isSymbolicLink()) {
@@ -233,13 +233,22 @@ export const readThemeFileGuarded = (
       if (read <= 0) break;
       offset += read;
     }
-    // Unlike Buffer#toString, TextDecoder drops a UTF-8 BOM, which JSON.parse rejects.
-    return new TextDecoder().decode(contents.subarray(0, offset));
+    return contents.subarray(0, offset);
   } catch {
     return null;
   } finally {
     NodeFS.closeSync(fd);
   }
+};
+
+export const readThemeFileGuarded = (
+  filePath: string,
+  maxBytes: number,
+  onMissing?: () => void,
+): string | null => {
+  const contents = readFileGuarded(filePath, maxBytes, onMissing);
+  // Unlike Buffer#toString, TextDecoder drops a UTF-8 BOM, which JSON.parse rejects.
+  return contents && new TextDecoder().decode(contents);
 };
 
 /**

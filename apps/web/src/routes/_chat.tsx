@@ -9,10 +9,14 @@ import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { ModLayer } from "../components/mods/ModLayer";
+import { usePrimaryEnvironmentId } from "../state/environments";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const threadRef = shownTarget?.kind === "server" ? shownTarget.threadRef : null;
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const modEnvironmentId = threadRef?.environmentId ?? primaryEnvironmentId;
   return (
     <>
       {shownTarget?.kind === "server" && !modalOpen ? (
@@ -26,8 +30,8 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
-      {shownTarget?.kind === "server" ? (
-        <ModLayer threadRef={shownTarget.threadRef} hidden={modalOpen} />
+      {modEnvironmentId ? (
+        <ModLayer environmentId={modEnvironmentId} threadRef={threadRef} hidden={modalOpen} />
       ) : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>
