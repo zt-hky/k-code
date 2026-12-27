@@ -251,19 +251,10 @@ function planWhim(plan: Tour): ReadonlyArray<Stop> {
     ];
   };
 
-  const whims = [
-    wander,
-    circleInTheAir,
-    lookAroundFromAbove,
-    dance,
-    chase,
-    readForFun,
-    swim,
-    splash,
-    snack,
-    snack,
-  ];
-  if (travel.by.includes("warp")) whims.push(playHideAndSeek);
+  const quiet = [wander, lookAroundFromAbove, readForFun, snack, snack];
+  const playful = [circleInTheAir, dance, chase, swim, splash];
+  if (travel.by.includes("warp")) playful.push(playHideAndSeek);
+  const whims = random() < 0.7 ? quiet : playful;
   return whims[Math.floor(random() * whims.length)]!();
 }
 
@@ -414,14 +405,14 @@ const FETCHED: Partial<Record<Errand, Stop["item"]>> = {
 };
 
 /**
- * The trip with its way back. Every stop lies where the pet may be. With several frames it often
- * does its errand in another one.
+ * The trip with its way back. Every stop lies where the pet may be. With several frames it
+ * sometimes does its errand in another one.
  */
 export function planTrip(errand: Errand, plan: TourPlan): ReadonlyArray<TripStop> {
   const { home, rooms, random } = plan;
   const own = roomAt(home, rooms);
   const others = errand === "home" ? [] : rooms.filter((room) => room !== own);
-  const goesOut = others.length > 0 && random() < 0.6;
+  const goesOut = others.length > 0 && random() < 0.35;
   const area = goesOut ? others[Math.floor(random() * others.length)]! : own;
   const base = goesOut
     ? { x: area.x + area.width * (0.15 + 0.7 * random()), y: area.y + area.height }

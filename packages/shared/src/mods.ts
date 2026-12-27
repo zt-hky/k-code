@@ -95,7 +95,7 @@ export const PET_HABITS = [
     key: "liveliness",
     type: "select",
     label: "Liveliness",
-    description: "How often it moves on its own while nothing happens.",
+    description: "How often it goes about, changes its look and fidgets.",
     options: [
       { value: "still", label: "Still" },
       { value: "calm", label: "Calm" },
@@ -379,13 +379,14 @@ const MOD_SDK = String.raw`(() => {
       });
     },
     pet(element, { show, acts = {}, antics = [], also = [], forms = {}, transform }) {
-      const NAP_MS = 90000, still = matchMedia("(prefers-reduced-motion:reduce)");
+      const NAP_MS = 90000, POSE_MS = 6000, still = matchMedia("(prefers-reduced-motion:reduce)");
       const PACE = { still: 0, calm: 2.5, normal: 1, lively: 0.4 };
       const act = (name) => ({ frames: [undefined], ms: [0], rest: 0, ...acts[name] });
       const pace = () => PACE[kcode.settings.liveliness] ?? 1;
       const knows = (act) => act in acts || also.includes(act);
       let name = "", frameTimer, brief = "", briefTimer, held = "", napping = false, napTimer, workedSince = 0, lastX = 0;
-      let form = "", nextForm = "", toolForm = "", formTimer, wearUntil = 0;
+      let pose = "", poseUntil = 0, poseTimer;
+      let form = "", nextForm = "", worn = "", formTimer, wearUntil = 0;
       const run = (next) => {
         if (next === name) return;
         name = next;
@@ -406,8 +407,14 @@ const MOD_SDK = String.raw`(() => {
         if (state && (state.status === "needsYou" || state.status === "failed")) return state.status;
         if (state && state.status === "working") {
           const { tool, activity } = state.agents[0] || {};
-          return tool && knows(tool) ? tool : activity || "think";
+          const next = tool && knows(tool) ? tool : activity || "think", left = poseUntil - Date.now();
+          clearTimeout(poseTimer);
+          // Tools that take turns every second must not make it twitch.
+          if (pose && next !== pose && left > 0) poseTimer = setTimeout(update, left);
+          else if (next !== pose) { pose = next; poseUntil = Date.now() + POSE_MS; }
+          return pose;
         }
+        pose = "";
         return napping ? "sleep" : "idle";
       };
       // A pet that draws no gait of its own runs, on a wall as on the floor.
@@ -431,16 +438,18 @@ const MOD_SDK = String.raw`(() => {
           cloud.animate([{ transform: at(0.2, 0.4), opacity: 0 }, { transform: at(0.7, 1), opacity: 1, offset: 0.3 }, { transform: at(1.2, 0.5), opacity: 0 }], { duration: 520, easing: "ease-out", fill: "both" }).finished.then(() => cloud.remove(), () => cloud.remove());
         }
       };
-      // Thinking and writing between two tools keep the form of the last one.
+      const oneOf = (list) => list[Math.floor(Math.random() * list.length)] ?? "";
+      // It wears one form for minutes, whatever tools come, and through short breaks between runs.
       const change = () => {
-        const { status, agents } = kcode.state, { tool, activity } = agents[0] || {};
-        toolForm = status === "working" ? forms[tool] ?? forms[activity] ?? toolForm : "";
-        const choice = [].concat(kcode.settings.forms === false ? "" : forms[kcode.motion.ride] ?? toolForm);
-        // Of several it wears one for a while, then another.
-        if (choice.includes(nextForm) && (choice.length < 2 || Date.now() < wearUntil)) return;
-        const others = choice.filter((other) => other !== nextForm);
-        const next = others[Math.floor(Math.random() * others.length)] ?? "";
-        wearUntil = Date.now() + 40000 + Math.random() * 40000;
+        const { status, agents } = kcode.state, { tool, activity } = agents[0] || {}, may = kcode.settings.forms !== false;
+        const fits = [].concat(forms[tool] ?? forms[activity] ?? []), ride = [].concat(forms[kcode.motion.ride] ?? []);
+        if (status === "working" && fits.length && !fits.includes(worn) && (!worn || Date.now() > wearUntil)) {
+          worn = oneOf(fits);
+          wearUntil = Date.now() + (180000 + Math.random() * 120000) * (pace() || 1);
+        }
+        const works = status === "working" || status === "needsYou";
+        const next = !may ? "" : ride.length ? (ride.includes(nextForm) ? nextForm : oneOf(ride)) : works ? worn : "";
+        if (next === nextForm) return;
         nextForm = next;
         clearTimeout(formTimer);
         if (next === form) return;
@@ -451,7 +460,7 @@ const MOD_SDK = String.raw`(() => {
             document.documentElement.dataset.form = form;
             transform?.(form);
           }, still.matches ? 0 : 140);
-        }, form && next ? 1600 : 400);
+        }, !may || ride.length ? 400 : next ? (form ? 1600 : 6000) : form === worn ? 20000 : 1600);
       };
       const briefly = (next, ms) => {
         clearTimeout(briefTimer);
@@ -473,7 +482,7 @@ const MOD_SDK = String.raw`(() => {
           briefly(next, total ? total * (ms.length < 4 ? 2 : 1) : 1600);
         }
         plan();
-      }, (7000 + Math.random() * 11000) * (pace() || 1));
+      }, (20000 + Math.random() * 30000) * (pace() || 1));
       ready.then(() => {
         stir();
         plan();
@@ -688,7 +697,7 @@ Optional acts, better than the plain ones: name those you draw in also: ["walk",
 - walk, fly, climb, jump: K-code moves the pet over the screen, to files, the terminal and the web; you draw how it moves on the spot. kcode.motion = { gait, facing: "left" | "right", up, carrying, ride } says where it heads; on a climb, facing is the side of the wall. Without them the pet uses dragLeft and dragRight.
 - ride: it sits in a vehicle or swims, which K-code draws around it; ride names which. Without it the pet keeps still.
 - read, search, web, edit, terminal, test, git, agent: the tool in use, more exact than explore, run and delegate.
-Forms: the pet may turn into something for a tool. Pass forms: { read: ["glasses", "detective"], search: "detective", terminal: ["robot", "hacker"], test: "robot", git: "robot", web: "astronaut", edit: ["painter", "wizard"], agent: "captain", ring: "swimmer", pool: "swimmer" }, with names and looks that fit this pet: glasses, a hat, other clothes or a whole new body. Of a list K-code picks one at random and changes it now and then. ring and pool are when it swims; the names of the vehicles below work too. K-code picks the moment, hides the change behind a puff and sets <html data-form="...">, empty for its usual self; you draw each form in CSS, in every act, fixed to the head or body so that it moves along. Five to ten forms are plenty.
+Forms: the pet may turn into something for a tool. Pass forms: { read: ["glasses", "detective"], search: "detective", terminal: ["robot", "hacker"], test: "robot", git: "robot", web: "astronaut", edit: ["painter", "wizard"], agent: "captain", ring: "swimmer", pool: "swimmer" }, with names and looks that fit this pet: glasses, a hat, other clothes or a whole new body. Of a list K-code picks one at random. It wears that for a few minutes, also while the tools change. ring and pool are when it swims; the names of the vehicles below work too. K-code picks the moment, hides the change behind a puff and sets <html data-form="...">, empty for its usual self; you draw each form in CSS, in every act, fixed to the head or body so that it moves along. Five to ten forms are plenty.
 For a sprite sheet pass acts too: acts: { idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 }, ... }; show() then gets each frame at its time, and rest is the pause before the act repeats.
 kcode.on("settings", (settings) => {}) runs at the start and on each change, with your settings by key.
 

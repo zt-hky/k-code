@@ -46,7 +46,7 @@ export interface Way {
 }
 
 const JUMP_REACH = 200;
-const HALF_TURN_MS = 1300;
+const HALF_TURN_MS = 1700;
 const HOP = 64;
 /** Shorter ways are not worth a take-off. */
 const NEAR = 130;
@@ -67,18 +67,27 @@ const haul = (t: number, pulls: number) => {
 const isVehicle = (by: TravelMode): by is TravelMode & VehicleName =>
   by !== "walk" && by !== "hop" && by !== "fly" && by !== "warp";
 
-/** Takes one of the pet's ways, and not the last one again if there is another. */
+const isOnFoot = (by: TravelMode) => by === "walk" || by === "hop";
+
+/** The way of a whole trip: every other time on foot, else not by the last vehicle again. */
 export function chooseWay(
   by: ReadonlyArray<TravelMode>,
-  distance: number,
   last: TravelMode | null,
   random: () => number,
 ): Way {
   const flair = random();
-  const fits = by.filter((mode) => (mode === "walk" || mode === "hop") === distance < NEAR);
-  const fresh = fits.filter((mode) => mode !== last);
-  const choices = fresh.length > 0 ? fresh : fits.length > 0 ? fits : by;
-  return { by: choices[Math.floor(random() * choices.length)] ?? "walk", flair };
+  const airy = by.filter((mode) => !isOnFoot(mode));
+  if (airy.length === 0 || (by.includes("walk") && random() < 0.5)) return { by: "walk", flair };
+  const fresh = airy.filter((mode) => mode !== last);
+  const choices = fresh.length > 0 ? fresh : airy;
+  return { by: choices[Math.floor(random() * choices.length)]!, flair };
+}
+
+/** A few steps are not worth the vehicle. */
+export function wayFor(distance: number, by: ReadonlyArray<TravelMode>, way: Way): Way {
+  if (distance >= NEAR) return way;
+  const onFoot = by.filter(isOnFoot);
+  return { ...way, by: onFoot[Math.floor(way.flair * onFoot.length)] ?? way.by };
 }
 
 export const contains = ({ x, y, width, height }: PetArea, spot: Spot) =>
@@ -241,7 +250,7 @@ export function planLegs(
       {
         ...(vehicle ? { ride: vehicle } : {}),
         motion: vehicle ? { ...motion("ride"), ride: vehicle } : motion("fly"),
-        ms: between(700, 500 + distance * pace, 4200),
+        ms: between(900, 600 + distance * pace * 1.3, 6000),
         at: (progress) => {
           const t = ease(progress);
           const { x, y } = bend(t);
@@ -260,7 +269,7 @@ export function planLegs(
     return [
       {
         motion: motion("jump"),
-        ms: hops * 380,
+        ms: hops * 440,
         at: (t) => {
           const part = (t * hops) % 1;
           return {
@@ -288,7 +297,7 @@ export function planLegs(
     return {
       motion: motion("walk"),
       // Sometimes it strolls, sometimes it is in a hurry.
-      ms: between(250, Math.abs(dx) / (0.17 + 0.2 * way.flair), 6000),
+      ms: between(250, Math.abs(dx) / (0.13 + 0.14 * way.flair), 9000),
       at: (progress) => ({ x: from.x + dx * glide(progress), y }),
     };
   }

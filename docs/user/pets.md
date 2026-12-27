@@ -17,7 +17,7 @@ Turn on **Settings → Pets → Show a pet** and choose one below it. There is o
 - **Breaks:** now and then it drinks a bubble tea, dances, reads, chases a firefly, swims with a ring or jumps into a pool. When a run takes long it gets tired and needs a coffee.
 - **Transforms:** some pets change their look with the tool: glasses for reading, a hard hat for the terminal, or a new body.
 
-The pet moves for a moment and then rests, so it uses little power. It stays put when **Liveliness** is **Still** or your system reduces motion.
+The pet mostly works at its place and goes out about once a minute while the agent works, less often when nothing happens. It keeps a look for a few minutes. **Liveliness** sets how often all of this happens: **Calm** for less, **Lively** for a pet that hardly sits still. It stays put when that is **Still** or your system reduces motion.
 
 ## Frames to stay in
 

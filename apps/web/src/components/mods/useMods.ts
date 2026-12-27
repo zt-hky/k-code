@@ -101,8 +101,8 @@ const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
   Size: msg("Size"),
   Color: msg("Color"),
   Liveliness: msg("Liveliness"),
-  "How often it moves on its own while nothing happens.": msg(
-    "How often it moves on its own while nothing happens.",
+  "How often it goes about, changes its look and fidgets.": msg(
+    "How often it goes about, changes its look and fidgets.",
   ),
   Still: msg({ context: "how lively a pet is: it never moves on its own" })`Still`,
   Calm: msg({ context: "how lively a pet is" })`Calm`,

@@ -35,19 +35,25 @@ import {
   type Spot,
   type TravelMode,
   warpLegs,
+  type Way,
+  wayFor,
 } from "./petPath";
 import type { ItemName, PetMood } from "./petSceneArt";
 
 /** 30 steps a second, and only while it is on its way. */
 const STEP_MS = 33;
-const SETTLE_MS = 600;
-/** Between two trips it works at home, so that a busy agent does not keep it running. */
-const DESK_MS = 6_000;
+/** How long the things beside it stay before those of the next tool take their place. */
+const DESK_MS = 10_000;
 const AFTER_DRAG_MS = 12_000;
 const BUSY_MS = 800;
 const LONG_RUN_MS = 5 * 60_000;
-const BREAKS = 0.3;
-const PACES: Readonly<Record<string, number>> = { calm: 2, normal: 1, lively: 0.5 };
+/** How long after the agent begins it goes out for the first time. */
+const FIRST_TRIP_MS = 8_000;
+const LEAST_REST_MS = 25_000;
+const BREAKS = 0.2;
+const PACES: Readonly<Record<string, number>> = { calm: 2.5, normal: 1, lively: 0.3 };
+
+const isOff = (errand: Errand) => errand === "home" || errand === "stroll";
 
 const REST: ModMotion = { gait: "rest", facing: "right", up: false, carrying: false };
 
@@ -90,20 +96,27 @@ interface Wanderer {
   readonly stop: () => void;
 }
 
-function createWanderer(walker: Walker): Wanderer {
+/**
+ * Most of the time the pet works at its place, whatever the agent does. It goes out once in a
+ * while, by one way there and back, so that it is no strain to have in view all day.
+ */
+export function createWanderer(walker: Walker): Wanderer {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let deskTimer: ReturnType<typeof setTimeout> | undefined;
   let errand: Errand = "home";
   /** The last tool it has not gone out for. Most are done before it could get there. */
   let missed: Errand | null = null;
   /** What it went out for last. */
   let trip: Errand = "home";
-  let atDeskUntil = 0;
+  let deskUntil = 0;
+  let cameHomeAt = -Infinity;
   let travels = true;
   let since = 0;
   let pace = 1;
-  let phase: "still" | "leaving" | "touring" = "still";
+  let phase: "still" | "held" | "touring" = "still";
   let calledHome = false;
-  let lastWay: TravelMode | null = null;
+  let way: Way = { by: "walk", flair: 0.5 };
+  let lastRide: TravelMode | null = null;
   let settledIn = "";
 
   const wait = (ms: number, run: () => void) => {
@@ -115,25 +128,40 @@ function createWanderer(walker: Walker): Wanderer {
   const planNow = (): TourPlan => {
     const plan = walker.plan();
     const home = within(plan.home, roomAt(plan.home, plan.rooms));
-    const works = errand !== "home" && errand !== "stroll";
-    const tired = works && performance.now() - since > LONG_RUN_MS;
+    const tired = !isOff(errand) && performance.now() - since > LONG_RUN_MS;
     return { ...plan, home, tired, random: Math.random };
   };
   const show = (trip: Omit<PetTrip, "crew">) => walker.show({ ...trip, crew: crewSpot(planNow()) });
   const work = (tool: Errand) =>
     show({ ...AT_REST, scene: isTool(tool) ? deskFor(tool, planNow()) : null });
 
+  /** Puts out the things of a tool. Thinking about what it just read, it keeps the book open. */
+  const furnish = (next: Errand) => {
+    clearTimeout(deskTimer);
+    if (isOff(next)) return work(next);
+    if (!isTool(next)) return;
+    const left = deskUntil - performance.now();
+    if (left > 0) {
+      deskTimer = setTimeout(() => furnish(next), left);
+      return;
+    }
+    work(next);
+    deskUntil = performance.now() + DESK_MS;
+  };
+
   const start = () => {
     // Even in the middle of the work it sometimes takes a break.
-    const own = errand !== "home" && Math.random() < BREAKS ? "stroll" : errand;
-    const next = travels ? (missed ?? own) : "home";
+    const next = Math.random() < BREAKS ? "stroll" : (missed ?? errand);
     missed = null;
     goOut(next);
   };
   const goOut = (next: Errand) => {
+    clearTimeout(deskTimer);
     calledHome = false;
     phase = "touring";
     trip = next;
+    way = chooseWay(walker.plan().travel.by, lastRide, Math.random);
+    if (way.by !== "walk") lastRide = way.by;
     follow(planTrip(next, planNow()));
   };
   /** Goes back to its place when it is not there. False when it is. */
@@ -154,13 +182,9 @@ function createWanderer(walker: Walker): Wanderer {
   const legsTo = (stop: TripStop): ReadonlyArray<Leg> => {
     const from = walker.at();
     if (!contains(stop.area, from)) return warpLegs(from, stop);
-    const { by } = walker.plan().travel;
+    if (stop.by) return planLegs(from, stop, { by: stop.by, flair: Math.random() });
     const reach = stop.orbit ? Infinity : Math.hypot(stop.x - from.x, stop.y - from.y);
-    const way = stop.by
-      ? { by: stop.by, flair: Math.random() }
-      : chooseWay(by, reach, lastWay, Math.random);
-    if (stop.by === undefined) lastWay = way.by;
-    return planLegs(from, stop, way);
+    return planLegs(from, stop, wayFor(reach, walker.plan().travel.by, way));
   };
 
   const follow = ([stop, ...later]: ReadonlyArray<TripStop>) => {
@@ -183,7 +207,7 @@ function createWanderer(walker: Walker): Wanderer {
               : REST;
         const reached = scene && { ...scene, step: arrived ?? -1 };
         show({ ...AT_REST, motion, item, mood, scene: reached, ride: sits ?? null });
-        return wait(stop.pause, () => (calledHome ? start() : follow(later)));
+        return wait(stop.pause, () => (calledHome ? goOut("home") : follow(later)));
       }
       const { ride = null, warp = null } = leg;
       show({ motion: leg.motion, item, scene, ride, warp, mood: null });
@@ -199,34 +223,37 @@ function createWanderer(walker: Walker): Wanderer {
     go(0);
   };
 
-  /** Rests at home until the next trip. Rests grow longer in a long run, and vary like habits do. */
+  /** Rests grow longer in a long run, and vary like habits do. */
+  const aRest = () => {
+    const long = performance.now() - since > LONG_RUN_MS;
+    const mean = isOff(errand) ? 120_000 : long ? 90_000 : 50_000;
+    return (0.5 + Math.min(-Math.log(1 - Math.random()), 2)) * mean * pace;
+  };
+  const rest = (ms: number) => {
+    clearTimeout(timer);
+    if (errand !== "home" && travels) wait(ms, start);
+  };
   const settle = () => {
     phase = "still";
+    cameHomeAt = performance.now();
     // It opens what it brought, whatever the agent does by now.
-    const brought = fetches(trip) && errand !== "home" && errand !== "stroll";
-    work(brought ? trip : errand);
+    work(fetches(trip) && !isOff(errand) ? trip : errand);
     trip = "home";
-    if (errand === "home" || !travels) return;
-    atDeskUntil = performance.now() + DESK_MS;
-    if (missed !== null) return leave();
-    const long = performance.now() - since > LONG_RUN_MS;
-    const mean = errand === "stroll" ? 40_000 * pace : long ? 25_000 : 8_000;
-    const rest = Math.max(0.3, Math.min(-Math.log(1 - Math.random()), 2.5)) * mean;
-    wait(rest, start);
-  };
-  const leave = () => {
-    phase = "leaving";
-    wait(Math.max(SETTLE_MS, atDeskUntil - performance.now()), start);
+    deskUntil = performance.now() + DESK_MS;
+    if (isTool(errand)) furnish(errand);
+    rest(aRest());
   };
 
   return {
     set(next, nextPace, nextTravels) {
+      const changed = nextPace !== pace || nextTravels !== travels;
+      if (next === errand && !changed) return;
       pace = nextPace;
-      if (next === errand && nextTravels === travels) return;
       travels = nextTravels;
-      if (errand === "stroll" || errand === "home") since = performance.now();
+      const off = isOff(next);
+      const begins = isOff(errand) && !off;
+      if (isOff(errand)) since = performance.now();
       errand = next;
-      const off = next === "stroll" || next === "home";
       if (off) missed = null;
       else if (isTool(next) && (missed === null || fetches(next) || !fetches(missed)))
         missed = next;
@@ -234,15 +261,16 @@ function createWanderer(walker: Walker): Wanderer {
         calledHome = off || !travels;
         return;
       }
-      if (off || !travels) return settle();
-      // Thinking about what it just read, it keeps the book open.
-      const left = atDeskUntil - performance.now();
-      if (left <= 0) show(AT_REST);
-      else if (isTool(next) && left < DESK_MS / 2) work(next);
-      if (phase === "still") leave();
+      if (phase === "held") return;
+      furnish(next);
+      if (begins) {
+        const rested = performance.now() - cameHomeAt;
+        rest(Math.max(FIRST_TRIP_MS, LEAST_REST_MS * pace - rested));
+      } else if (off || changed) rest(aRest());
     },
     halt() {
-      phase = "leaving";
+      phase = "held";
+      clearTimeout(deskTimer);
       walker.show({ ...AT_REST, crew: null });
       const comeBack = () => {
         if (walker.busy()) return wait(BUSY_MS, comeBack);
@@ -259,7 +287,10 @@ function createWanderer(walker: Walker): Wanderer {
       // Its helpers move along with the edges of the screen, and must be there from the start.
       else if (!returnHome() && phase === "still") work(errand);
     },
-    stop: () => clearTimeout(timer),
+    stop() {
+      clearTimeout(timer);
+      clearTimeout(deskTimer);
+    },
   };
 }
 
