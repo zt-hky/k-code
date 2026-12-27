@@ -2,25 +2,21 @@
 
 A mod is a small page that lives inside K-code and reacts to your agents. Turn mods on and off in **Settings → Mods**.
 
-K-code comes with five:
+K-code comes with three:
 
 - **Agent stage** shows the open thread's agents at work. The thread's own agent walks to the shelf when it reads, to the bench when it edits and to the screen when it runs a command. Each subagent gets a desk, and a parcel travels when work is handed over or comes back. Select a subagent to open its thread.
 - **Bug jump** is a one-button game. It pauses by itself when the agent needs you.
-- **Pet** is a small octopus that floats over the app.
-- **Pixel pets** is a choice of 29 animated companions. Yours types while the agent works, hops with a "!" when you are needed and naps when the thread stays quiet.
 - **Sounds** plays a soft chime when the open thread finishes, needs you or fails.
 
-Drag a floating mod anywhere, or by the handle that shows when you point at it. With the handle focused, the arrow keys move it.
+[Pets](./pets.md) are mods too, and have a settings page of their own.
 
-The settings button beside a mod that is on opens its settings, such as size, character, color or volume. A floating mod has the same button next to its handle. Changes show at once and stay on this device.
+Drag a floating mod anywhere, and point at it to pull its corner and resize it. Right-click it for its settings or to turn it off.
+
+The settings button beside a mod that is on opens its settings, such as color or volume. Changes show at once and stay on this device.
 
 Agent stage and Bug jump open as a **Mods** tab beside the chat. Choose **Open mods** in the command palette. Mods run on web and desktop, not in the phone apps.
 
 If a mod gets in the way, turn on **Pause all mods**. It stops them and remembers which were on.
-
-## Add a Codex pet
-
-Pets made for Codex work as they are. Put the pet's folder, with its `pet.json` and its `spritesheet.webp` or `.png`, in the mods folder shown under **Settings → Mods**, then choose **Reload**. The folder's name may use only a-z, 0-9 and hyphens. Pets whose sheet has the 16 extra looks watch your pointer.
 
 ## Make your own
 
@@ -89,12 +85,13 @@ Put the files beside `index.html` and write `mod-file:cat.webp` where a URL woul
 - `kcode.on("status", (status, previous) => {})` runs when the open thread becomes `idle`, `working`, `needsYou` or `failed`.
 - `kcode.on("theme", ({ appearance, locale }) => {})` runs at once and when the theme changes.
 - `kcode.on("settings", (settings, previous) => {})` runs at once and when the user changes a setting. `kcode.settings` holds the current values.
-- `kcode.draggable(element, { lift, drag, drop })` lets the user drag a floating mod by that element. The three functions are optional and also run when K-code's own handle is used.
+- `kcode.draggable(element, { lift, drag, drop })` lets the user drag a floating mod by that element. The three functions are optional. Without this call the whole page drags the mod.
+- `kcode.pet(element, { show, acts, antics })` makes the page a [pet](./pets.md#make-one-by-hand).
 - `kcode.storage.get(key, fallback)` and `kcode.storage.set(key, value)` keep up to 64 KB of JSON on this device.
 - `kcode.insert(text)` puts text in the message box and never sends it. Needs `"composer"` in `permissions`.
 - `kcode.openAgent(id)` opens a subagent's thread.
 
-`state` holds `status`, `steps`, `startedAt`, `thread` and `agents`. The first agent is the thread's own; the rest are its subagents. Each has `id`, `parentId`, `status` and `activity`: `think`, `explore`, `edit`, `run`, `delegate`, `write` or `work`. With `"labels"` in `permissions` an agent also has a `name` and its current `step`.
+`state` holds `status`, `steps`, `startedAt`, `thread` and `agents`. The first agent is the thread's own; the rest are its subagents. Each has `id`, `parentId`, `status` and `activity`: `think`, `explore`, `edit`, `run`, `delegate`, `write` or `work`. `tool` is more exact where it is known: `read`, `search`, `web`, `edit`, `terminal`, `test`, `git` or `agent`, else `null`. With `"labels"` in `permissions` an agent also has a `name` and its current `step`.
 
 ## What a mod can and cannot do
 

@@ -10,7 +10,7 @@ The activity log shows what an agent is doing during a turn—shell commands, fi
 
 ## Choose a reply style
 
-Chat draws what an agent did under the time each turn took: what the agent said it was doing, then the steps it ran, each with its duration. Click a step for its details, or the time for the full log. **Settings → Chat → Reply style** (web and desktop) or **Settings → Appearance → Reply style** (mobile) changes the look:
+Chat draws what an agent did under the time each turn took: what the agent said it was doing, then the steps it ran, each with its duration. Click a step for its details, or the time for the full log. While the agent works, finished steps are drawn the same way below what it said, with the running call under them. **Settings → Chat → Reply style** (web and desktop) or **Settings → Appearance → Reply style** (mobile) changes the look:
 
 - **Timeline** joins the phases of the work with a line.
 - **Cards** frames each edit, subagent, and failure.

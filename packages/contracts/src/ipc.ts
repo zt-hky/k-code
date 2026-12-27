@@ -37,6 +37,46 @@ export interface ContextMenuItem<T extends string = string> {
   children?: readonly ContextMenuItem<T>[];
 }
 
+export const PetWindowPoint = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
+export type PetWindowPoint = typeof PetWindowPoint.Type;
+
+/** The pet window's size in the page's pixels, and its corner on the screen once it has one. */
+export const PetWindowPlace = Schema.Struct({
+  width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+  height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+  at: Schema.optionalKey(PetWindowPoint),
+  /** Covers the screen that `at` is on, except for the menu bar. */
+  fill: Schema.optionalKey(Schema.Boolean),
+  /** The window only shows something, so clicks go to what lies below it. */
+  through: Schema.optionalKey(Schema.Boolean),
+  /** The window of the pet's thought bubble, while it shows one. */
+  bubble: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String,
+      width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+      height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+    }),
+  ),
+});
+export type PetWindowPlace = typeof PetWindowPlace.Type;
+
+const PetScreen = Schema.Struct({
+  x: Schema.Finite,
+  y: Schema.Finite,
+  width: Schema.Finite,
+  height: Schema.Finite,
+});
+export const PetWindowLanding = Schema.Struct({
+  at: PetWindowPoint,
+  /** The part of that screen the pet may be on. */
+  screen: PetScreen,
+  /** The same of every screen there is now. */
+  screens: Schema.Array(PetScreen),
+  /** On which side of the pet the bubble fits, and where along its width the pet stands, 0 to 1. */
+  bubble: Schema.NullOr(Schema.Struct({ below: Schema.Boolean, lean: Schema.Finite })),
+});
+export type PetWindowLanding = typeof PetWindowLanding.Type;
+
 export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
@@ -1221,6 +1261,13 @@ export interface DesktopBridge {
    */
   allowThreadPopout: (name: string) => Promise<void>;
   revealThreadPopout: (name: string) => Promise<void>;
+  /**
+   * Lets the next `window.open("about:blank", name)` through as a small see-through window above
+   * all apps. False where a window cannot place itself, as on Wayland.
+   */
+  allowPetWindow: (name: string) => Promise<boolean>;
+  /** Moves, sizes and shows that window. Resolves with where it is; null once it is gone. */
+  placePetWindow: (name: string, place: PetWindowPlace) => Promise<PetWindowLanding | null>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

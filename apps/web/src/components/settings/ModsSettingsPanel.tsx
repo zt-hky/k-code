@@ -1,19 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type {
-  InstalledMod,
-  ModPermission,
-  ModSetting,
-  ModSettingValue,
-  ModSlot,
-} from "@t3tools/contracts/mods";
-import {
-  modAuthoringPrompt,
-  type ModAgent,
-  type ModState,
-  OVERLAY_SIZE,
-  overlayScale,
-  resolveModSettings,
-} from "@t3tools/shared/mods";
+import type { InstalledMod, ModPermission, ModSlot } from "@t3tools/contracts/mods";
+import { modAuthoringPrompt, OVERLAY_SIZE } from "@t3tools/shared/mods";
 import { type Msg, msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon, RefreshCwIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
@@ -21,16 +8,11 @@ import { useState } from "react";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
-import { ModFrame } from "../mods/ModFrame";
-import { isModEnabled, useModCopy, useModSettingCopy, useModsList } from "../mods/useMods";
+import { isModEnabled, useModCopy, useModsList } from "../mods/useMods";
 import { Button } from "../ui/button";
-import { DraftInput } from "../ui/draft-input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { ColorPick, SettingSlider } from "./settingControls";
+import { ModPreview, ModSettingRows } from "./modSettingControls";
 import {
-  SettingResetButton,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
@@ -54,6 +36,7 @@ export function ModsSettingsPanel() {
   const paused = useClientSettings((settings) => settings.modsPaused);
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const { mods = [], problems = [], modsDir } = list.data ?? {};
+  const others = mods.filter(({ manifest }) => !manifest.pet);
   return (
     <SettingsPageContainer>
       <SettingsSection
@@ -66,7 +49,7 @@ export function ModsSettingsPanel() {
           </Button>
         }
       >
-        {mods.map((mod) => (
+        {others.map((mod) => (
           <ModRow key={mod.manifest.id} mod={mod} environmentId={environmentId} />
         ))}
         {problems.map(({ folder, problem }) => (
@@ -169,195 +152,9 @@ function ModRow({
           {environmentId !== null && slot !== "panel" ? (
             <ModPreview key={mod.revision} mod={mod} environmentId={environmentId} />
           ) : null}
-          <ModSettingRows mod={mod} settings={settings} />
+          <ModSettingRows storeId={id} settings={settings} />
         </div>
       ) : null}
     </SettingsRow>
   );
-}
-
-const PREVIEW_AGENT: ModAgent = { id: "main", parentId: null, status: "working", activity: "edit" };
-const PREVIEW_AGENTS: Record<ModState["status"], ReadonlyArray<ModAgent>> = {
-  idle: [],
-  working: [
-    PREVIEW_AGENT,
-    { id: "helper", parentId: "main", status: "working", activity: "explore" },
-  ],
-  needsYou: [{ ...PREVIEW_AGENT, status: "waiting", activity: null }],
-  failed: [{ ...PREVIEW_AGENT, status: "failed", activity: null }],
-};
-
-/** Settings cover the app, so the mod runs here too; the buttons play a thread for it. */
-function ModPreview({
-  mod,
-  environmentId,
-}: {
-  readonly mod: InstalledMod;
-  readonly environmentId: EnvironmentId;
-}) {
-  const gt = useGT();
-  const { id, slot, width = 96, height = 96 } = mod.manifest;
-  const [status, setStatus] = useState<ModState["status"]>("idle");
-  const scale = useClientSettings((settings) => overlayScale(settings.modSettings[id]));
-  const frame = (
-    <ModFrame
-      mod={mod}
-      environmentId={environmentId}
-      threadRef={null}
-      previewState={{
-        status,
-        agents: PREVIEW_AGENTS[status],
-        steps: 0,
-        startedAt: null,
-        thread: "preview",
-      }}
-      className="size-full border-0 bg-transparent"
-    />
-  );
-  return (
-    <SettingsRow
-      title={gt`Preview`}
-      control={
-        <ToggleGroup
-          aria-label={gt`Preview`}
-          variant="segmented"
-          value={[status]}
-          onValueChange={([next]) => next && setStatus(next as ModState["status"])}
-        >
-          <Toggle value="idle">{gt`Idle`}</Toggle>
-          <Toggle value="working">{gt`Working`}</Toggle>
-          <Toggle value="needsYou">{gt`Needs you`}</Toggle>
-          <Toggle value="failed">{gt`Failed`}</Toggle>
-        </ToggleGroup>
-      }
-    >
-      {slot === "overlay" ? (
-        <div className="flex justify-center overflow-hidden py-3">
-          <div style={{ width: width * scale, height: height * scale }}>
-            <div
-              className="origin-top-left"
-              style={{ width, height, transform: `scale(${scale})` }}
-            >
-              {frame}
-            </div>
-          </div>
-        </div>
-      ) : (
-        frame
-      )}
-    </SettingsRow>
-  );
-}
-
-function ModSettingRows({
-  mod: { manifest },
-  settings,
-}: {
-  readonly mod: InstalledMod;
-  readonly settings: ReadonlyArray<ModSetting>;
-}) {
-  const gt = useGT();
-  const copy = useModSettingCopy();
-  const all = useClientSettings((client) => client.modSettings);
-  const saved = all[manifest.id] ?? {};
-  const values = resolveModSettings({ ...manifest, settings }, saved);
-  /** A value back at its default is forgotten, so it follows the mod when that changes. */
-  const change = (setting: ModSetting, value: ModSettingValue) => {
-    const others = Object.entries(saved).filter(([key]) => key !== setting.key);
-    const next = value === setting.default ? others : [...others, [setting.key, value] as const];
-    void updateClientSettings({
-      modSettings: { ...all, [manifest.id]: Object.fromEntries(next) },
-    });
-  };
-  return settings.map((setting) => {
-    const label = copy(setting.label);
-    return (
-      <SettingsRow
-        key={setting.key}
-        title={label}
-        description={setting.description && copy(setting.description)}
-        resetAction={
-          values[setting.key] === setting.default ? null : (
-            <SettingResetButton
-              ariaLabel={gt`Reset ${label} to default`}
-              onClick={() => change(setting, setting.default)}
-            />
-          )
-        }
-        control={
-          <ModSettingControl
-            id={`mod-${manifest.id}-${setting.key}`}
-            label={label}
-            setting={setting}
-            value={values[setting.key]!}
-            onChange={(value) => change(setting, value)}
-          />
-        }
-      />
-    );
-  });
-}
-
-function ModSettingControl({
-  id,
-  label,
-  setting,
-  value,
-  onChange,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly setting: ModSetting;
-  readonly value: ModSettingValue;
-  readonly onChange: (value: ModSettingValue) => void;
-}) {
-  switch (setting.type) {
-    case "toggle":
-      return <Switch aria-label={label} checked={value === true} onCheckedChange={onChange} />;
-    case "select":
-      return (
-        <Select
-          items={setting.options}
-          value={String(value)}
-          onValueChange={(next) => next !== null && onChange(next)}
-        >
-          <SelectTrigger size="sm" aria-label={label}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {setting.options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      );
-    case "range":
-      return (
-        <SettingSlider
-          id={id}
-          label={label}
-          value={Number(value)}
-          min={setting.min}
-          max={setting.max}
-          step={setting.step}
-          unit={setting.unit ?? ""}
-          onChange={onChange}
-        />
-      );
-    case "color":
-      return <ColorPick label={label} value={String(value)} onChange={onChange} />;
-    case "text":
-      return (
-        <DraftInput
-          size="sm"
-          aria-label={label}
-          maxLength={500}
-          placeholder={setting.placeholder}
-          value={String(value)}
-          onCommit={onChange}
-        />
-      );
-  }
 }

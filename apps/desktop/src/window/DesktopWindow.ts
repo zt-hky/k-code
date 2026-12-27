@@ -13,7 +13,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-import type { DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
+import type {
+  DesktopSnapShotEvent,
+  PetWindowLanding,
+  PetWindowPlace,
+} from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 
@@ -52,6 +56,8 @@ import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
+import { isWaylandSession } from "../snapShot/snapShot.ts";
+import { PET_WINDOW_OPTIONS, placePetWindow, showPetWindow } from "./PetWindow.ts";
 import * as WslImagePaste from "./WslImagePaste.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
 import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
@@ -169,6 +175,12 @@ export class DesktopWindow extends Context.Service<
     readonly revealThreadPopout: (name: string) => Effect.Effect<void>;
     /** The open thread pop-out window that was admitted under `name`. */
     readonly threadPopout: (name: string) => Effect.Effect<Option.Option<Electron.BrowserWindow>>;
+    /** Lets the app's next `window.open("about:blank", name)` become the pet's window. */
+    readonly allowPetWindow: (name: string) => Effect.Effect<boolean>;
+    readonly placePetWindow: (
+      name: string,
+      place: PetWindowPlace,
+    ) => Effect.Effect<PetWindowLanding | null>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
@@ -533,6 +545,16 @@ export const make = Effect.gen(function* () {
   // process and state. One IPC call from the app's top frame buys one window with that name.
   const allowedThreadPopoutNames = new Set<string>();
   const threadPopouts = new Map<string, Electron.BrowserWindow>();
+  // The pet's window is drawn by the main page in the same way.
+  const allowedPetWindowNames = new Set<string>();
+  const petWindows = new Map<
+    string,
+    { readonly window: Electron.BrowserWindow; place: PetWindowPlace | null }
+  >();
+  const bubbleOf = (place: PetWindowPlace) => {
+    const bubble = place.bubble && petWindows.get(place.bubble.name)?.window;
+    return bubble?.isDestroyed() ? undefined : bubble;
+  };
   // The theme as of the last sync, for the title bar of a pop-out opened after it.
   let shouldUseDarkColors = false;
 
@@ -567,6 +589,13 @@ export const make = Effect.gen(function* () {
     for (const popout of threadPopouts.values()) {
       popout.webContents.setZoomLevel(webContents.getZoomLevel());
       if (environment.platform === "darwin") syncMacosWindowButtons(popout);
+    }
+    for (const pet of petWindows.values()) {
+      pet.window.webContents.setZoomLevel(webContents.getZoomLevel());
+      if (pet.place) {
+        const bubble = bubbleOf(pet.place);
+        placePetWindow(pet.window, window, pet.place, bubble, environment.platform);
+      }
     }
     // App zoom propagates to guests; restore each preview's own zoom.
     yield* previewManager.reapplyZoom();
@@ -898,6 +927,9 @@ export const make = Effect.gen(function* () {
       return { action: "deny" } as const;
     };
     window.webContents.setWindowOpenHandler((details) => {
+      if (details.url === "about:blank" && allowedPetWindowNames.delete(details.frameName)) {
+        return { action: "allow", overrideBrowserWindowOptions: PET_WINDOW_OPTIONS };
+      }
       if (details.url !== "about:blank" || !allowedThreadPopoutNames.delete(details.frameName)) {
         return openWebLink(details);
       }
@@ -972,12 +1004,31 @@ export const make = Effect.gen(function* () {
         for (const popout of threadPopouts.values()) {
           concealPendingQuitWindow(popout);
         }
+        for (const pet of petWindows.values()) {
+          concealPendingQuitWindow(pet.window);
+        }
       },
       quit: () => {
         void runPromise(electronApp.quit);
       },
     });
+    const adoptPetWindow = (pet: Electron.BrowserWindow, name: string) => {
+      petWindows.set(name, { window: pet, place: null });
+      // A minimized app must still tell its pet what the agents do.
+      holdBackgroundThrottlingOff(window.webContents, "pet-window", true);
+      pet.webContents.setZoomLevel(window.webContents.getZoomLevel());
+      pet.webContents.setWindowOpenHandler(openWebLink);
+      pet.webContents.on("before-input-event", quitShortcutHandler);
+      pet.webContents.on("will-navigate", (event) => event.preventDefault());
+      pet.once("closed", () => {
+        petWindows.delete(name);
+        if (petWindows.size === 0 && !window.isDestroyed()) {
+          holdBackgroundThrottlingOff(window.webContents, "pet-window", false);
+        }
+      });
+    };
     window.webContents.on("did-create-window", (popout, { frameName }) => {
+      if (frameName.startsWith("t3-pet:")) return adoptPetWindow(popout, frameName);
       threadPopouts.set(frameName, popout);
       // The app runs in this window's page. A covered or minimized page stops its frames,
       // timers and resize observers, which would freeze every pop-out it draws.
@@ -1031,11 +1082,12 @@ export const make = Effect.gen(function* () {
       });
     });
     // A pop-out is empty once the page that draws it reloads, crashes or closes.
-    const closeThreadPopouts = () => {
+    const closeDrawnWindows = () => {
       for (const popout of threadPopouts.values()) popout.destroy();
+      for (const pet of petWindows.values()) pet.window.destroy();
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
-    window.webContents.on("did-navigate", closeThreadPopouts);
+    window.webContents.on("did-navigate", closeDrawnWindows);
     const altMenuTap =
       environment.platform === "darwin"
         ? undefined
@@ -1279,7 +1331,7 @@ export const make = Effect.gen(function* () {
       },
     );
     window.webContents.on("render-process-gone", (_event, details) => {
-      closeThreadPopouts();
+      closeDrawnWindows();
       const recoverable =
         details.reason === "crashed" ||
         details.reason === "oom" ||
@@ -1374,7 +1426,7 @@ export const make = Effect.gen(function* () {
     }
 
     window.on("closed", () => {
-      closeThreadPopouts();
+      closeDrawnWindows();
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
       clearBoundsPersist();
@@ -1616,6 +1668,36 @@ export const make = Effect.gen(function* () {
       const popout = yield* Effect.sync(() => threadPopouts.get(name));
       return Option.filter(Option.fromNullishOr(popout), (open) => !open.isDestroyed());
     }),
+    allowPetWindow: Effect.fn("desktop.window.allowPetWindow")(function* (name) {
+      // A Wayland window cannot say where it goes or that it stays above the others.
+      if (
+        isWaylandSession(environment.platform, yield* HostProcess.Environment) &&
+        Electron.app.commandLine.getSwitchValue("ozone-platform") !== "x11"
+      ) {
+        return false;
+      }
+      allowedPetWindowNames.add(name);
+      return true;
+    }),
+    placePetWindow: Effect.fnUntraced(function* (name, place) {
+      const pet = petWindows.get(name);
+      const main = yield* electronWindow.main;
+      if (!pet || pet.window.isDestroyed() || Option.isNone(main)) return null;
+      const bubble = bubbleOf(place);
+      const landing = placePetWindow(pet.window, main.value, place, bubble, environment.platform);
+      if (pet.place === null) {
+        if (place.through) pet.window.setIgnoreMouseEvents(true);
+        showPetWindow(pet.window, environment.platform);
+        // The user works in it, also with the keyboard.
+        if (place.fill) pet.window.focus();
+      }
+      if (bubble && !bubble.isVisible()) {
+        bubble.setIgnoreMouseEvents(true);
+        showPetWindow(bubble, environment.platform);
+      }
+      pet.place = { ...place, at: landing.at };
+      return landing;
+    }),
     runMainContentsCommand: Effect.fn("desktop.window.runMainContentsCommand")(function* (command) {
       yield* Effect.annotateCurrentSpan({ command });
       // A focused OAuth popup must not receive the app's Reload command.
@@ -1628,8 +1710,17 @@ export const make = Effect.gen(function* () {
     }),
     syncAppearance: Effect.gen(function* () {
       shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
+      const pets = new Set(Array.from(petWindows.values(), (pet) => pet.window));
       yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) =>
-        syncWindowAppearance(window, titleBarOverlay, shouldUseDarkColors, environment.platform),
+        // A background would fill the see-through part of a pet's window.
+        pets.has(window)
+          ? Effect.void
+          : syncWindowAppearance(
+              window,
+              titleBarOverlay,
+              shouldUseDarkColors,
+              environment.platform,
+            ),
       );
       // Chromium makes a pop-out's window, so ElectronWindow does not know it has an overlay.
       for (const popout of threadPopouts.values()) {

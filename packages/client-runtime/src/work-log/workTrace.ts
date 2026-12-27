@@ -67,6 +67,11 @@ const STEP_ITEM_TYPES = new Set<WorkLogPresentationEntry["itemType"]>([
   "dynamic_tool",
 ]);
 
+/** Whether a tool call is drawn as a step. */
+export function isWorkTraceStep(entry: WorkLogPresentationEntry): boolean {
+  return STEP_ITEM_TYPES.has(entry.itemType);
+}
+
 /**
  * Whether a trace can stand in for a closed group: only finished tool calls and thoughts. Requests,
  * notices and errors keep the group's own row, which can say what they need.
@@ -89,13 +94,17 @@ function entryKind(entry: WorkLogPresentationEntry): WorkTraceKind {
   return EXPLORE_ACTIONS.has(action) ? "explore" : "run";
 }
 
-function itemSpan(item: OrchestrationV2TurnItem | undefined): WorkTraceSpan | null {
+/** When an item ran; null until it has finished. */
+export function workTraceItemSpan(item: OrchestrationV2TurnItem | undefined): WorkTraceSpan | null {
   if (!item?.startedAt || !item.completedAt) return null;
   const start = DateTime.toEpochMillis(item.startedAt);
   return { start, end: Math.max(start, DateTime.toEpochMillis(item.completedAt)) };
 }
 
-const joinSpans = (a: WorkTraceSpan | null, b: WorkTraceSpan | null): WorkTraceSpan | null =>
+export const joinWorkTraceSpans = (
+  a: WorkTraceSpan | null,
+  b: WorkTraceSpan | null,
+): WorkTraceSpan | null =>
   a && b ? { start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) } : (a ?? b);
 
 function sourceStep<E extends WorkLogPresentationEntry>(
@@ -108,7 +117,7 @@ function sourceStep<E extends WorkLogPresentationEntry>(
       entries: [],
       agent: source.item,
       failed: source.item.status === "failed",
-      span: itemSpan(source.item),
+      span: workTraceItemSpan(source.item),
       additions: 0,
       deletions: 0,
     };
@@ -121,7 +130,7 @@ function sourceStep<E extends WorkLogPresentationEntry>(
     kind: entryKind(entry),
     entries: [entry],
     failed: workEntryDisplayIndicatesToolFailure(entry),
-    span: itemSpan(item),
+    span: workTraceItemSpan(item),
     additions: edit?.additions ?? 0,
     deletions: edit?.deletions ?? 0,
   };
@@ -137,7 +146,7 @@ function mergeSteps<E extends WorkLogPresentationEntry>(
     kind,
     entries: [...a.entries, ...b.entries],
     failed: a.failed || b.failed,
-    span: joinSpans(a.span, b.span),
+    span: joinWorkTraceSpans(a.span, b.span),
     additions: a.additions + b.additions,
     deletions: a.deletions + b.deletions,
   };
@@ -216,10 +225,10 @@ export function deriveWorkTrace<E extends WorkLogPresentationEntry>(
   let span: WorkTraceSpan | null = null;
   const traced = phases.map((phase): WorkTracePhase<E> => {
     const phaseSpan = phase.steps.reduce<WorkTraceSpan | null>(
-      (joined, step) => joinSpans(joined, step.span),
+      (joined, step) => joinWorkTraceSpans(joined, step.span),
       null,
     );
-    span = joinSpans(span, phaseSpan);
+    span = joinWorkTraceSpans(span, phaseSpan);
     return { ...phase, steps: foldFinishedCommands(phase.steps), span: phaseSpan };
   });
   return { phases: traced, span, stepCount, failedCount };

@@ -2,6 +2,8 @@ import { EDITORS, EditorId, REMOTE_CAPABLE_EDITOR_IDS } from "@t3tools/contracts
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
+  PetWindowPlace,
+  PetWindowLanding,
   DesktopAppBrandingSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
@@ -670,6 +672,25 @@ export const revealThreadPopout = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.revealThreadPopout")(function* (name) {
     yield* (yield* DesktopWindow.DesktopWindow).revealThreadPopout(name);
+  }),
+});
+
+export const allowPetWindow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.ALLOW_PET_WINDOW_CHANNEL,
+  payload: Schema.String,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.window.allowPetWindow")(function* (name) {
+    return yield* (yield* DesktopWindow.DesktopWindow).allowPetWindow(name);
+  }),
+});
+
+export const placePetWindow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PLACE_PET_WINDOW_CHANNEL,
+  payload: Schema.Struct({ name: Schema.String, place: PetWindowPlace }),
+  result: Schema.NullOr(PetWindowLanding),
+  // A drag calls this for every frame, so it opens no span.
+  handler: Effect.fnUntraced(function* ({ name, place }) {
+    return yield* (yield* DesktopWindow.DesktopWindow).placePetWindow(name, place);
   }),
 });
 

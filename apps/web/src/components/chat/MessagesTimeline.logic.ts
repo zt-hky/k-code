@@ -30,7 +30,12 @@ import {
   commandDisplayText,
   commandProgramName,
 } from "@t3tools/client-runtime/work-log/command-label";
-import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
+import {
+  canTraceGroup,
+  joinWorkTraceSpans,
+  type WorkTraceSpan,
+  workTraceItemSpan,
+} from "@t3tools/client-runtime/work-log/work-trace";
 import {
   commandlessCommandLabel,
   workEntryCommandDescription,
@@ -618,6 +623,10 @@ type MessagesTimelineRowContent =
       groupedEntries: WorkLogEntry[];
       isExpandedToolGroup: boolean;
       displayLabel?: string;
+      /** A lone finished call, for reply styles that draw it. */
+      trace?: WorkLogEntry[];
+      /** When the turn's steps ran, which the trace style's bars are drawn against. */
+      turnSpan?: WorkTraceSpan;
     }
   | {
       kind: "work-live";
@@ -629,6 +638,7 @@ type MessagesTimelineRowContent =
       trail: WorkLogEntry[];
       /** The group's finished steps, for reply styles that draw them. */
       trace?: WorkLogEntry[];
+      turnSpan?: WorkTraceSpan;
       groupId: string;
       expanded: boolean;
       active: boolean;
@@ -668,6 +678,7 @@ type MessagesTimelineRowContent =
       hasFailure: boolean;
       /** The group's steps, for reply styles that draw them while the group is closed. */
       trace?: WorkLogEntry[];
+      turnSpan?: WorkTraceSpan;
     }
   | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
@@ -749,6 +760,9 @@ type MessagesTimelineRowContent =
       projectedItem: OrchestrationV2ProjectedTurnItem;
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
+      /** A subagent row in a reply style that draws steps takes that style's look. */
+      traced?: true;
+      turnSpan?: WorkTraceSpan;
       resourceSummary?: boolean;
       /** On a stopped run's result, the thread whose agent asked for the stop. */
       stoppedBy?: OrchestrationV2ThreadReference | undefined;
@@ -1967,6 +1981,43 @@ function deriveTimelineTurnFolds(
   });
 }
 
+function placeInTurnSpans(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  entries: ReadonlyArray<TimelineEntry>,
+): void {
+  const spans = new Map<RunId | null | undefined, WorkTraceSpan | null>();
+  for (const entry of entries) {
+    const item =
+      entry.kind === "work"
+        ? entry.entry.projectedItem?.item
+        : entry.kind === "event"
+          ? entry.projectedItem.item
+          : undefined;
+    if (item === undefined) continue;
+    spans.set(
+      item.runId,
+      joinWorkTraceSpans(spans.get(item.runId) ?? null, workTraceItemSpan(item)),
+    );
+  }
+  for (const row of rows) {
+    if (row.kind === "event") {
+      if (row.projectedItem.item.type !== "subagent") continue;
+      row.traced = true;
+      const span = spans.get(row.projectedItem.item.runId);
+      if (span) row.turnSpan = span;
+    } else if (row.kind === "work" || row.kind === "work-live" || row.kind === "work-toggle") {
+      if (row.trace === undefined) continue;
+      const entry = row.kind === "work-live" ? row.entry : row.trace[0];
+      const span = spans.get(entry?.runId);
+      if (span) row.turnSpan = span;
+    }
+  }
+}
+
+function sameTraceSpan(a: WorkTraceSpan | undefined, b: WorkTraceSpan | undefined): boolean {
+  return a?.start === b?.start && a?.end === b?.end;
+}
+
 export function deriveMessagesTimelineRows(
   input: {
     locale?: string;
@@ -2705,9 +2756,19 @@ export function deriveMessagesTimelineRows(
             createdAt: timelineEntry.createdAt,
             entry: latestActiveToolEntry,
             groupedEntries: visibleGroupedEntries,
-            trail: visibleGroupedEntries.filter(
-              (entry) => entry.toolLifecycleStatus !== "inProgress",
-            ),
+            ...(input.traceSteps
+              ? {
+                  trail: [],
+                  trace: visibleGroupedEntries.filter(
+                    (entry) =>
+                      entry !== latestActiveToolEntry && entry.toolLifecycleStatus !== "inProgress",
+                  ),
+                }
+              : {
+                  trail: visibleGroupedEntries.filter(
+                    (entry) => entry.toolLifecycleStatus !== "inProgress",
+                  ),
+                }),
             groupId,
             expanded,
             active: true,
@@ -2735,6 +2796,9 @@ export function deriveMessagesTimelineRows(
             groupedEntries: visibleGroupedEntries,
             isExpandedToolGroup: false,
             ...(displayLabel === undefined ? {} : { displayLabel }),
+            ...(input.traceSteps && canTraceGroup(visibleGroupedEntries)
+              ? { trace: visibleGroupedEntries }
+              : {}),
           });
         } else {
           const groupId = workGroupId(timelineEntry.id);
@@ -3068,6 +3132,7 @@ export function deriveMessagesTimelineRows(
   }
 
   nextRows.push(...pendingSecrets);
+  if (input.traceSteps) placeInTurnSpans(nextRows, timelineEntries);
   for (const steer of pendingSteers) {
     nextRows.push({
       ...steer,
@@ -3552,6 +3617,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
         a.stoppedBy === (b as typeof a).stoppedBy &&
+        a.traced === (b as typeof a).traced &&
+        sameTraceSpan(a.turnSpan, (b as typeof a).turnSpan) &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );
@@ -3561,7 +3628,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.isExpandedToolGroup === bw.isExpandedToolGroup &&
         a.displayLabel === bw.displayLabel &&
-        sameWorkEntries(a.groupedEntries, bw.groupedEntries)
+        sameWorkEntries(a.groupedEntries, bw.groupedEntries) &&
+        sameWorkEntries(a.trace ?? [], bw.trace ?? []) &&
+        sameTraceSpan(a.turnSpan, bw.turnSpan)
       );
     }
 
@@ -3575,7 +3644,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         Equal.equals(a.entry, bw.entry) &&
         sameWorkEntries(a.groupedEntries, bw.groupedEntries) &&
         sameWorkEntries(a.trail, bw.trail) &&
-        sameWorkEntries(a.trace ?? [], bw.trace ?? [])
+        sameWorkEntries(a.trace ?? [], bw.trace ?? []) &&
+        sameTraceSpan(a.turnSpan, bw.turnSpan)
       );
     }
 
@@ -3592,7 +3662,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
         a.hasFailure === bw.hasFailure &&
-        sameWorkEntries(a.trace ?? [], bw.trace ?? [])
+        sameWorkEntries(a.trace ?? [], bw.trace ?? []) &&
+        sameTraceSpan(a.turnSpan, bw.turnSpan)
       );
     }
 

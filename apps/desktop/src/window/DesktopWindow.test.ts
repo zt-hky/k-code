@@ -26,9 +26,14 @@ vi.mock("electron", async (importOriginal) => ({
     getAllDisplays: vi.fn(() => [
       {
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 0, y: 40, width: 1920, height: 1040 },
       },
     ]),
-    getDisplayMatching: vi.fn(() => ({ workAreaSize: { width: 1024, height: 1040 } })),
+    getDisplayMatching: vi.fn(() => ({
+      bounds: { x: 0, y: 0, width: 1100, height: 1160 },
+      workAreaSize: { width: 1024, height: 1040 },
+      workArea: { x: 0, y: 40, width: 1024, height: 1040 },
+    })),
   },
 }));
 
@@ -146,6 +151,7 @@ function makeFakeBrowserWindow() {
       windowListeners.set(eventName, listener);
     }),
     restore: vi.fn(),
+    setAlwaysOnTop: vi.fn(),
     setBackgroundColor: vi.fn(),
     setAutoHideCursor: vi.fn(),
     setBounds: vi.fn(),
@@ -154,7 +160,9 @@ function makeFakeBrowserWindow() {
     setTitle: vi.fn(),
     setTitleBarOverlay: vi.fn(),
     setWindowButtonPosition: vi.fn(),
+    setVisibleOnAllWorkspaces: vi.fn(),
     show: vi.fn(),
+    showInactive: vi.fn(),
     unmaximize: vi.fn(),
     webContents,
   };
@@ -1160,6 +1168,44 @@ describe("DesktopWindow", () => {
           assert.equal(overlay.height, expectedHeight);
         }
       }),
+  );
+
+  it.effect("opens a pet's window once per request and lets it stand on the Dock", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const pet = makeFakeBrowserWindow();
+      const layer = layerTest({
+        window: fakeWindow.window,
+        createCount: yield* Ref.make(0),
+        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+      });
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+        const opened = vi.mocked(fakeWindow.window.webContents.setWindowOpenHandler).mock
+          .calls[0]![0];
+        const open = (frameName: string) =>
+          opened({ url: "about:blank", frameName } as Electron.HandlerDetails).action;
+
+        assert.equal(open("t3-pet:1"), "deny");
+        assert.isTrue(yield* desktopWindow.allowPetWindow("t3-pet:1"));
+        assert.equal(open("t3-pet:1"), "allow");
+        assert.equal(open("t3-pet:1"), "deny");
+
+        fakeWindow.webContentsListeners.get("did-create-window")!(pet.window, {
+          frameName: "t3-pet:1",
+        });
+        const place = (at?: { x: number; y: number }) =>
+          desktopWindow.placePetWindow("t3-pet:1", { width: 100, height: 100, ...(at && { at }) });
+        assert.deepEqual((yield* place())?.at, { x: 900, y: 956 });
+        assert.deepEqual((yield* place({ x: -50, y: -50 }))?.at, { x: 0, y: 40 });
+        assert.deepEqual((yield* place({ x: 5000, y: 5000 }))?.at, { x: 1000, y: 1060 });
+        assert.deepEqual(pet.setBounds.mock.lastCall, [
+          { x: 1000, y: 1060, width: 100, height: 100 },
+        ]);
+      }).pipe(Effect.provide(layer));
+    }),
   );
 
   it.effect("conceals pop-out windows with the main window during hold-to-quit", () =>

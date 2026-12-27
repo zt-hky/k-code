@@ -68,6 +68,7 @@
     "./diff-file-order": "./src/diffFileOrder.ts",
     "./handoff": "./src/handoff.ts",
     "./mods/mod-state": "./src/mods/modState.ts",
+    "./mods/turn-item-activity": "./src/mods/turnItemActivity.ts",
     "./device/stream": "./src/device/stream.ts",
     "./device/hub-access": "./src/device/hubAccess.ts",
     "./preview/epub-location": "./src/preview/epubLocation.ts",

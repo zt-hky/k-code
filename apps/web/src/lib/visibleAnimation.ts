@@ -1,3 +1,5 @@
+import { runAgentEffectClock } from "./agentEffectClock";
+
 interface ObservedAnimation {
   element: HTMLElement | SVGElement;
   document: Document;
@@ -19,6 +21,7 @@ function updateAnimation(animation: ObservedAnimation) {
     "--visible-animation-will-change",
     running ? "transform" : "auto",
   );
+  if (running) runAgentEffectClock(animation.document);
 }
 
 function updateAnimations() {

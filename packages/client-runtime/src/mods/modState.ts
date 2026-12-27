@@ -1,9 +1,15 @@
 import type { ModPermission } from "@t3tools/contracts/mods";
 import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
-import type { ModActivity, ModAgent, ModAgentStatus, ModState } from "@t3tools/shared/mods";
+import type {
+  ModActivity,
+  ModAgent,
+  ModAgentStatus,
+  ModState,
+  ModTool,
+} from "@t3tools/shared/mods";
 import type { ThreadStructureTurnItem } from "../state/models.ts";
 import { resolveThreadListStatus, type ThreadListStatusInput } from "../state/threadStatus.ts";
-import { classifyTurnItemActivity } from "./turnItemActivity.ts";
+import { classifyTurnItemActivity, classifyTurnItemTool } from "./turnItemActivity.ts";
 
 const EMPTY_MOD_STATE: ModState = {
   status: "idle",
@@ -18,6 +24,7 @@ const MAX_STEP_LENGTH = 80;
 /** The current run's last step and how many are done, small enough to compare on every event. */
 export interface ModRunActivity {
   readonly activity: ModActivity | null;
+  readonly tool: ModTool | null;
   readonly step: string | null;
   readonly steps: number;
 }
@@ -38,6 +45,7 @@ export function deriveModRunActivity(
   }
   return {
     activity: last === undefined ? null : classifyTurnItemActivity(last),
+    tool: last === undefined ? null : classifyTurnItemTool(last),
     step: last === undefined ? null : stepText(last),
     steps,
   };
@@ -103,6 +111,7 @@ export function deriveModState(input: {
       parentId: thread.id,
       status,
       activity: status === "working" ? "work" : null,
+      tool: null,
       ...(labels
         ? {
             name: (agent.title ?? agent.prompt).trim().split("\n", 1)[0]!.slice(0, MAX_STEP_LENGTH),
@@ -121,6 +130,7 @@ export function deriveModState(input: {
         parentId: null,
         status: needsYou ? "waiting" : working ? "working" : failed ? "failed" : "idle",
         activity: needsYou || !working ? null : delegating ? "delegate" : (run.activity ?? "think"),
+        tool: needsYou || !working ? null : delegating ? "agent" : run.tool,
         ...(labels
           ? { name: thread.title, ...(working && run.step !== null ? { step: run.step } : {}) }
           : {}),

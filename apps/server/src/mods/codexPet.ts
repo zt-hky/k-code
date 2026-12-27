@@ -1,7 +1,5 @@
-import type { ModId, ModManifest } from "@t3tools/contracts/mods";
+import { type ModId, type ModManifest, PetColors, PetTravel } from "@t3tools/contracts/mods";
 import * as Schema from "effect/Schema";
-
-import { PET_LIFE, PET_LIFE_SETTINGS } from "./builtin/petLife.ts";
 
 /** The parts of a Codex pet's `pet.json` that K-code uses. */
 export const CodexPet = Schema.Struct({
@@ -10,6 +8,9 @@ export const CodexPet = Schema.Struct({
   spritesheetPath: Schema.optionalKey(
     Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*\.(?:webp|png)$/)),
   ),
+  // These two are not a part of Codex's own format.
+  look: Schema.optionalKey(PetColors),
+  travel: Schema.optionalKey(PetTravel),
 });
 
 export function codexPetManifest(id: ModId, pet: typeof CodexPet.Type): ModManifest {
@@ -20,9 +21,11 @@ export function codexPetManifest(id: ModId, pet: typeof CodexPet.Type): ModManif
     ...(description ? { description } : {}),
     api: 1,
     slot: "overlay",
+    pet: true,
+    ...(pet.look ? { look: pet.look } : {}),
+    ...(pet.travel ? { travel: pet.travel } : {}),
     width: 96,
     height: 104,
-    settings: PET_LIFE_SETTINGS,
   };
 }
 
@@ -41,7 +44,7 @@ img{position:absolute;left:0;top:0;width:800%;max-width:none;display:block;trans
 #pet:focus-visible{outline:2px solid #4aa8ff;outline-offset:-3px;border-radius:16px}
 </style>
 <button id="pet" aria-label="Pet"><img alt="" draggable="false" src="mod-file:${pet.spritesheetPath ?? "spritesheet.webp"}"></button>
-<script>${PET_LIFE}
+<script>
 const button = document.getElementById("pet"), sheet = button.firstChild;
 const move = (row, count, ms, last, rest) => ({
   rest, ms: [...Array(count - 1).fill(ms), last], frames: Array.from({ length: count }, (_, column) => [column, row]),
@@ -57,11 +60,10 @@ const ACTS = {
 };
 let rows = 9, act = "", frame = [0, 0], look = null;
 const put = ([column, row]) => { sheet.style.transform = "translate(" + -column * 12.5 + "%," + (-row * 100) / rows + "%)"; };
-petLife({
-  button,
-  antics: ["idle", "wave", "jump"],
-  acts: (name) => ACTS[name],
-  paint(next, name) { frame = next; act = name; put(look && act === "idle" ? look : frame); },
+kcode.pet(button, {
+  antics: ["wave", "wave", "jump"],
+  acts: ACTS,
+  show(name, next) { frame = next; act = name; put(look && act === "idle" ? look : frame); },
 });
 button.addEventListener("pointermove", (event) => {
   if (rows < 11 || event.buttons) return;

@@ -75,7 +75,9 @@ import {
   probeRemoteEditors,
   flushLocalStorage,
   revealWindow,
+  allowPetWindow,
   allowThreadPopout,
+  placePetWindow,
   revealThreadPopout,
   pickFolder,
   toLocalBackendPath,
@@ -210,6 +212,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(allowThreadPopout);
   yield* ipc.handle(revealThreadPopout);
+  yield* ipc.handle(allowPetWindow);
+  yield* ipc.handle(placePetWindow);
   yield* ipc.handle(syncHtmlFullscreen);
   yield* ipc.handle(probeRemoteEditors);
   yield* ipc.handle(getUpdateState);
