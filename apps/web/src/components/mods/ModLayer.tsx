@@ -29,7 +29,7 @@ import { type BubbleSide, PetBubble, sameSide, useBubbleMode } from "./PetBubble
 import { PET_BODY_STYLES, PetBody } from "./PetBody";
 import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
 import { findRegion } from "./petErrands";
-import { measured, roomsOf, usePetFrames } from "./petFrames";
+import { measured, reshape, roomsOf, useAppSize, usePetFrames } from "./petFrames";
 import { PetFramesEditor } from "./PetFramesEditor";
 import { usePetLook } from "./petLook";
 import { PetItem, PetScene, propsScale, sceneSize } from "./PetScene";
@@ -52,6 +52,7 @@ const START_GAP = 112;
 
 const Position = Schema.Struct({ right: Schema.Number, bottom: Schema.Number });
 const NO_FRAMES: ReadonlyArray<PetArea> = [];
+const CORNER = { x: 0, y: 0 };
 
 interface LayerProps {
   /** Null while no started thread is open; mods then rest. */
@@ -183,9 +184,6 @@ export interface Framed {
   readonly onFramed: () => void;
 }
 
-/** Frames in the app are saved as parts of its window. */
-const windowScale = () => ({ x: 1 / window.innerWidth, y: 1 / window.innerHeight });
-
 interface MenuPoint {
   readonly x: number;
   readonly y: number;
@@ -251,7 +249,11 @@ function Overlay({
   );
   const { members, leave } = usePetCrew(isPet && wantsHelpers ? threadRef : null, state);
   const travel = travelOf(mod.manifest);
-  const frames = framed?.frames ?? NO_FRAMES;
+  // Frames in the app are saved as parts of its window, so they change with its size.
+  const app = useAppSize();
+  const frames = (framed?.frames ?? NO_FRAMES).map((frame) =>
+    measured(frame, CORNER, { x: 1 / app.width, y: 1 / app.height }),
+  );
   const { motion, item, scene, ride, warp, mood, crew, halt } = usePetRoaming({
     state,
     frames,
@@ -280,9 +282,17 @@ function Overlay({
       return {
         home,
         size,
-        screen: area,
+        screenAt: () => area,
         rooms: roomsOf(
-          frames.map((frame) => measured(frame, { x: 0, y: 0 }, windowScale())),
+          // One too small for the pet must not push it over the edge.
+          frames.map((frame) => {
+            const least = {
+              ...frame,
+              width: Math.max(frame.width, width),
+              height: Math.max(frame.height, height),
+            };
+            return reshape(least, "move", 0, 0, size, app);
+          }),
           size,
           roomFor(area, size, home),
         ),
@@ -424,21 +434,15 @@ function Overlay({
       ) : null}
       {framed?.framing
         ? createPortal(
-            <div className="fixed inset-0 z-100">
+            <div className="fixed inset-0 z-100 [-webkit-app-region:no-drag]">
               <PetFramesEditor
-                frames={frames.map((frame) => measured(frame, { x: 0, y: 0 }, windowScale()))}
-                box={{ width: window.innerWidth, height: window.innerHeight }}
+                frames={frames}
+                box={app}
                 least={{ width: width + 2 * EDGE, height: height + 2 * EDGE }}
                 look={look}
                 onChange={(next) =>
                   framed.onFrames(
-                    next.map((frame) =>
-                      measured(
-                        frame,
-                        { x: 0, y: 0 },
-                        { x: window.innerWidth, y: window.innerHeight },
-                      ),
-                    ),
+                    next.map((frame) => measured(frame, CORNER, { x: app.width, y: app.height })),
                   )
                 }
                 onDone={framed.onFramed}

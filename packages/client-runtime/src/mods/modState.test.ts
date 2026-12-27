@@ -48,6 +48,14 @@ describe("deriveModRunActivity", () => {
     expect(
       tool({ type: "dynamic_tool", toolName: "read", input: { path: "https://example.com" } }),
     ).toBe("web");
+    // Some agents report their shell as a plain tool.
+    const bash = (command: string) => ({
+      type: "dynamic_tool",
+      toolName: "bash",
+      input: { command },
+    });
+    expect(tool(bash("sleep 6; date"))).toBe("terminal");
+    expect(tool(bash("git log -3"))).toBe("git");
     expect(tool({ type: "reasoning" })).toBeNull();
   });
 

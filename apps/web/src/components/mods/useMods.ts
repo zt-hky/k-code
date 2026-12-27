@@ -114,8 +114,8 @@ const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
   ),
   Transforms: msg("Transforms"),
   Helpers: msg("Helpers"),
-  "Each subagent at work gets a small helper beside the pet.": msg(
-    "Each subagent at work gets a small helper beside the pet.",
+  "Each subagent at work gets a small helper of its own beside the pet.": msg(
+    "Each subagent at work gets a small helper of its own beside the pet.",
   ),
   "Changes its look for the tool the agent uses, if this pet can.": msg(
     "Changes its look for the tool the agent uses, if this pet can.",

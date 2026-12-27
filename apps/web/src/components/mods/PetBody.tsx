@@ -84,15 +84,15 @@ export function PetBody({
   readonly children: ReactNode;
 }) {
   const vehicle = ride === null ? null : VEHICLES[ride];
-  const layer = (art: string) => (
+  const layer = (place: "behind" | "before") => (
     <svg
-      key={ride}
+      key={`${place} ${ride}`}
       aria-hidden
       data-pet-vehicle=""
       viewBox="0 0 100 100"
       preserveAspectRatio="xMidYMax meet"
       style={{ ...lookStyle(look), scale: facing === "left" ? "-1 1" : undefined }}
-      dangerouslySetInnerHTML={{ __html: art }}
+      dangerouslySetInnerHTML={{ __html: vehicle?.[place] ?? "" }}
     />
   );
   return (
@@ -112,7 +112,7 @@ export function PetBody({
             : undefined,
         }}
       >
-        {vehicle ? layer(vehicle.behind) : null}
+        {vehicle ? layer("behind") : null}
         <div
           style={{
             position: "relative",
@@ -133,7 +133,7 @@ export function PetBody({
             {children}
           </div>
         </div>
-        {vehicle ? layer(vehicle.before) : null}
+        {vehicle ? layer("before") : null}
         {mood ? (
           <svg
             key={mood}

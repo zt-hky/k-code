@@ -1,5 +1,6 @@
 import type { PetArea } from "@t3tools/shared/mods";
 import * as Schema from "effect/Schema";
+import { useSyncExternalStore } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 
@@ -32,6 +33,16 @@ export function usePetFrames(where: "screen" | "app") {
     (frames: ReadonlyArray<PetArea>) => save({ ...saved, [where]: frames }),
   ] as const;
 }
+
+const onResize = (run: () => void) => {
+  window.addEventListener("resize", run);
+  return () => window.removeEventListener("resize", run);
+};
+
+export const useAppSize = (): Size => ({
+  width: useSyncExternalStore(onResize, () => window.innerWidth),
+  height: useSyncExternalStore(onResize, () => window.innerHeight),
+});
 
 /** `area` measured from `origin`, and in units `scale` big. */
 export const measured = (

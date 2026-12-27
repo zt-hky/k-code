@@ -12,11 +12,18 @@ Turn on **Settings → Pets → Show a pet** and choose one below it. There is o
 
 - **Thought bubble:** the pet says what the agent thinks or does right now. Choose the tool's icon only, the icon with a few words, the icon with the tool's name and its arguments, or **Off**. K-code draws the bubble; the pet itself never reads your thread.
 - **Work scenes:** the pet acts out the tool. It climbs a cabinet, digs through its drawers and carries a book home to read; it flies from paper to paper with a lens; it circles a globe for web pages; it crosses out and rewrites a file; it types in a small terminal, ticks off tests, draws branches for git, and sends out a paper plane for a subagent. All of it takes the pet's own colors and outline, and turns into pixels for a pixel pet.
-- **Helpers:** each subagent at work gets a small helper beside the pet, up to three. Every pet has its own kind, such as a star for a night fox or a carrot for a rabbit.
-- **Roaming:** the pet walks, jumps, climbs and flies to its work, near the files, the terminal or the row of an edit. Outside K-code, or while another app is in front, it uses the edges of your screen. Now and then it takes a stroll when nothing happens. Choose **While the agent works** to stop the strolls, or **Stays in place**. Drag it and it stays there for a while, and that is its new home.
-- **Transforms:** some pets change their look with the tool.
+- **Helpers:** each subagent at work gets a small helper of its own beside the pet. It appears, acts out the tool the subagent uses, brings the pet what it made when it is done, and leaves. Every pet has its own kinds, such as a star for a night fox or a carrot for a rabbit. When there are many, they line up in rows as for a class photo.
+- **Roaming:** the pet goes to its work, near the files, the terminal or the row of an edit. It walks, hops and flies, and depending on the pet it takes a flying saucer, a rocket, a flying car, a hoverboard, a broom, a cloud or a balloon, or it vanishes and appears elsewhere. Outside K-code, or while another app is in front, it uses the edges of your screen. Choose **While the agent works** to stop its strolls when nothing happens, or **Stays in place**. Drag it and it stays there for a while, and that is its new home.
+- **Breaks:** now and then it drinks a bubble tea, dances, reads, chases a firefly, swims with a ring or jumps into a pool. When a run takes long it gets tired and needs a coffee.
+- **Transforms:** some pets change their look with the tool: glasses for reading, a hard hat for the terminal, or a new body.
 
 The pet moves for a moment and then rests, so it uses little power. It stays put when **Liveliness** is **Still** or your system reduces motion.
+
+## Frames to stay in
+
+Right-click the pet and choose **Roaming frames…** to say where it may be. Drag on an empty place to draw a frame, up to eight of them. Move a frame by dragging it, resize it at its edges and corners, and remove it with its **×**. With a frame focused, the arrow keys move it, Shift with the arrow keys resizes it, and Delete removes it. **Done** or Escape closes the editor.
+
+The pet stays in its frames and warps from one to another. Without frames it may go anywhere. The frames inside K-code are apart from those on your screen and follow the size of the window.
 
 ## Over your other apps
 
@@ -40,7 +47,9 @@ A pet is a [mod](./mods.md#make-your-own) with `"pet": true` in its `mod.json`. 
 
 An `icon.svg`, `icon.webp` or `icon.png` of up to 32 KB beside it shows in the list. K-code draws the pet's work scenes in the colors of that icon. To choose them yourself, add `"look": { "ink": "#2f2a38", "main": "#8fd47a", "pop": "#ffd65c" }` to `mod.json` or `pet.json`: the outline, the main color and the accent. An SVG icon with `shape-rendering="crispEdges"` makes them pixel art.
 
-A `helper.svg`, `helper.webp` or `helper.png` of up to 32 KB is what stands for a subagent: four square pictures in a row, at rest, taking a step, and two at work. Without it the pet gets a small robot in its colors.
+A `helper.svg`, `helper.webp` or `helper.png` of up to 32 KB is what stands for a subagent: four square pictures in a row, at rest, taking a step, and two at work. Each further row is another character, and K-code gives every subagent a different one while there are enough. Without it the pet gets a small robot in its colors.
+
+`travel` in `mod.json` or `pet.json` says how the pet gets about, such as `"travel": { "by": ["walk", "fly", "warp", "ufo"], "warp": "tech" }`. `by` takes `walk`, `hop`, `fly`, `warp`, `ufo`, `rocket`, `car`, `board`, `broom`, `cloud` and `balloon`; `warp` is `puff`, `magic` or `tech`. K-code draws the vehicles and the warp, so the page needs nothing for them.
 
 `kcode.pet(element, { show, acts, antics, also, forms, transform })` gives the page its life. K-code decides what the pet does and handles dragging, naps and petting; your page draws it.
 
@@ -78,9 +87,10 @@ More acts are optional. List those you draw in `also`, and the pet shows them in
 | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | `read`, `search`, `web`, `edit`, `terminal`, `test`, `git`, `agent` | `explore`, `edit`, `run` and `delegate`, for that tool   |
 | `walk`, `fly`, `climb`, `jump`                                      | `dragLeft` and `dragRight`, turned on its side on a wall |
+| `ride`                                                              | Sitting still in a vehicle or in the water               |
 
-K-code moves the pet; the page only draws how. `kcode.motion` says where it heads: `{ gait, facing, up, carrying }`.
+K-code moves the pet; the page only draws how. `kcode.motion` says where it heads: `{ gait, facing, up, carrying, ride }`. `ride` names the vehicle, or `ring` or `pool` when it swims.
 
-`forms` names what the pet turns into for a tool or an activity, such as `{ terminal: "robot", web: "astronaut" }`. K-code picks the moment, covers the change with a puff of smoke, sets `data-form` on the page's `<html>` and calls `transform(form)`, with `""` for its usual self.
+`forms` names what the pet turns into for a tool, an activity or a ride, such as `{ terminal: ["robot", "hacker"], web: "astronaut", pool: "swimmer" }`. From a list it takes one at random, and another after a while. K-code picks the moment, covers the change with a puff of smoke, sets `data-form` on the page's `<html>` and calls `transform(form)`, with `""` for its usual self.
 
 For a sprite sheet, pass `acts` with frames and times, such as `{ idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 } }`. `show(act, frame)` then runs for each frame.

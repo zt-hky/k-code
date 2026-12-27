@@ -26,6 +26,7 @@ vi.mock("electron", async (importOriginal) => ({
     getAllDisplays: vi.fn(() => [
       {
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 0, y: 40, width: 1920, height: 1040 },
       },
     ]),
     getDisplayMatching: vi.fn(() => ({

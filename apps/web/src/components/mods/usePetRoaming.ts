@@ -256,7 +256,8 @@ function createWanderer(walker: Walker): Wanderer {
       if (frames === settledIn) return;
       settledIn = frames;
       if (phase === "touring") calledHome = true;
-      else returnHome();
+      // Its helpers move along with the edges of the screen, and must be there from the start.
+      else if (!returnHome() && phase === "still") work(errand);
     },
     stop: () => clearTimeout(timer),
   };

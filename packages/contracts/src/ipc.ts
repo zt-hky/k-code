@@ -60,15 +60,18 @@ export const PetWindowPlace = Schema.Struct({
 });
 export type PetWindowPlace = typeof PetWindowPlace.Type;
 
+const PetScreen = Schema.Struct({
+  x: Schema.Finite,
+  y: Schema.Finite,
+  width: Schema.Finite,
+  height: Schema.Finite,
+});
 export const PetWindowLanding = Schema.Struct({
   at: PetWindowPoint,
   /** The part of that screen the pet may be on. */
-  screen: Schema.Struct({
-    x: Schema.Finite,
-    y: Schema.Finite,
-    width: Schema.Finite,
-    height: Schema.Finite,
-  }),
+  screen: PetScreen,
+  /** The same of every screen there is now. */
+  screens: Schema.Array(PetScreen),
   /** On which side of the pet the bubble fits, and where along its width the pet stands, 0 to 1. */
   bubble: Schema.NullOr(Schema.Struct({ below: Schema.Boolean, lean: Schema.Finite })),
 });

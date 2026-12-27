@@ -120,11 +120,16 @@ export function PetFramesEditor({
     }
     setDraft({ index: from.index, frame: reshape(from.from, from.grip, dx, dy, least, box) });
   };
-  const drop = (event: PointerEvent) => {
+  const drop = (event: PointerEvent<HTMLElement>) => {
     if (grabbed.current === null) return;
     event.stopPropagation();
     grabbed.current = null;
     if (draft) put(draft.index, draft.frame);
+    // The keys go on with the frame just drawn.
+    if (draft?.index === frames.length) {
+      const drawn = `:scope > :nth-child(${draft.index + 1})`;
+      event.currentTarget.querySelector<HTMLElement>(drawn)?.focus();
+    }
     setDraft(null);
   };
   const track = { onPointerMove: drag, onPointerUp: drop, onLostPointerCapture: drop };
@@ -143,6 +148,7 @@ export function PetFramesEditor({
   return (
     <div
       role="dialog"
+      tabIndex={-1}
       aria-label={gt`Frames for the pet`}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -160,6 +166,7 @@ export function PetFramesEditor({
         cursor: isFull ? "default" : "crosshair",
         touchAction: "none",
         userSelect: "none",
+        outline: "none",
         background: "rgb(10 14 24 / 0.42)",
         color: "#fff",
         font: "500 13px/1.4 Inter, system-ui, sans-serif",
@@ -249,8 +256,10 @@ export function PetFramesEditor({
         style={{
           position: "absolute",
           top: 16,
-          left: "50%",
-          translate: "-50% 0",
+          left: 0,
+          right: 0,
+          width: "fit-content",
+          marginInline: "auto",
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",

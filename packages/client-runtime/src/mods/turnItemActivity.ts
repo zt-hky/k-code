@@ -13,6 +13,19 @@ const readsPage = (input: unknown) =>
   input !== null &&
   Object.values(input).some((value) => typeof value === "string" && /^https?:\/\//.test(value));
 
+const commandTool = (command: string): ModTool => {
+  if (TEST_COMMAND.test(command)) return "test";
+  return commandProgramName(command) === "git" ? "git" : "terminal";
+};
+
+const commandIn = (input: unknown): string =>
+  typeof input === "object" &&
+  input !== null &&
+  "command" in input &&
+  typeof input.command === "string"
+    ? input.command
+    : "";
+
 /** The kind of tool behind a turn item, or null when it uses none worth telling apart. */
 export function classifyTurnItemTool(item: ThreadStructureTurnItem): ModTool | null {
   switch (item.type) {
@@ -25,8 +38,7 @@ export function classifyTurnItemTool(item: ThreadStructureTurnItem): ModTool | n
     case "subagent":
       return "agent";
     case "command_execution":
-      if (TEST_COMMAND.test(item.input)) return "test";
-      return commandProgramName(item.input) === "git" ? "git" : "terminal";
+      return commandTool(item.input);
     case "dynamic_tool": {
       if (WEB_TOOL.test(item.toolName ?? "") || readsPage(item.input)) return "web";
       const action = classifyToolActivity({
@@ -34,6 +46,7 @@ export function classifyTurnItemTool(item: ThreadStructureTurnItem): ModTool | n
         title: item.title ?? undefined,
         data: { toolName: item.toolName },
       });
+      if (action === "command") return commandTool(commandIn(item.input));
       if (action === "read" || action === "search") return action;
       return action === "file_change" ? "edit" : null;
     }

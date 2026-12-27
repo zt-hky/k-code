@@ -49,7 +49,7 @@ function plans(): ReadonlyArray<TourPlan> {
   const by = ["walk", "hop", "fly", "warp", "ufo"] as const;
   const same = {
     size,
-    screen: { x: 0, y: 0, ...screen },
+    screenAt: () => ({ x: 0, y: 0, ...screen }),
     travel: { by, warp: "tech" as const },
     props: 0.62,
   };

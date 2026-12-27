@@ -45,23 +45,23 @@ export function placePetWindow(
   main: Electron.BrowserWindow,
   place: PetWindowPlace,
   bubble: Electron.BrowserWindow | undefined,
+  platform: NodeJS.Platform,
 ): PetWindowLanding {
   // The pet's page zooms with the app, so its window has to as well.
   const zoom = main.webContents.getZoomFactor();
   const width = Math.round(place.width * zoom);
   const height = Math.round(place.height * zoom);
-  const { bounds, workArea } = Electron.screen.getDisplayMatching(
+  const display = Electron.screen.getDisplayMatching(
     place.at ? { ...rounded(place.at), width, height } : main.getBounds(),
   );
-  const screen = {
-    x: bounds.x,
-    y: workArea.y,
-    width: bounds.width,
-    height: bounds.y + bounds.height - workArea.y,
-  };
+  const { workArea } = display;
+  const screen = belowMenuBar(display);
+  const screens = Electron.screen.getAllDisplays().map(belowMenuBar);
   if (place.fill) {
-    pet.setBounds(screen);
-    return { at: { x: screen.x, y: screen.y }, screen, bubble: null };
+    // Linux window managers push so big a window off their panels.
+    const covered = platform === "linux" ? workArea : screen;
+    pet.setBounds(covered);
+    return { at: { x: covered.x, y: covered.y }, screen: covered, screens, bubble: null };
   }
   const at = rounded(
     place.at ?? {
@@ -73,15 +73,22 @@ export function placePetWindow(
   const y = Math.max(screen.y, Math.min(at.y, screen.y + screen.height - height));
   // The size goes along every time: Windows drifts it when only the position is set.
   pet.setBounds({ x, y, width, height });
-  if (!bubble || !place.bubble) return { at: { x, y }, screen, bubble: null };
+  if (!bubble || !place.bubble) return { at: { x, y }, screen, screens, bubble: null };
   const size = {
     width: Math.round(place.bubble.width * zoom),
     height: Math.round(place.bubble.height * zoom),
   };
   const spot = petBubbleSpot({ x, y, width, height }, screen, size);
   bubble.setBounds({ ...rounded(spot), ...size });
-  return { at: { x, y }, screen, bubble: { below: spot.below, lean: spot.lean } };
+  return { at: { x, y }, screen, screens, bubble: { below: spot.below, lean: spot.lean } };
 }
+
+const belowMenuBar = ({ bounds, workArea }: Electron.Display) => ({
+  x: bounds.x,
+  y: workArea.y,
+  width: bounds.width,
+  height: bounds.y + bounds.height - workArea.y,
+});
 
 const rounded = ({ x, y }: PetWindowPoint): PetWindowPoint => ({
   x: Math.round(x),

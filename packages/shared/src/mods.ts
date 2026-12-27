@@ -139,7 +139,7 @@ export const PET_HELPERS = {
   key: "helpers",
   type: "toggle",
   label: "Helpers",
-  description: "Each subagent at work gets a small helper beside the pet.",
+  description: "Each subagent at work gets a small helper of its own beside the pet.",
   default: true,
 } as const satisfies ModSetting;
 
@@ -385,7 +385,7 @@ const MOD_SDK = String.raw`(() => {
       const pace = () => PACE[kcode.settings.liveliness] ?? 1;
       const knows = (act) => act in acts || also.includes(act);
       let name = "", frameTimer, brief = "", briefTimer, held = "", napping = false, napTimer, workedSince = 0, lastX = 0;
-      let form = "", nextForm = "", formTimer, wearUntil = 0;
+      let form = "", nextForm = "", toolForm = "", formTimer, wearUntil = 0;
       const run = (next) => {
         if (next === name) return;
         name = next;
@@ -434,8 +434,8 @@ const MOD_SDK = String.raw`(() => {
       // Thinking and writing between two tools keep the form of the last one.
       const change = () => {
         const { status, agents } = kcode.state, { tool, activity } = agents[0] || {};
-        const works = status === "working" && kcode.settings.forms !== false;
-        const choice = [].concat(forms[kcode.motion.ride] ?? (works ? forms[tool] ?? forms[activity] ?? nextForm : ""));
+        toolForm = status === "working" ? forms[tool] ?? forms[activity] ?? toolForm : "";
+        const choice = [].concat(kcode.settings.forms === false ? "" : forms[kcode.motion.ride] ?? toolForm);
         // Of several it wears one for a while, then another.
         if (choice.includes(nextForm) && (choice.length < 2 || Date.now() < wearUntil)) return;
         const others = choice.filter((other) => other !== nextForm);

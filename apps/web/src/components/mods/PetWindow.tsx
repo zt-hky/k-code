@@ -30,7 +30,7 @@ import type { Framed } from "./ModLayer";
 import { PET_BODY_STYLES, PetBody } from "./PetBody";
 import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
 import { contains } from "./petPath";
-import { findRegion, type Region } from "./petErrands";
+import { findRegion, type Region, roomAt } from "./petErrands";
 import { measured, roomsOf } from "./petFrames";
 import { PetFramesEditor } from "./PetFramesEditor";
 import { type PetLook, usePetLook } from "./petLook";
@@ -110,6 +110,8 @@ function regionOnScreen(region: Region, screen: PetArea): PetArea | null {
   return isHere ? { x, y, width: found.width * zoom, height: found.height * zoom } : null;
 }
 
+const middleOf = ({ x, y, width, height }: PetArea) => ({ x: x + width / 2, y: y + height / 2 });
+
 /** The screen the pet is on, without the menu bar and the Dock. Chromium names its corner too. */
 function screenArea(pet: Window): PetArea {
   const {
@@ -149,6 +151,7 @@ export function PetWindow({
   /** Where it lives: where the user put it, while it may be out on a trip. */
   const home = useRef(saved);
   const draggedFrom = useRef<PetWindowPoint | null>(null);
+  const screens = useRef<ReadonlyArray<PetArea>>([]);
   const [landed, setLanded] = useState(false);
 
   const state = useModState(threadRef, []);
@@ -167,6 +170,7 @@ export function PetWindow({
       ...(talks && bubbleWindow ? { bubble: { name: bubbleWindow, ...PET_BUBBLE_SIZE } } : {}),
     });
     if (!landing) return null;
+    screens.current = landing.screens;
     const { bubble } = landing;
     if (bubble) setSide((last) => (sameSide(last, bubble) ? last : bubble));
     return landing.at;
@@ -206,11 +210,16 @@ export function PetWindow({
       const size = zoomed();
       const screen = screenArea(opened?.window ?? window);
       const place = home.current ?? { x: screen.x, y: screen.y };
+      // Frames on a screen that is not connected wait until it is back.
+      const here = frames.filter((frame) =>
+        screens.current.some((area) => contains(area, middleOf(frame))),
+      );
+      const [first = screen, ...others] = screens.current;
       return {
         home: place,
         size,
-        screen,
-        rooms: roomsOf(frames, size, roomFor(screen, size, place)),
+        screenAt: (spot) => roomAt(spot, [first, ...others]),
+        rooms: roomsOf(here, size, roomFor(screen, size, place)),
         travel,
         props: propsScale(look),
         find: (region) => regionOnScreen(region, screen),
@@ -360,8 +369,7 @@ function FramesWindow({
   }, [opened]);
   if (opened === null || screen === null) return null;
   const zoom = pageZoom();
-  const isHere = ({ x, y, width, height }: PetArea) =>
-    contains(screen, { x: x + width / 2, y: y + height / 2 });
+  const isHere = (frame: PetArea) => contains(screen, middleOf(frame));
   return createPortal(
     <>
       <style>{SCENE_WINDOW_STYLES}</style>

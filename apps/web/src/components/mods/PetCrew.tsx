@@ -181,7 +181,8 @@ function upNext(phase: Phase, status: ModAgentStatus): readonly [Phase, number] 
     case "out":
       return ["gone", WARP_MS];
     case "gone":
-      return null;
+      // It got more to do while it left.
+      return status === "working" || status === "waiting" ? ["in", 0] : null;
   }
 }
 
@@ -266,9 +267,8 @@ function Helper({
   const left = useEffectEvent(onLeft);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the helper's entrance and exit are played one after the other, by time
   useEffect(() => {
-    if (phase === "gone") return left();
     const next = upNext(phase, status);
-    if (next === null) return;
+    if (next === null) return phase === "gone" ? left() : undefined;
     const timer = setTimeout(() => setPhase(next[0]), next[1]);
     return () => clearTimeout(timer);
   }, [phase, status]);
@@ -277,8 +277,10 @@ function Helper({
   const job = JOBS[tool ?? (activity === "write" || activity === "run" ? "write" : "think")];
   const size = HELPER * place.scale * unit;
   const propUnit = job.prop ? propScale(job.prop) * place.scale * unit : 0;
+  // In a crowd, where all are smaller, the sign of one would hide the face of the next.
+  const thinks = tool === null && place.scale >= 1;
   const sign =
-    phase === "fall" ? "!" : !stays ? null : status === "waiting" ? "?" : tool ? null : "…";
+    phase === "fall" ? "!" : !stays ? null : status === "waiting" ? "?" : thinks ? "…" : null;
   // Helpers of one kind differ in color.
   const shade = Math.floor(kind / kinds);
   return (

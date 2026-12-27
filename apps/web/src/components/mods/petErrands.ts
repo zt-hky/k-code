@@ -61,8 +61,8 @@ export interface TourPlan {
   readonly size: { readonly width: number; readonly height: number };
   /** Where its top left corner may be: all over the screen, or in the user's frames. */
   readonly rooms: readonly [PetArea, ...PetArea[]];
-  /** What stands around it may be anywhere in here. */
-  readonly screen: PetArea;
+  /** The screen that a spot is on. What stands around the pet there may be anywhere in it. */
+  readonly screenAt: (spot: Spot) => PetArea;
   readonly travel: Required<PetTravel>;
   /** How big its things are. At 1 a cabinet is almost twice as high as the pet. */
   readonly props: number;
@@ -94,8 +94,10 @@ const DESKS: Record<ModTool, SceneName> = {
 };
 
 /** The way from its home to the middle of the screen, where there is more room. */
-const inward = ({ home, size, screen }: TourPlan) =>
-  home.x + size.width / 2 > screen.x + screen.width / 2 ? -1 : 1;
+const inward = ({ home, size, screenAt }: TourPlan) => {
+  const { x, width } = screenAt(home);
+  return home.x + size.width / 2 > x + width / 2 ? -1 : 1;
+};
 
 const unitOf = ({ size }: TourPlan) => size.height / 104;
 const propUnit = (plan: TourPlan) => unitOf(plan) * plan.props;
@@ -105,7 +107,7 @@ export const within = ({ x, y }: Spot, area: PetArea): Spot => ({
   y: Math.max(area.y, Math.min(y, area.y + area.height)),
 });
 
-/** The room it stands in, or the nearest one. */
+/** The room or screen it stands in, or the nearest one. */
 export function roomAt(spot: Spot, [first, ...others]: TourPlan["rooms"]): PetArea {
   const distance = (room: PetArea) => {
     const { x, y } = within(spot, room);
@@ -116,7 +118,8 @@ export function roomAt(spot: Spot, [first, ...others]: TourPlan["rooms"]): PetAr
 
 /** Puts a scene beside a pet that stands at `spot`, on the side with room. */
 function beside(name: SceneName, spot: Spot, plan: TourPlan): Scene {
-  const { size, screen } = plan;
+  const { size } = plan;
+  const screen = plan.screenAt(spot);
   const unit = propUnit(plan);
   const width = SCENES[name].width * unit;
   const left = spot.x - width + 8 * unit;
@@ -137,7 +140,8 @@ export const deskFor = (tool: ModTool, plan: TourPlan) => beside(DESKS[tool], pl
 
 /** Where its helpers line up: from the pet's feet toward the middle of the screen. */
 export function crewSpot(plan: TourPlan): CrewSpot {
-  const { home, size, screen } = plan;
+  const { home, size } = plan;
+  const screen = plan.screenAt(home);
   const unit = unitOf(plan);
   const side = inward(plan);
   const x = side < 0 ? home.x : home.x + size.width;
@@ -152,7 +156,8 @@ export function crewSpot(plan: TourPlan): CrewSpot {
 
 /** What it does for fun when nothing happens. */
 function planWhim(plan: Tour): ReadonlyArray<Stop> {
-  const { home, size, area, screen, travel, find, tired, random } = plan;
+  const { home, size, area, travel, find, tired, random } = plan;
+  const screen = plan.screenAt(home);
   const some = (least: number, most: number) => least + (most - least) * random();
   const unit = unitOf(plan);
   const anywhere = () => ({
@@ -264,7 +269,8 @@ function planWhim(plan: Tour): ReadonlyArray<Stop> {
 
 /** The places of one trip. The way back home is added by the caller. */
 function planTour(errand: Errand, plan: Tour): ReadonlyArray<Stop> {
-  const { home, size, area, screen, find, random } = plan;
+  const { home, size, area, find, random } = plan;
+  const screen = plan.screenAt(home);
   const some = (least: number, most: number) => least + (most - least) * random();
   const unit = unitOf(plan);
   const prop = propUnit(plan);

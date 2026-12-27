@@ -592,7 +592,10 @@ export const make = Effect.gen(function* () {
     }
     for (const pet of petWindows.values()) {
       pet.window.webContents.setZoomLevel(webContents.getZoomLevel());
-      if (pet.place) placePetWindow(pet.window, window, pet.place, bubbleOf(pet.place));
+      if (pet.place) {
+        const bubble = bubbleOf(pet.place);
+        placePetWindow(pet.window, window, pet.place, bubble, environment.platform);
+      }
     }
     // App zoom propagates to guests; restore each preview's own zoom.
     yield* previewManager.reapplyZoom();
@@ -1681,10 +1684,12 @@ export const make = Effect.gen(function* () {
       const main = yield* electronWindow.main;
       if (!pet || pet.window.isDestroyed() || Option.isNone(main)) return null;
       const bubble = bubbleOf(place);
-      const landing = placePetWindow(pet.window, main.value, place, bubble);
+      const landing = placePetWindow(pet.window, main.value, place, bubble, environment.platform);
       if (pet.place === null) {
         if (place.through) pet.window.setIgnoreMouseEvents(true);
         showPetWindow(pet.window, environment.platform);
+        // The user works in it, also with the keyboard.
+        if (place.fill) pet.window.focus();
       }
       if (bubble && !bubble.isVisible()) {
         bubble.setIgnoreMouseEvents(true);
