@@ -44,6 +44,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { ColorPick, SettingSlider } from "./settingControls";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -234,50 +235,6 @@ function EffectSelect<T extends string>(props: {
   );
 }
 
-function EffectSlider(props: {
-  id: string;
-  label: string;
-  value: number;
-  max: number;
-  step: number;
-  unit: string;
-  sample: ReactNode;
-  onChange: (value: number) => void;
-}) {
-  const ratio = props.value / props.max;
-  const style = {
-    "--settings-slider-progress": `${ratio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
-  } as CSSProperties;
-  return (
-    <div className="flex w-full items-center gap-3 sm:w-68">
-      {props.sample}
-      <output
-        className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-        htmlFor={props.id}
-      >
-        {props.value}
-        {props.unit}
-      </output>
-      <input
-        aria-label={props.label}
-        className="settings-slider min-w-0 flex-1"
-        id={props.id}
-        max={props.max}
-        min={0}
-        onChange={(event) => {
-          const value = Number(event.currentTarget.value);
-          if (Number.isInteger(value) && value >= 0 && value <= props.max) props.onChange(value);
-        }}
-        step={props.step}
-        style={style}
-        type="range"
-        value={props.value}
-      />
-    </div>
-  );
-}
-
 function PreviewStatusRow(props: {
   phase: AgentStatusPhase;
   effects: AgentEffectsSettings;
@@ -361,25 +318,6 @@ function AgentEffectsPreview({ effects }: { effects: AgentEffectsSettings }) {
         </ComposerSurface.Shell>
       </div>
     </div>
-  );
-}
-
-function ColorPick(props: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="relative inline-flex size-7 cursor-pointer items-center justify-center pointer-coarse:size-11">
-      <input
-        type="color"
-        aria-label={props.label}
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-      />
-      <span
-        aria-hidden
-        className="size-6 rounded-full ring-1 ring-foreground/20 ring-inset forced-color-adjust-none"
-        style={{ backgroundColor: props.value }}
-      />
-    </label>
   );
 }
 
@@ -747,7 +685,7 @@ export function AgentEffectsSection() {
                   />
                 }
                 control={
-                  <EffectSlider
+                  <SettingSlider
                     id="agent-effects-glow-slider"
                     label={gt`Glow`}
                     value={effects.glow}
@@ -768,7 +706,7 @@ export function AgentEffectsSection() {
                   />
                 }
                 control={
-                  <EffectSlider
+                  <SettingSlider
                     id="agent-effects-edge-slider"
                     label={gt`Edge width`}
                     value={effects.edgeWidth}

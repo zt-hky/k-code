@@ -44,6 +44,7 @@ export function ModsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }
         <ModFrame
           key={`${shown.manifest.id}:${shown.revision}`}
           mod={shown}
+          environmentId={threadRef.environmentId}
           threadRef={threadRef}
           className="min-h-0 w-full flex-1 border-0"
         />

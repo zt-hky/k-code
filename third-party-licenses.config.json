@@ -16,6 +16,18 @@
       ]
     },
     {
+      "bundles": ["assets", "desktop", "web"],
+      "license": "MIT",
+      "name": "Desktop Pets pixel art by M.H. Afifi",
+      "sourceUrl": "https://github.com/M-H-AFIFI/desktop-pets",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 M.H. Afifi"]
+        }
+      ]
+    },
+    {
       "name": "opencode Office viewers",
       "bundles": ["web"],
       "license": "MIT",

@@ -3,7 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { EnabledMods, InstalledMod, ModPermission, ModSlot } from "@t3tools/contracts/mods";
 import type { ModState } from "@t3tools/shared/mods";
-import { msg, useMessages } from "gt-react";
+import { type Msg, msg, useMessages } from "gt-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import {
@@ -45,7 +45,7 @@ export function useRunningMods(
 
 /** What a mod sees of a thread. Its text parts are left out unless `permissions` has `labels`. */
 export function useModState(
-  threadRef: ScopedThreadRef,
+  threadRef: ScopedThreadRef | null,
   permissions: ReadonlyArray<ModPermission>,
 ): ModState {
   return deriveModState({
@@ -69,6 +69,12 @@ const BUILTIN_COPY = {
       "A small octopus that sleeps, works, asks for you and celebrates with your agent.",
     ),
   },
+  "pixel-pets": {
+    name: msg("Pixel pets"),
+    description: msg(
+      "Pick one of 29 small companions. It types, reads, naps and celebrates with your agent.",
+    ),
+  },
   sounds: {
     name: msg("Sounds"),
     description: msg("A soft chime when the open thread finishes, needs you or fails."),
@@ -80,6 +86,33 @@ const BUILTIN_COPY = {
     ),
   },
 };
+
+/** What K-code wrote itself, for its own mods and for Codex pets, which bring no settings. */
+const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
+  Size: msg("Size"),
+  Color: msg("Color"),
+  Character: msg("Character"),
+  "Moves on its own": msg("Moves on its own"),
+  "Small moves now and then while nothing happens.": msg(
+    "Small moves now and then while nothing happens.",
+  ),
+  Naps: msg("Naps"),
+  "Falls asleep when the open thread stays quiet.": msg(
+    "Falls asleep when the open thread stays quiet.",
+  ),
+  Volume: msg("Volume"),
+  "Chime when finished": msg("Chime when finished"),
+  "Chime when it needs you": msg("Chime when it needs you"),
+  "Chime when it fails": msg("Chime when it fails"),
+};
+
+export function useModSettingCopy() {
+  const m = useMessages();
+  return (text: string) => {
+    const copy = SETTING_COPY[text];
+    return copy === undefined ? text : m(copy);
+  };
+}
 
 /** Built-in mods are named in the app's language; others as their author wrote them. */
 export function useModCopy() {

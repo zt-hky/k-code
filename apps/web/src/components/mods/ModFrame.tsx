@@ -1,6 +1,14 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { InstalledMod } from "@t3tools/contracts/mods";
-import { decodeModMessage, type ModHostMessage, type ModRequest } from "@t3tools/shared/mods";
+import {
+  decodeModMessage,
+  type ModDrag,
+  type ModHostMessage,
+  type ModRequest,
+  type ModState,
+  resolveModSettings,
+} from "@t3tools/shared/mods";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useLocale } from "gt-react";
@@ -9,6 +17,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useThreadTurnSubagents } from "~/state/entities";
@@ -28,27 +37,43 @@ const postTo = (frame: HTMLIFrameElement | null, message: ModHostMessage) =>
  */
 export function ModFrame({
   mod,
+  environmentId,
   threadRef,
+  previewState,
   className,
+  drag = null,
+  onMove,
 }: {
   readonly mod: InstalledMod;
-  readonly threadRef: ScopedThreadRef;
+  readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef | null;
+  /** Shown instead of a thread. */
+  readonly previewState?: ModState;
   readonly className?: string;
+  /** Set while the user drags the mod by the handle. */
+  readonly drag?: ModDrag | null;
+  /** The user drags the page itself. Only an overlay can move. */
+  readonly onMove?: (drag: ModDrag, done: boolean) => void;
 }) {
   const { manifest, revision } = mod;
   const permissions = manifest.permissions ?? [];
   const frameRef = useRef<HTMLIFrameElement>(null);
   const loaded = useRef(false);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const asset = useAssetUrlState(threadRef.environmentId, {
+  const asset = useAssetUrlState(environmentId, {
     _tag: "mod",
     modId: manifest.id,
     revision,
   });
-  const state = useModState(threadRef, permissions);
+  const threadState = useModState(threadRef, permissions);
+  const state = previewState ?? threadState;
   const subagents = useThreadTurnSubagents(threadRef)?.subagents;
   const theme = { appearance: useTheme().resolvedTheme, locale: useLocale() };
   const { name } = useModCopy()(mod);
+  const settings = resolveModSettings(
+    manifest,
+    useClientSettings((all) => all.modSettings[manifest.id]),
+  );
 
   /** Does what the page asked, or returns the code its promise rejects with. */
   const answer = (request: Exclude<ModRequest, { method: "ready" }>): string | undefined => {
@@ -62,6 +87,7 @@ export function ModFrame({
       }
       case "composer.insert": {
         if (!permissions.includes("composer")) return "not-permitted";
+        if (threadRef === null) return "no-thread";
         const store = useComposerDraftStore.getState();
         const prompt = store.getComposerDraft(threadRef)?.prompt ?? "";
         store.setPrompt(threadRef, prompt === "" ? request.text : `${prompt}\n${request.text}`);
@@ -69,8 +95,13 @@ export function ModFrame({
       }
       case "agent.open": {
         const threadId = subagents?.find((agent) => agent.id === request.agentId)?.childThreadId;
-        if (!threadId) return "no-thread";
+        if (!threadId || threadRef === null) return "no-thread";
         useRightPanelStore.getState().openThread(threadRef, threadId);
+        return undefined;
+      }
+      case "overlay.move": {
+        if (onMove === undefined) return "not-permitted";
+        onMove(request, request.done);
         return undefined;
       }
     }
@@ -84,7 +115,15 @@ export function ModFrame({
     if (request.method === "ready") {
       setStatus("ready");
       const storage = getLocalStorageItem(`t3code:mod:${manifest.id}`, ModStorage) ?? {};
-      postTo(frameRef.current, { kcode: 1, type: "init", state, theme, storage, permissions });
+      postTo(frameRef.current, {
+        kcode: 1,
+        type: "init",
+        state,
+        theme,
+        storage,
+        settings,
+        permissions,
+      });
       return;
     }
     let error: string | undefined;
@@ -120,7 +159,25 @@ export function ModFrame({
       postTo(frameRef.current, { kcode: 1, type: "theme", theme: { appearance, locale } });
   }, [status, appearance, locale]);
 
-  const url = asset._tag === "Success" ? asset.url : null;
+  const settingsJson = JSON.stringify(settings);
+  const sentSettings = useRef(settingsJson);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the mod's page, outside React, on the current settings
+  useEffect(() => {
+    // The page got the first ones when it said it was ready.
+    if (status !== "ready" || sentSettings.current === settingsJson) return;
+    sentSettings.current = settingsJson;
+    postTo(frameRef.current, { kcode: 1, type: "settings", settings: JSON.parse(settingsJson) });
+  }, [status, settingsJson]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the mod's page, outside React, that it is being dragged
+  useEffect(() => {
+    if (status === "ready") postTo(frameRef.current, { kcode: 1, type: "drag", drag });
+  }, [status, drag]);
+
+  // A reconnect signs a new URL for the same page. Loading that would restart the mod, and look
+  // like the page sent itself elsewhere.
+  const [url, setUrl] = useState<string | null>(null);
+  if (url === null && asset._tag === "Success") setUrl(asset.url);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a page that breaks says nothing, so only a timer can tell
   useEffect(() => {
     if (url === null || status !== "loading") return;
@@ -128,7 +185,7 @@ export function ModFrame({
     return () => clearTimeout(timer);
   }, [url, status]);
 
-  if (asset._tag === "Failure" || status === "failed") {
+  if ((url === null && asset._tag === "Failure") || status === "failed") {
     return manifest.slot === "panel" ? (
       <p className="p-4 text-sm text-muted-foreground" role="status">
         <T>This mod did not start.</T>
