@@ -12,18 +12,30 @@ export type SceneName =
   | "console"
   | "checks"
   | "branch"
-  | "plane";
+  | "plane"
+  | "firefly";
 
-export type ItemName = "lens" | "book" | "sheet" | "page";
+export type ItemName =
+  | "lens"
+  | "book"
+  | "sheet"
+  | "page"
+  | "boba"
+  | "coffee"
+  | "icecream"
+  | "donut";
+
+/** How the pet feels, which shows over its head and in how it holds itself. */
+export type PetMood = "happy" | "tired" | "love" | "idea" | "sleepy";
 
 /** The pet's own colors, as petLook finds them, so that its things look like it. */
-const INK = "var(--kp-ink)";
-const MAIN = "var(--kp-main)";
-const POP = "var(--kp-pop)";
-const DEEP = `color-mix(in srgb, ${MAIN} 78%, ${INK})`;
-const DARK = `color-mix(in srgb, ${MAIN} 48%, ${INK})`;
-const LIGHT = `color-mix(in srgb, ${MAIN} 55%, white)`;
-const POP_LIGHT = `color-mix(in srgb, ${POP} 50%, white)`;
+export const INK = "var(--kp-ink)";
+export const MAIN = "var(--kp-main)";
+export const POP = "var(--kp-pop)";
+export const DEEP = `color-mix(in srgb, ${MAIN} 78%, ${INK})`;
+export const DARK = `color-mix(in srgb, ${MAIN} 48%, ${INK})`;
+export const LIGHT = `color-mix(in srgb, ${MAIN} 55%, white)`;
+export const POP_LIGHT = `color-mix(in srgb, ${POP} 50%, white)`;
 const LINES = `color-mix(in srgb, ${MAIN} 60%, white)`;
 const TINT = `color-mix(in srgb, ${MAIN} 24%, white)`;
 const SCREEN = `color-mix(in srgb, ${INK} 60%, #0c111c)`;
@@ -128,14 +140,58 @@ export const SCENES: Record<SceneName, SceneArt> = {
     height: 120,
     art: `<path class="trail" d="M14 104C54 108 62 52 88 60S96 98 78 88 96 30 156 16" fill="none" stroke="${MAIN}" stroke-width="2.6" stroke-dasharray="3 7"/><g class="glide"><path d="M-16 4 18-10 2 14-2 5Z" fill="#fffdf6" stroke="${INK}" stroke-width="2"/><path d="M18-10-2 5-4 14 2 9" fill="${TINT}" stroke="${INK}" stroke-width="1.8"/></g>`,
   },
+  // For a pet that has nothing better to chase.
+  firefly: {
+    width: 40,
+    height: 40,
+    art: `<g class="bob"><circle cx="20" cy="22" r="15" fill="#ffe27a" opacity=".35"/><path d="M16 16Q6 4 4 14 6 22 17 20M24 16Q34 4 36 14 34 22 23 20" fill="#eaf6ff" stroke="${INK}" stroke-width="1.6"/><ellipse cx="20" cy="22" rx="5" ry="8" fill="#ffd23f" stroke="${INK}" stroke-width="2"/><circle cx="20" cy="13" r="4" fill="${DARK}" stroke="${INK}" stroke-width="1.6"/></g>`,
+  },
 };
 
 export const ITEMS: Record<ItemName, string> = {
   lens: `<g transform="translate(17 17)">${lens()}</g>`,
+  boba: `<path d="M25 0 21 18" stroke="${INK}" stroke-width="6"/><path d="M25 0 21 18" stroke="${POP}" stroke-width="3"/><path d="M8 15H36L33 46H11Z" fill="#e9c39b" stroke="${INK}" stroke-width="2.4"/><path d="M9 22H35L36 15H8Z" fill="#fff7ea" stroke="${INK}" stroke-width="1.6"/><path d="M5 11H39V16H5Z" fill="${MAIN}" stroke="${INK}" stroke-width="2.2"/><g fill="#4a2c20"><circle cx="16" cy="41" r="3"/><circle cx="23" cy="42" r="3"/><circle cx="29.500" cy="40" r="3"/><circle cx="19.500" cy="35.500" r="3"/><circle cx="26.500" cy="35" r="3"/></g>`,
+  coffee: `<path d="M15 12Q11 7 15 3M24 12Q20 7 24 3" fill="none" stroke="#b9c3d3" stroke-width="2.6"/><path d="M33 22Q44 21 43 30 42 38 31 37" fill="none" stroke="${INK}" stroke-width="6"/><path d="M33 22Q44 21 43 30 42 38 31 37" fill="none" stroke="${MAIN}" stroke-width="2.4"/><path d="M5 17H35V34Q35 45 24 45H16Q5 45 5 34Z" fill="${MAIN}" stroke="${INK}" stroke-width="2.4"/><ellipse cx="20" cy="17.500" rx="15" ry="4" fill="#6b4226" stroke="${INK}" stroke-width="2"/><path d="M20 38C12 32 15 27 20 30 25 27 28 32 20 38Z" fill="${POP}"/>`,
+  icecream: `<path d="M12 24H32L22 47Z" fill="#e6b26a" stroke="${INK}" stroke-width="2.4"/><path d="M16 26 25 38M28 26 19 38" stroke="#b9803c" stroke-width="1.6"/><path d="M8 24A14 14 0 0 1 36 24Q33 29 29 25 25 30 22 25 18 30 15 25 11 29 8 24Z" fill="${POP_LIGHT}" stroke="${INK}" stroke-width="2.4"/><circle cx="22" cy="8" r="3.600" fill="#ff5f6d" stroke="${INK}" stroke-width="1.6"/>`,
+  donut: `<circle cx="22" cy="26" r="18" fill="#e2ad68" stroke="${INK}" stroke-width="2.4"/><path d="M5 25A17 17 0 0 1 39 25Q36 33 31 29 27 36 22 31 16 36 12 30 7 33 5 25Z" fill="${POP}" stroke="${INK}" stroke-width="1.800"/><circle cx="22" cy="25" r="5.500" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M12 18 15 16M24 12 27 13M33 21 34 24M10 26 12 27" stroke="#fff" stroke-width="2.4"/>`,
   book: `<g transform="rotate(-8 22 24)"><path d="M6 6H34A4 4 0 0 1 38 10V42H10A4 4 0 0 1 6 38Z" fill="${POP}" stroke="${INK}" stroke-width="2.4"/><path d="M10 38H38V42H10A2 2 0 0 1 10 38Z" fill="#fffdf6" stroke="${INK}" stroke-width="1.6"/><path d="M15 16H30M15 22H26" stroke="${POP_LIGHT}" stroke-width="3"/></g>`,
   sheet: `<g transform="translate(22 23) rotate(8) scale(1.150)">${sheet(0, 0)}</g>`,
   page: `<g transform="translate(22 23) rotate(8) scale(1.150)">${sheet(0, 0)}<circle cx="8" cy="10" r="9" fill="#4aa3ee" stroke="${INK}" stroke-width="2"/><path d="M-1 10H17M8 1C2 6 2 14 8 19 14 14 14 6 8 1" fill="none" stroke="#fff" stroke-width="1.4"/></g>`,
 };
+
+const heart = (x: number, y: number, size: number) =>
+  `<path d="M${x} ${y + size}C${x - size * 1.7} ${y} ${x - size * 0.9} ${y - size} ${x} ${y - size * 0.2} ${x + size * 0.9} ${y - size} ${x + size * 1.7} ${y} ${x} ${y + size}Z" fill="#ff6f91" stroke="${INK}" stroke-width="1.6"/>`;
+const note = (x: number, y: number) =>
+  `<path d="M${x} ${y}V${y - 13}L${x + 9} ${y - 16}V${y - 3}" fill="none" stroke="${INK}" stroke-width="2.4"/><circle cx="${x - 2.4}" cy="${y}" r="3.6" fill="${POP}" stroke="${INK}" stroke-width="1.6"/><circle cx="${x + 6.6}" cy="${y - 3}" r="3.6" fill="${POP}" stroke="${INK}" stroke-width="1.6"/>`;
+
+/** Drawn over the head, in a box of 100 by 34. */
+export const MOODS: Record<PetMood, string> = {
+  happy: `<g class="float">${note(24, 28)}</g><g class="float late">${note(72, 24)}</g>`,
+  love: `<g class="float">${heart(26, 20, 7)}</g><g class="float late">${heart(74, 16, 9)}</g>`,
+  tired: `<path class="sweat" d="M80 10Q86 18 80 22 74 18 80 10Z" fill="#7cc8f5" stroke="${INK}" stroke-width="1.6"/><path class="sweat late" d="M20 14Q25 21 20 24 15 21 20 14Z" fill="#7cc8f5" stroke="${INK}" stroke-width="1.6"/>`,
+  idea: `<g class="glow"><path d="M50 1V-3M36 6 33 3M64 6 67 3" stroke="#ffb52e" stroke-width="2.6"/><path d="M50 4A11 11 0 0 1 56 24V28H44V24A11 11 0 0 1 50 4Z" fill="#ffe27a" stroke="${INK}" stroke-width="2"/><path d="M45 31H55" stroke="${INK}" stroke-width="2.4"/></g>`,
+  sleepy: `<g fill="none" stroke="${INK}" stroke-width="2.8"><path class="float" d="M66 26H76L66 34H76"/><path class="float late" d="M80 8H92L80 18H92"/></g>`,
+};
+
+export const MOOD_STYLES = `
+[data-pet-mood]{position:absolute;left:0;top:-4%;width:100%;overflow:visible;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+[data-pet-mood] .float{animation:agent-live-km-float 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+[data-pet-mood] .late{animation-delay:-1s}
+@keyframes agent-live-km-float{0%{transform:translateY(8px) scale(.4);opacity:0}25%,70%{opacity:1}50%{transform:translate(3px,0) rotate(8deg)}100%{transform:translate(-2px,-10px) rotate(-8deg);opacity:0}}
+[data-pet-mood] .sweat{animation:agent-live-km-sweat 1.6s ease-in infinite}
+@keyframes agent-live-km-sweat{0%{transform:translateY(-4px) scale(.3);opacity:0}30%{transform:none;opacity:1}100%{transform:translateY(20px);opacity:0}}
+[data-pet-mood] .glow{animation:agent-live-km-glow 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes agent-live-km-glow{0%,100%{transform:scale(.92)}50%{transform:scale(1.1)}}
+[data-pet-feels]{transform-origin:50% 100%}
+[data-pet-feels=happy],[data-pet-feels=love]{animation:agent-live-km-happy .9s ease-in-out infinite}
+@keyframes agent-live-km-happy{0%,100%{transform:scale(1.05,.94)}40%{transform:translateY(-7%) scale(.97,1.04) rotate(4deg)}70%{transform:translateY(-2%) rotate(-4deg)}}
+[data-pet-feels=tired],[data-pet-feels=sleepy]{animation:agent-live-km-tired 2.8s ease-in-out infinite}
+@keyframes agent-live-km-tired{0%,100%{transform:scale(1.07,.88) rotate(-3deg)}50%{transform:scale(1.03,.94) rotate(3deg)}}
+[data-pet-feels=idea]{animation:km-idea .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes km-idea{40%{transform:translateY(-12%) scale(.95,1.08)}}
+[data-pet-sips]{animation:agent-live-km-sip 2.6s ease-in-out infinite}
+@keyframes agent-live-km-sip{0%,30%,100%{transform:none}45%,75%{transform:translate(-22%,-34%) rotate(-12deg)}}
+@media (prefers-reduced-motion:reduce){[data-pet-mood] *,[data-pet-feels],[data-pet-sips]{animation:none!important}}`;
 
 /** The scene's class carries the step: which drawer is open, which paper the pet looks at. */
 export const SCENE_STYLES = `

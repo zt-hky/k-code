@@ -1,4 +1,4 @@
-import type { ModManifest } from "@t3tools/contracts/mods";
+import type { ModManifest, PetTravel } from "@t3tools/contracts/mods";
 
 import { pixelHelper } from "./pixelHelpers.ts";
 import { PIXEL_PETS_JSON } from "./pixelPetsArt.ts";
@@ -33,6 +33,18 @@ const NAMES: Readonly<Record<string, string>> = {
   sesame: "Sesame",
   squiggle: "Squiggle",
   toast: "Toast",
+};
+
+/** The others go the usual ways. */
+const TRAVEL: Readonly<Record<string, PetTravel>> = {
+  bizzy: { by: ["fly", "walk", "balloon"] },
+  blip: { by: ["walk", "fly", "warp", "ufo", "board"], warp: "tech" },
+  bolt: { by: ["walk", "hop", "warp", "board", "car"], warp: "tech" },
+  comet: { by: ["walk", "hop", "fly", "rocket", "ufo"], warp: "tech" },
+  ember: { by: ["walk", "hop", "fly", "warp", "rocket"], warp: "magic" },
+  lumi: { by: ["walk", "fly", "warp", "broom", "cloud"], warp: "magic" },
+  nimbus: { by: ["walk", "fly", "cloud", "balloon"] },
+  onyx: { by: ["walk", "hop", "warp", "broom"], warp: "magic" },
 };
 
 type Art = readonly [
@@ -164,6 +176,7 @@ export function pixelPets(): ReadonlyArray<{
       pet: true,
       width: 96,
       height: 104,
+      ...(TRAVEL[key] ? { travel: TRAVEL[key] } : {}),
     },
     html: page(name, art[key]!, art.fx!),
     icon: icon(art[key]!),

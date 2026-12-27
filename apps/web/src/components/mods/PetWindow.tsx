@@ -26,18 +26,23 @@ import {
   sameSide,
   useBubbleMode,
 } from "./PetBubble";
+import type { Framed } from "./ModLayer";
+import { PET_BODY_STYLES, PetBody } from "./PetBody";
+import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
+import { contains } from "./petPath";
 import { findRegion, type Region } from "./petErrands";
-import { CREW, helpersOf, PetCrew } from "./PetCrew";
+import { measured, roomsOf } from "./petFrames";
+import { PetFramesEditor } from "./PetFramesEditor";
 import { type PetLook, usePetLook } from "./petLook";
-import { PetItem, PetScene, sceneSize } from "./PetScene";
+import { PetItem, PetScene, propsScale, sceneSize } from "./PetScene";
 import type { Pet } from "./pets";
 import { ResizeGrip } from "./ResizeGrip";
 import { ScaledPage } from "./ScaledPage";
-import { roomFor, usePetRoaming } from "./usePetRoaming";
+import { roomFor, travelOf, usePetRoaming } from "./usePetRoaming";
 import { saveModSettings, useModState } from "./useMods";
 
 const STYLES = `
-html,body{margin:0;overflow:hidden;background:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none}
 iframe{display:block;width:100%;height:100%;border:0}
 button{opacity:0;transition:opacity .15s}
 body:hover button,button:focus-visible{opacity:1}`;
@@ -123,11 +128,13 @@ function screenArea(pet: Window): PetArea {
 export function PetWindow({
   pet: { mod, environmentId },
   threadRef,
+  framed: { frames, framing, onFrames, onFramed },
   onMenu,
   onClosed,
 }: {
   readonly pet: Pet;
   readonly threadRef: ScopedThreadRef | null;
+  readonly framed: Framed;
   readonly onMenu: () => void;
   /** The system has no such window, or closed it. */
   readonly onClosed: () => void;
@@ -142,6 +149,7 @@ export function PetWindow({
   /** Where it lives: where the user put it, while it may be out on a trip. */
   const home = useRef(saved);
   const draggedFrom = useRef<PetWindowPoint | null>(null);
+  const [landed, setLanded] = useState(false);
 
   const state = useModState(threadRef, []);
   const bubbleMode = useBubbleMode();
@@ -167,6 +175,7 @@ export function PetWindow({
     void place(at.current).then((landed) => {
       at.current ??= landed;
       home.current ??= landed;
+      setLanded(landed !== null);
     });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sizes and first shows the native windows, which React does not draw
@@ -176,10 +185,16 @@ export function PetWindow({
   const wantsHelpers = useClientSettings(
     (settings) => resolveModSettings([PET_HELPERS], settings.modSettings[PETS_ID]).helpers,
   );
-  const helpers = wantsHelpers ? helpersOf(state) : 0;
-  const { motion, item, scene, crew, halt } = usePetRoaming({
+  const { members, leave } = usePetCrew(wantsHelpers ? threadRef : null, state);
+  const travel = travelOf(mod.manifest);
+  const zoomed = () => {
+    const zoom = pageZoom();
+    return { width: width * scale * zoom, height: height * scale * zoom };
+  };
+  const { motion, item, scene, ride, warp, mood, crew, halt } = usePetRoaming({
     state,
-    resting: opened === null || resizing !== null,
+    frames,
+    resting: !landed || resizing !== null || framing,
     at: () => at.current ?? { x: 0, y: 0 },
     step: (spot) => {
       at.current = spot;
@@ -188,18 +203,21 @@ export function PetWindow({
     busy: () =>
       draggedFrom.current !== null || (opened?.window.document.body.matches(":hover") ?? false),
     plan: () => {
-      const zoom = pageZoom();
-      const size = { width: width * scale * zoom, height: height * scale * zoom };
+      const size = zoomed();
       const screen = screenArea(opened?.window ?? window);
       const place = home.current ?? { x: screen.x, y: screen.y };
       return {
         home: place,
         size,
-        area: roomFor(screen, size, place),
+        screen,
+        rooms: roomsOf(frames, size, roomFor(screen, size, place)),
+        travel,
+        props: propsScale(look),
         find: (region) => regionOnScreen(region, screen),
       };
     },
   });
+  const line = crew && members.length > 0 ? crewBox(crew, members.length) : null;
 
   const move = ({ dx, dy }: ModDrag, done: boolean) => {
     if (draggedFrom.current === null) {
@@ -219,19 +237,28 @@ export function PetWindow({
   if (opened === null) return null;
   const page = createPortal(
     <OwnerWindowContext value={opened.window}>
-      <style>{STYLES}</style>
-      <ScaledPage width={width} height={height} scale={scale}>
-        <ModFrame
-          key={`${mod.manifest.id}:${mod.revision}`}
-          mod={mod}
-          environmentId={environmentId}
-          threadRef={threadRef}
-          motion={motion}
-          onMove={move}
-          onMenu={onMenu}
-        />
-      </ScaledPage>
-      {item ? <PetItem item={item} look={look} unit={(height * scale) / 104} /> : null}
+      <style>{STYLES + PET_BODY_STYLES}</style>
+      <PetBody
+        warp={warp}
+        warpStyle={travel.warp}
+        ride={ride}
+        mood={mood}
+        facing={motion.facing}
+        look={look}
+      >
+        <ScaledPage width={width} height={height} scale={scale}>
+          <ModFrame
+            key={`${mod.manifest.id}:${mod.revision}`}
+            mod={mod}
+            environmentId={environmentId}
+            threadRef={threadRef}
+            motion={motion}
+            onMove={move}
+            onMenu={onMenu}
+          />
+        </ScaledPage>
+        {item ? <PetItem item={item} look={look} unit={(height * scale) / 104} /> : null}
+      </PetBody>
       <ResizeGrip
         name={name}
         width={width}
@@ -248,26 +275,38 @@ export function PetWindow({
   return (
     <>
       {page}
-      {state.status === "working" ? (
+      {framing ? (
+        <FramesWindow
+          near={() => home.current}
+          frames={frames}
+          least={zoomed()}
+          look={look}
+          onFrames={onFrames}
+          onDone={onFramed}
+        />
+      ) : null}
+      {scene !== null || state.status === "working" ? (
         <StageWindow
           box={scene && { ...sceneSize(scene), x: scene.x, y: scene.y, key: scene.name }}
         >
           {scene ? <PetScene scene={scene} look={look} /> : null}
         </StageWindow>
       ) : null}
-      {helpers > 0 ? (
-        <StageWindow
-          box={
-            crew && {
-              x: crew.x,
-              y: crew.y,
-              width: CREW.width * crew.unit,
-              height: CREW.height * crew.unit,
-              key: "crew",
-            }
-          }
-        >
-          <PetCrew count={helpers} picture={mod.helper} look={look} unit={(height * scale) / 104} />
+      {members.length > 0 ? (
+        <StageWindow box={line && { ...line, key: "crew" }}>
+          {crew && line ? (
+            <PetCrew
+              threadRef={threadRef}
+              members={members}
+              // The window counts in the page's pixels, its place in those of the screen.
+              spot={{ ...crew, unit: crew.unit / pageZoom() }}
+              layout={line.layout}
+              picture={mod.helper}
+              look={look}
+              warpStyle={travel.warp}
+              onLeft={leave}
+            />
+          ) : null}
         </StageWindow>
       ) : null}
       {!talks || bubbleFailed ? null : (
@@ -287,6 +326,66 @@ export function PetWindow({
 interface StageBox extends PetArea {
   /** What it shows there. */
   readonly key: string;
+}
+
+/** Over the whole screen the pet is on, for drawing its frames. Those on other screens stay. */
+function FramesWindow({
+  near,
+  frames,
+  least,
+  look,
+  onFrames,
+  onDone,
+}: {
+  readonly near: () => PetWindowPoint | null;
+  readonly frames: ReadonlyArray<PetArea>;
+  readonly least: { readonly width: number; readonly height: number };
+  readonly look: PetLook;
+  readonly onFrames: (frames: ReadonlyArray<PetArea>) => void;
+  readonly onDone: () => void;
+}) {
+  const opened = useDrawnWindow(onDone);
+  const [screen, setScreen] = useState<PetArea | null>(null);
+  const cover = useEffectEvent((name: string) => {
+    const at = near();
+    const place = { width: 1, height: 1, ...(at ? { at } : {}), fill: true };
+    void window.desktopBridge?.placePetWindow(name, place).then((landing) => {
+      if (landing) setScreen(landing.screen);
+      else onDone();
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the native window over the screen, which React does not draw
+  useEffect(() => {
+    if (opened) cover(opened.name);
+  }, [opened]);
+  if (opened === null || screen === null) return null;
+  const zoom = pageZoom();
+  const isHere = ({ x, y, width, height }: PetArea) =>
+    contains(screen, { x: x + width / 2, y: y + height / 2 });
+  return createPortal(
+    <>
+      <style>{SCENE_WINDOW_STYLES}</style>
+      <PetFramesEditor
+        frames={frames.filter(isHere).map((frame) => measured(frame, screen, { x: zoom, y: zoom }))}
+        box={{ width: screen.width / zoom, height: screen.height / zoom }}
+        least={{ width: least.width / zoom, height: least.height / zoom }}
+        look={look}
+        onChange={(next) =>
+          onFrames([
+            ...frames.filter((frame) => !isHere(frame)),
+            ...next.map((frame) => ({
+              x: screen.x + frame.x * zoom,
+              y: screen.y + frame.y * zoom,
+              width: frame.width * zoom,
+              height: frame.height * zoom,
+            })),
+          ])
+        }
+        onDone={onDone}
+      />
+    </>,
+    opened.window.document.body,
+  );
 }
 
 /** Shows what is around the pet. The pet moves about in it, so it is a window apart. */
@@ -316,8 +415,9 @@ function StageWindow({
     };
     void place();
   }, [opened, spot, x, y, width, height]);
-  // Drawn once the window is there, or it would flash at its last place.
-  return opened === null || spot === null || placed !== spot
+  // Drawn once the window is there, or it would flash at its last place. A crowd that grows keeps
+  // what it draws, and only its window follows.
+  return opened === null || spot === null || (key === "crew" ? placed === null : placed !== spot)
     ? null
     : createPortal(
         <>

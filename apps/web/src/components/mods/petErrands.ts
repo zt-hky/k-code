@@ -1,8 +1,9 @@
+import type { PetTravel } from "@t3tools/contracts/mods";
 import type { ModState, ModTool, PetArea } from "@t3tools/shared/mods";
 
-import { CREW, type CrewSpot } from "./PetCrew";
+import type { CrewSpot } from "./petCrewLayout";
 import type { Spot, Stop } from "./petPath";
-import { PAPER_SPOTS, type SceneName, SCENES } from "./petSceneArt";
+import { type ItemName, PAPER_SPOTS, type PetMood, type SceneName, SCENES } from "./petSceneArt";
 
 /** What a pet goes out for: the tool in use, or one of its own reasons. `home` keeps it in place. */
 export type Errand = ModTool | "home" | "stroll" | "think" | "write";
@@ -58,10 +59,27 @@ export interface Scene extends Spot {
 export interface TourPlan {
   readonly home: Spot;
   readonly size: { readonly width: number; readonly height: number };
-  /** Where its top left corner may be. */
-  readonly area: PetArea;
+  /** Where its top left corner may be: all over the screen, or in the user's frames. */
+  readonly rooms: readonly [PetArea, ...PetArea[]];
+  /** What stands around it may be anywhere in here. */
+  readonly screen: PetArea;
+  readonly travel: Required<PetTravel>;
+  /** How big its things are. At 1 a cabinet is almost twice as high as the pet. */
+  readonly props: number;
   readonly find: (region: Region) => PetArea | null;
+  /** The run has been long. */
+  readonly tired: boolean;
   readonly random: () => number;
+}
+
+/** A trip within one room. */
+interface Tour extends TourPlan {
+  readonly area: PetArea;
+}
+
+export interface TripStop extends Stop {
+  /** The room it is in. The pet warps from one to another. */
+  readonly area: PetArea;
 }
 
 const DESKS: Record<ModTool, SceneName> = {
@@ -76,17 +94,35 @@ const DESKS: Record<ModTool, SceneName> = {
 };
 
 /** The way from its home to the middle of the screen, where there is more room. */
-const inward = ({ home, area }: TourPlan) => (home.x > area.x + area.width / 2 ? -1 : 1);
+const inward = ({ home, size, screen }: TourPlan) =>
+  home.x + size.width / 2 > screen.x + screen.width / 2 ? -1 : 1;
+
+const unitOf = ({ size }: TourPlan) => size.height / 104;
+const propUnit = (plan: TourPlan) => unitOf(plan) * plan.props;
+
+export const within = ({ x, y }: Spot, area: PetArea): Spot => ({
+  x: Math.max(area.x, Math.min(x, area.x + area.width)),
+  y: Math.max(area.y, Math.min(y, area.y + area.height)),
+});
+
+/** The room it stands in, or the nearest one. */
+export function roomAt(spot: Spot, [first, ...others]: TourPlan["rooms"]): PetArea {
+  const distance = (room: PetArea) => {
+    const { x, y } = within(spot, room);
+    return Math.hypot(spot.x - x, spot.y - y);
+  };
+  return others.reduce((best, room) => (distance(room) < distance(best) ? room : best), first);
+}
 
 /** Puts a scene beside a pet that stands at `spot`, on the side with room. */
 function beside(name: SceneName, spot: Spot, plan: TourPlan): Scene {
-  const { size, area } = plan;
-  const unit = size.height / 104;
+  const { size, screen } = plan;
+  const unit = propUnit(plan);
   const width = SCENES[name].width * unit;
   const left = spot.x - width + 8 * unit;
   const right = spot.x + size.width - 8 * unit;
-  const fitsLeft = left >= area.x;
-  const fitsRight = right + width <= area.x + area.width + size.width;
+  const fitsLeft = left >= screen.x;
+  const fitsRight = right + width <= screen.x + screen.width;
   const goesLeft = fitsLeft && (inward(plan) < 0 || !fitsRight);
   return {
     name,
@@ -99,24 +135,139 @@ function beside(name: SceneName, spot: Spot, plan: TourPlan): Scene {
 /** What stands beside the pet while it works at home. */
 export const deskFor = (tool: ModTool, plan: TourPlan) => beside(DESKS[tool], plan.home, plan);
 
-/** Where its helpers are: past what stands beside the pet, toward the middle of the screen. */
+/** Where its helpers line up: from the pet's feet toward the middle of the screen. */
 export function crewSpot(plan: TourPlan): CrewSpot {
-  const { home, size, area } = plan;
-  const unit = size.height / 104;
-  const width = CREW.width * unit;
-  const x = inward(plan) < 0 ? home.x - 100 * unit - width : home.x + size.width + 100 * unit;
+  const { home, size, screen } = plan;
+  const unit = unitOf(plan);
+  const side = inward(plan);
+  const x = side < 0 ? home.x : home.x + size.width;
   return {
     unit,
-    x: Math.max(area.x, Math.min(x, area.x + area.width + size.width - width)),
-    y: home.y + size.height - CREW.height * unit,
+    side,
+    x,
+    y: home.y + size.height,
+    room: (side < 0 ? x - screen.x : screen.x + screen.width - x) / unit,
   };
 }
 
-/** The places of one trip. The way back home is added by the caller. */
-function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
-  const { home, size, area, find, random } = plan;
+/** What it does for fun when nothing happens. */
+function planWhim(plan: Tour): ReadonlyArray<Stop> {
+  const { home, size, area, screen, travel, find, tired, random } = plan;
   const some = (least: number, most: number) => least + (most - least) * random();
-  const unit = size.height / 104;
+  const unit = unitOf(plan);
+  const anywhere = () => ({
+    x: area.x + area.width * random(),
+    y: area.y + area.height * random(),
+  });
+  const beyond = (reach: number) => ({
+    x: home.x + (random() < 0.5 ? -1 : 1) * some(0.4, 1) * reach,
+    y: home.y,
+  });
+
+  const wander = (): ReadonlyArray<Stop> => [
+    { ...beyond(340), pause: some(1200, 3000) },
+    { ...beyond(240), pause: some(800, 2500) },
+  ];
+  const circleInTheAir = (): ReadonlyArray<Stop> => [
+    {
+      ...beyond(300),
+      y: home.y - some(80, 220) * unit,
+      orbit: { x: some(50, 110) * unit, y: some(30, 60) * unit, turns: 1 },
+      pause: 300,
+    },
+  ];
+  const lookAroundFromAbove = (): ReadonlyArray<Stop> => {
+    const seat = find("composer") ?? find("terminal");
+    const spot = seat
+      ? { x: seat.x + (seat.width - size.width) * some(0.1, 0.9), y: seat.y - size.height + 4 }
+      : { ...beyond(400), y: area.y + area.height * some(0, 0.5) };
+    return [{ ...spot, pause: some(4000, 9000), mood: random() < 0.5 ? "love" : "idea" }];
+  };
+  const dance = (): ReadonlyArray<Stop> =>
+    [1, -1, 1, -1, 0.5].map((way) => ({
+      x: home.x + way * 26 * unit,
+      y: home.y,
+      by: "hop",
+      pause: 60,
+      mood: "happy",
+    }));
+  const playHideAndSeek = (): ReadonlyArray<Stop> => [
+    { ...anywhere(), pause: 700, by: "warp" },
+    { ...anywhere(), pause: 900, by: "warp" },
+  ];
+  /** The firefly is always one place ahead. */
+  const chase = (): ReadonlyArray<Stop> => {
+    const glade = {
+      ...screen,
+      width: screen.width - SCENES.firefly.width * unit,
+      height: screen.height - SCENES.firefly.height * unit,
+    };
+    const flights = Array.from({ length: 4 }, () => ({
+      ...beyond(320),
+      y: home.y - some(0, 150) * unit,
+    }));
+    return flights.slice(1).map((next, index) => ({
+      ...flights[index]!,
+      pause: 350,
+      scene: {
+        name: "firefly",
+        unit,
+        ...within({ x: next.x + size.width / 2, y: next.y }, glade),
+      },
+    }));
+  };
+  const readForFun = (): ReadonlyArray<Stop> => [
+    { ...home, pause: some(7000, 12_000), scene: beside("book", home, plan) },
+  ];
+
+  const have = (items: ReadonlyArray<ItemName>, mood: PetMood): Stop => ({
+    ...home,
+    item: items[Math.floor(random() * items.length)]!,
+    mood,
+    pause: some(6000, 9000),
+  });
+  const snack = () => [have(["boba", "icecream", "donut"], random() < 0.5 ? "happy" : "love")];
+  /** Drops where it stands, until it has had its coffee. */
+  const recover = (): ReadonlyArray<Stop> => [
+    { ...home, mood: random() < 0.5 ? "tired" : "sleepy", pause: some(3500, 5000) },
+    have(["coffee", "boba"], "happy"),
+  ];
+  if (tired && random() < 0.6) return recover();
+  const swim = (): ReadonlyArray<Stop> => [
+    { ...beyond(260), by: "ring", sits: "ring", pause: some(800, 2000) },
+    { ...beyond(200), by: "ring", sits: "ring", pause: some(800, 2000) },
+  ];
+  /** A leap, and in. */
+  const splash = (): ReadonlyArray<Stop> => {
+    const way = inward(plan);
+    return [
+      { x: home.x + way * 50 * unit, y: home.y - 80 * unit, by: "hop", pause: 30 },
+      { x: home.x + way * 110 * unit, y: home.y, by: "hop", sits: "pool", pause: some(5000, 8000) },
+    ];
+  };
+
+  const whims = [
+    wander,
+    circleInTheAir,
+    lookAroundFromAbove,
+    dance,
+    chase,
+    readForFun,
+    swim,
+    splash,
+    snack,
+    snack,
+  ];
+  if (travel.by.includes("warp")) whims.push(playHideAndSeek);
+  return whims[Math.floor(random() * whims.length)]!();
+}
+
+/** The places of one trip. The way back home is added by the caller. */
+function planTour(errand: Errand, plan: Tour): ReadonlyArray<Stop> {
+  const { home, size, area, screen, find, random } = plan;
+  const some = (least: number, most: number) => least + (most - least) * random();
+  const unit = unitOf(plan);
+  const prop = propUnit(plan);
   const feet = home.y + size.height;
 
   /** Where the work is: beside the files, or some way off its home. */
@@ -127,12 +278,17 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
       ? panel.x - width
       : sidebar
         ? sidebar.x + sidebar.width
-        : home.x + inward(plan) * some(330, 430) * unit;
-    return Math.max(area.x, Math.min(x, area.x + area.width + size.width - width));
+        : home.x + inward(plan) * some(170, 340) * unit;
+    const inRoom = Math.max(area.x, Math.min(x, area.x + area.width + size.width - width));
+    return Math.max(screen.x, Math.min(inRoom, screen.x + screen.width - width));
   };
 
   const ponder = (): ReadonlyArray<Stop> => {
     const step = some(45, 110) * (random() < 0.5 ? -1 : 1);
+    if (random() < 0.3) {
+      const orbit = { x: 34 * unit, y: 14 * unit, turns: 1 };
+      return [{ x: home.x + step, y: home.y - some(40, 90) * unit, orbit, pause: 300 }];
+    }
     return [
       { x: home.x + step, y: home.y, pause: 1400 },
       { x: home.x - step * 0.6, y: home.y, pause: 1100 },
@@ -147,7 +303,7 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
             x: region.x + (region.width - size.width) * some(0.55, 0.85),
             y: region.y - size.height + 4,
           }
-        : { x: home.x + inward(plan) * some(260, 380) * unit, y: home.y },
+        : { x: home.x + inward(plan) * some(150, 330) * unit, y: home.y },
       area,
     );
     return [{ ...spot, pause: 6000, scene: beside(name, spot, plan) }];
@@ -156,14 +312,14 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
   /** Climbs a cabinet and digs through its drawers. */
   const dig = (drawers: number): ReadonlyArray<Stop> => {
     const { width, height } = SCENES.cabinet;
-    const left = site(width * unit);
-    const scene = { name: "cabinet", unit, x: left, y: feet - height * unit } as const;
+    const left = site(width * prop);
+    const scene = { name: "cabinet", unit: prop, x: left, y: feet - height * prop } as const;
     // It climbs the side that faces its home, and the cabinet itself ends 50 units from each edge.
-    const onRight = home.x > left + (width * unit) / 2;
-    const x = onRight ? left + 122 * unit : left + 68 * unit - size.width;
+    const onRight = home.x > left + (width * prop) / 2;
+    const x = onRight ? left + 126 * prop : left + 64 * prop - size.width;
     const at = (drawer: number): Stop => ({
       x,
-      y: Math.min(home.y, feet - (20 + 42 * drawer) * unit - size.height / 2),
+      y: Math.min(home.y, feet - (20 + 42 * drawer) * prop - size.height / 2),
       wall: onRight ? "left" : "right",
       pause: 1800,
       scene: { ...scene, step: drawer },
@@ -173,10 +329,16 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
     return [{ x, y: home.y, pause: 250, scene }, ...[first, second].slice(0, drawers).map(at)];
   };
 
+  // A frame hardly wider than the pet leaves no way to go; it works where it stands.
+  if (isTool(errand) && errand !== "agent" && area.width < 2 * size.width) {
+    return [{ ...home, pause: 5000, scene: beside(DESKS[errand], home, plan) }];
+  }
   switch (errand) {
     case "home":
     case "agent":
       return [];
+    case "stroll":
+      return planWhim(plan);
     case "think":
       return ponder();
     case "write": {
@@ -197,18 +359,18 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
       return dig(2);
     case "search": {
       const { width, height } = SCENES.papers;
-      const left = site(width * unit);
-      const top = feet - height * unit;
-      const scene = { name: "papers", unit, x: left, y: top } as const;
+      const left = site(width * prop);
+      const top = feet - height * prop - some(0, 40) * unit;
+      const scene = { name: "papers", unit: prop, x: left, y: top } as const;
       // The last paper is the one it looks for.
       const order = random() < 0.5 ? [0, 1, 2, 3] : [2, 1, 0, 3];
       return order.map((step) => {
         const [x, y] = PAPER_SPOTS[step]!;
         return {
           // Its lens, at its lower right, comes to lie on the paper.
-          x: left + x * unit - size.width * 0.82,
-          y: top + y * unit - size.height * 0.78,
-          flying: true,
+          x: left + x * prop - size.width * 0.82,
+          y: top + y * prop - size.height * 0.78,
+          by: "fly",
           item: "lens",
           pause: step === 3 ? 1100 : 650,
           scene: { ...scene, step },
@@ -216,28 +378,25 @@ function planTour(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
       });
     }
     case "web": {
-      const box = SCENES.globe.width * unit;
-      const reach = { x: 118 * unit, y: 66 * unit };
+      const orbit = {
+        x: size.width / 2 + 58 * prop,
+        y: size.height * 0.3 + 40 * prop,
+        turns: 2,
+      };
       const middle = {
         x: Math.max(
-          area.x + reach.x,
-          Math.min(home.x + inward(plan) * some(200, 300) * unit, area.x + area.width - reach.x),
+          area.x + orbit.x,
+          Math.min(home.x + inward(plan) * some(130, 260) * unit, area.x + area.width - orbit.x),
         ),
-        y: Math.max(area.y + reach.y, home.y - some(60, 130) * unit),
+        y: Math.max(area.y + orbit.y, home.y - some(50, 120) * unit),
       };
       const scene = {
         name: "globe",
-        unit,
-        x: middle.x + size.width / 2 - box / 2,
-        y: middle.y + size.height / 2 - 86 * unit,
+        unit: prop,
+        x: middle.x + size.width / 2 - (SCENES.globe.width * prop) / 2,
+        y: middle.y + size.height / 2 - 86 * prop,
       } as const;
-      return [{ ...middle, flying: true, orbit: { ...reach, turns: 2 }, pause: 200, scene }];
-    }
-    case "stroll": {
-      // The farther of two random places, so that it does not shuffle on the spot.
-      const [one, two] = [some(-1, 1), some(-1, 1)];
-      const way = Math.abs(one) > Math.abs(two) ? one : two;
-      return [{ x: home.x + way * 320, y: home.y, pause: some(1500, 4000) }];
+      return [{ ...middle, orbit, pause: 200, scene }];
     }
   }
 }
@@ -248,21 +407,27 @@ const FETCHED: Partial<Record<Errand, Stop["item"]>> = {
   web: "page",
 };
 
-/** The trip with its way back. Every stop lies where the pet may be. */
-export function planTrip(errand: Errand, plan: TourPlan): ReadonlyArray<Stop> {
-  const tour = planTour(errand, plan);
+/**
+ * The trip with its way back. Every stop lies where the pet may be. With several frames it often
+ * does its errand in another one.
+ */
+export function planTrip(errand: Errand, plan: TourPlan): ReadonlyArray<TripStop> {
+  const { home, rooms, random } = plan;
+  const own = roomAt(home, rooms);
+  const others = errand === "home" ? [] : rooms.filter((room) => room !== own);
+  const goesOut = others.length > 0 && random() < 0.6;
+  const area = goesOut ? others[Math.floor(random() * others.length)]! : own;
+  const base = goesOut
+    ? { x: area.x + area.width * (0.15 + 0.7 * random()), y: area.y + area.height }
+    : home;
+  const tour = [
+    ...(goesOut ? [{ ...base, pause: errand === "agent" ? 2500 : 500 }] : []),
+    ...planTour(errand, { ...plan, area, home: base }),
+  ];
   const item =
     tour.at(-1)?.scene?.name === "cabinet" && errand === "edit" ? "sheet" : FETCHED[errand];
-  const back: Stop = {
-    ...plan.home,
-    pause: 500,
-    flying: errand === "web",
-    ...(item ? { item } : {}),
-  };
-  return [...tour, back].map((stop) => ({ ...stop, ...within(stop, plan.area) }));
+  return [
+    ...tour.map((stop) => ({ ...stop, ...within(stop, area), area })),
+    { ...within(home, own), pause: 500, area: own, ...(item ? { item } : {}) },
+  ];
 }
-
-export const within = ({ x, y }: Spot, area: PetArea): Spot => ({
-  x: Math.max(area.x, Math.min(x, area.x + area.width)),
-  y: Math.max(area.y, Math.min(y, area.y + area.height)),
-});

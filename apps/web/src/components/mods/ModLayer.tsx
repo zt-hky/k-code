@@ -8,6 +8,7 @@ import {
   overlayScale,
   PET_BUBBLE_SIZE,
   PET_HELPERS,
+  type PetArea,
   petBubbleSpot,
   PETS_ID,
   resolveModSettings,
@@ -16,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -24,16 +26,19 @@ import { cn } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
 import { ModFrame } from "./ModFrame";
 import { type BubbleSide, PetBubble, sameSide, useBubbleMode } from "./PetBubble";
-import { CREW, helpersOf, PetCrew } from "./PetCrew";
-import { usePetLook } from "./petLook";
-import { PetItem, PetScene, sceneSize } from "./PetScene";
+import { PET_BODY_STYLES, PetBody } from "./PetBody";
+import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
 import { findRegion } from "./petErrands";
+import { measured, roomsOf, usePetFrames } from "./petFrames";
+import { PetFramesEditor } from "./PetFramesEditor";
+import { usePetLook } from "./petLook";
+import { PetItem, PetScene, propsScale, sceneSize } from "./PetScene";
 import type { Spot } from "./petPath";
 import { type Pet, usePetChoice, useRunningPet } from "./pets";
 import { PetWindow } from "./PetWindow";
 import { ResizeGrip } from "./ResizeGrip";
 import { ScaledPage } from "./ScaledPage";
-import { roomFor, usePetRoaming } from "./usePetRoaming";
+import { roomFor, travelOf, usePetRoaming } from "./usePetRoaming";
 import { saveModSettings, useModCopy, useModState, useRunningMods } from "./useMods";
 
 const LAYER_SLOTS = ["overlay", "background"] as const;
@@ -46,6 +51,7 @@ const START_RIGHT = 24;
 const START_GAP = 112;
 
 const Position = Schema.Struct({ right: Schema.Number, bottom: Schema.Number });
+const NO_FRAMES: ReadonlyArray<PetArea> = [];
 
 interface LayerProps {
   /** Null while no started thread is open; mods then rest. */
@@ -114,9 +120,15 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
   const { outside } = usePetChoice();
   const [windowFailed, setWindowFailed] = useState(false);
   const inWindow = isElectron && outside && !windowFailed;
+  const [frames, saveFrames] = usePetFrames(inWindow ? "screen" : "app");
+  const [framing, setFraming] = useState(false);
+  const framed = { frames, framing, onFrames: saveFrames, onFramed: () => setFraming(false) };
   const openMenu = async (at?: MenuPoint) => {
-    const items: ReadonlyArray<ContextMenuItem<"settings" | "outside" | "reveal" | "off">> = [
+    const items: ReadonlyArray<
+      ContextMenuItem<"settings" | "frames" | "outside" | "reveal" | "off">
+    > = [
       { id: "settings", label: gt`Pet settings…` },
+      { id: "frames", label: gt`Roaming frames…` },
       ...(isElectron && !windowFailed
         ? [{ id: "outside" as const, label: gt`Outside the window`, checked: outside }]
         : []),
@@ -132,6 +144,7 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
       if (inWindow) void window.desktopBridge?.revealWindow();
       void navigate({ to: "/settings/pets" });
     }
+    if (chosen === "frames") setFraming(true);
     if (chosen === "reveal") void window.desktopBridge?.revealWindow();
     if (chosen === "outside") saveModSettings(PETS_ID, { outside: outside ? false : undefined });
     if (chosen === "off") saveModSettings(PETS_ID, { on: undefined });
@@ -141,6 +154,7 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
       <PetWindow
         pet={pet}
         threadRef={threadRef}
+        framed={framed}
         onMenu={() => void openMenu()}
         onClosed={() => setWindowFailed(true)}
       />
@@ -155,10 +169,22 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
       threadRef={threadRef}
       hidden={hidden}
       startRight={START_RIGHT}
+      framed={framed}
       onMenu={(at) => void openMenu(at)}
     />
   );
 }
+
+/** The frames a pet stays in, and whether the user draws them now. */
+export interface Framed {
+  readonly frames: ReadonlyArray<PetArea>;
+  readonly framing: boolean;
+  readonly onFrames: (frames: ReadonlyArray<PetArea>) => void;
+  readonly onFramed: () => void;
+}
+
+/** Frames in the app are saved as parts of its window. */
+const windowScale = () => ({ x: 1 / window.innerWidth, y: 1 / window.innerHeight });
 
 interface MenuPoint {
   readonly x: number;
@@ -172,6 +198,7 @@ function Overlay({
   threadRef,
   hidden,
   startRight,
+  framed,
   onMenu,
 }: LayerProps & {
   readonly mod: InstalledMod;
@@ -179,6 +206,7 @@ function Overlay({
   readonly storeId: string;
   readonly environmentId: EnvironmentId;
   readonly startRight: number;
+  readonly framed?: Framed;
   readonly onMenu: (at: MenuPoint) => void;
 }) {
   const { name } = useModCopy()(mod);
@@ -221,10 +249,13 @@ function Overlay({
   const wantsHelpers = useClientSettings(
     (settings) => resolveModSettings([PET_HELPERS], settings.modSettings[PETS_ID]).helpers,
   );
-  const helpers = isPet && wantsHelpers ? helpersOf(state) : 0;
-  const { motion, item, scene, crew, halt } = usePetRoaming({
+  const { members, leave } = usePetCrew(isPet && wantsHelpers ? threadRef : null, state);
+  const travel = travelOf(mod.manifest);
+  const frames = framed?.frames ?? NO_FRAMES;
+  const { motion, item, scene, ride, warp, mood, crew, halt } = usePetRoaming({
     state,
-    resting: !isPet || hidden,
+    frames,
+    resting: !isPet || hidden || framed?.framing === true,
     at: () => {
       const home = homeSpot();
       return { x: home.x + away.current.x, y: home.y + away.current.y };
@@ -246,9 +277,22 @@ function Overlay({
         width: window.innerWidth - 2 * EDGE,
         height: window.innerHeight - 2 * EDGE,
       };
-      return { home, size, area: roomFor(area, size, home), find: findRegion };
+      return {
+        home,
+        size,
+        screen: area,
+        rooms: roomsOf(
+          frames.map((frame) => measured(frame, { x: 0, y: 0 }, windowScale())),
+          size,
+          roomFor(area, size, home),
+        ),
+        travel,
+        props: propsScale(look),
+        find: findRegion,
+      };
     },
   });
+  const line = crew && members.length > 0 ? crewBox(crew, members.length) : null;
   /** Its place is where it stands now, before the user moves it from there. */
   const settleHere = () => {
     const { x, y } = away.current;
@@ -315,21 +359,31 @@ function Overlay({
           <PetBubble threadRef={threadRef} mode={bubbleMode} side={side} look={look} />
         </div>
       ) : null}
-      <ScaledPage width={pageWidth} height={pageHeight} scale={scale}>
-        <ModFrame
-          mod={mod}
-          environmentId={environmentId}
-          threadRef={threadRef}
-          motion={motion}
-          className="size-full border-0 bg-transparent"
-          onMove={move}
-          onMenu={({ x, y }) => {
-            const corner = box.current?.getBoundingClientRect();
-            if (corner) onMenu({ x: corner.left + x * scale, y: corner.top + y * scale });
-          }}
-        />
-      </ScaledPage>
-      {item ? <PetItem item={item} look={look} unit={height / 104} /> : null}
+      {isPet ? <style>{PET_BODY_STYLES}</style> : null}
+      <PetBody
+        warp={warp}
+        warpStyle={travel.warp}
+        ride={ride}
+        mood={mood}
+        facing={motion.facing}
+        look={look}
+      >
+        <ScaledPage width={pageWidth} height={pageHeight} scale={scale}>
+          <ModFrame
+            mod={mod}
+            environmentId={environmentId}
+            threadRef={threadRef}
+            motion={motion}
+            className="size-full border-0 bg-transparent"
+            onMove={move}
+            onMenu={({ x, y }) => {
+              const corner = box.current?.getBoundingClientRect();
+              if (corner) onMenu({ x: corner.left + x * scale, y: corner.top + y * scale });
+            }}
+          />
+        </ScaledPage>
+        {item ? <PetItem item={item} look={look} unit={height / 104} /> : null}
+      </PetBody>
       <ResizeGrip
         name={name}
         width={pageWidth}
@@ -351,19 +405,48 @@ function Overlay({
           <PetScene scene={scene} look={look} />
         </div>
       ) : null}
-      {crew && helpers > 0 && !hidden ? (
+      {crew && line && !hidden ? (
         <div
           className="pointer-events-none fixed z-20"
-          style={{
-            left: crew.x,
-            top: crew.y,
-            width: CREW.width * crew.unit,
-            height: CREW.height * crew.unit,
-          }}
+          style={{ left: line.x, top: line.y, width: line.width, height: line.height }}
         >
-          <PetCrew count={helpers} picture={mod.helper} look={look} unit={crew.unit} />
+          <PetCrew
+            threadRef={threadRef}
+            members={members}
+            spot={crew}
+            layout={line.layout}
+            picture={mod.helper}
+            look={look}
+            warpStyle={travel.warp}
+            onLeft={leave}
+          />
         </div>
       ) : null}
+      {framed?.framing
+        ? createPortal(
+            <div className="fixed inset-0 z-100">
+              <PetFramesEditor
+                frames={frames.map((frame) => measured(frame, { x: 0, y: 0 }, windowScale()))}
+                box={{ width: window.innerWidth, height: window.innerHeight }}
+                least={{ width: width + 2 * EDGE, height: height + 2 * EDGE }}
+                look={look}
+                onChange={(next) =>
+                  framed.onFrames(
+                    next.map((frame) =>
+                      measured(
+                        frame,
+                        { x: 0, y: 0 },
+                        { x: window.innerWidth, y: window.innerHeight },
+                      ),
+                    ),
+                  )
+                }
+                onDone={framed.onFramed}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

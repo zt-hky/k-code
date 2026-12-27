@@ -53,28 +53,34 @@ export function placePetWindow(
   const { bounds, workArea } = Electron.screen.getDisplayMatching(
     place.at ? { ...rounded(place.at), width, height } : main.getBounds(),
   );
+  const screen = {
+    x: bounds.x,
+    y: workArea.y,
+    width: bounds.width,
+    height: bounds.y + bounds.height - workArea.y,
+  };
+  if (place.fill) {
+    pet.setBounds(screen);
+    return { at: { x: screen.x, y: screen.y }, screen, bubble: null };
+  }
   const at = rounded(
     place.at ?? {
       x: workArea.x + workArea.width - width - START_MARGIN,
       y: workArea.y + workArea.height - height - START_MARGIN,
     },
   );
-  const x = Math.max(bounds.x, Math.min(at.x, bounds.x + bounds.width - width));
-  const y = Math.max(workArea.y, Math.min(at.y, bounds.y + bounds.height - height));
+  const x = Math.max(screen.x, Math.min(at.x, screen.x + screen.width - width));
+  const y = Math.max(screen.y, Math.min(at.y, screen.y + screen.height - height));
   // The size goes along every time: Windows drifts it when only the position is set.
   pet.setBounds({ x, y, width, height });
-  if (!bubble || !place.bubble) return { at: { x, y }, bubble: null };
+  if (!bubble || !place.bubble) return { at: { x, y }, screen, bubble: null };
   const size = {
     width: Math.round(place.bubble.width * zoom),
     height: Math.round(place.bubble.height * zoom),
   };
-  const spot = petBubbleSpot(
-    { x, y, width, height },
-    { ...bounds, y: workArea.y, height: bounds.y + bounds.height - workArea.y },
-    size,
-  );
+  const spot = petBubbleSpot({ x, y, width, height }, screen, size);
   bubble.setBounds({ ...rounded(spot), ...size });
-  return { at: { x, y }, bubble: { below: spot.below, lean: spot.lean } };
+  return { at: { x, y }, screen, bubble: { below: spot.below, lean: spot.lean } };
 }
 
 const rounded = ({ x, y }: PetWindowPoint): PetWindowPoint => ({

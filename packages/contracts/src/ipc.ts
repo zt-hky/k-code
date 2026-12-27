@@ -45,6 +45,8 @@ export const PetWindowPlace = Schema.Struct({
   width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
   height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
   at: Schema.optionalKey(PetWindowPoint),
+  /** Covers the screen that `at` is on, except for the menu bar. */
+  fill: Schema.optionalKey(Schema.Boolean),
   /** The window only shows something, so clicks go to what lies below it. */
   through: Schema.optionalKey(Schema.Boolean),
   /** The window of the pet's thought bubble, while it shows one. */
@@ -60,6 +62,13 @@ export type PetWindowPlace = typeof PetWindowPlace.Type;
 
 export const PetWindowLanding = Schema.Struct({
   at: PetWindowPoint,
+  /** The part of that screen the pet may be on. */
+  screen: Schema.Struct({
+    x: Schema.Finite,
+    y: Schema.Finite,
+    width: Schema.Finite,
+    height: Schema.Finite,
+  }),
   /** On which side of the pet the bubble fits, and where along its width the pet stands, 0 to 1. */
   bubble: Schema.NullOr(Schema.Struct({ below: Schema.Boolean, lean: Schema.Finite })),
 });

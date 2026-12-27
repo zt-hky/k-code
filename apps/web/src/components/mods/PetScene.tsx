@@ -8,6 +8,9 @@ import { type ItemName, ITEMS, SCENE_STYLES, SCENES } from "./petSceneArt";
 /** A long command keeps its scene, but the scene stops moving. */
 const REST_AFTER_MS = 15_000;
 
+/** Next to the pet its things look like toys at their full size. Pixels need a little more room. */
+export const propsScale = ({ pixel }: PetLook) => (pixel ? 0.74 : 0.62);
+
 /** Its box in pixels, which its drawing fills. */
 export const sceneSize = ({ name, unit }: Scene) => ({
   width: SCENES[name].width * unit,
@@ -35,17 +38,19 @@ function PixelFilter({ id, unit }: { readonly id: string; readonly unit: number 
 }
 
 /** Where the pet works: the cabinet it searches, the globe it circles, the book it reads. */
-export function PetScene({ scene, look }: { readonly scene: Scene; readonly look: PetLook }) {
-  return <MovingScene key={`${scene.name}:${scene.x}`} scene={scene} look={look} />;
+export function PetScene(props: SceneProps) {
+  return <MovingScene key={`${props.scene.name}:${props.scene.x}`} {...props} />;
 }
 
-function MovingScene({
-  scene: { name, step, unit },
-  look,
-}: {
+interface SceneProps {
   readonly scene: Scene;
   readonly look: PetLook;
-}) {
+  /** Takes its own size instead of filling its box. */
+  readonly sized?: boolean;
+}
+
+function MovingScene({ scene, look, sized = false }: SceneProps) {
+  const { name, step, unit } = scene;
   const { width, height, art } = SCENES[name];
   const filter = useId();
   const [still, setStill] = useState(false);
@@ -63,7 +68,11 @@ function MovingScene({
       data-pet-scene=""
       data-step={step}
       data-still={still || undefined}
-      style={{ ...lookStyle(look), width: "100%", height: "100%", pointerEvents: "none" }}
+      style={{
+        ...lookStyle(look),
+        ...(sized ? sceneSize(scene) : { width: "100%", height: "100%" }),
+        pointerEvents: "none",
+      }}
     >
       <style>{SCENE_STYLES}</style>
       {look.pixel ? <PixelFilter id={filter} unit={unit} /> : null}
@@ -78,15 +87,25 @@ function MovingScene({
   );
 }
 
+const SNACKS: Partial<Record<ItemName, true>> = {
+  boba: true,
+  coffee: true,
+  icecream: true,
+  donut: true,
+};
+
 /** What the pet holds: its lens, or what it brings back. */
 export function PetItem({
   item,
   look,
   unit,
+  fills = false,
 }: {
   readonly item: ItemName;
   readonly look: PetLook;
   readonly unit: number;
+  /** Fills its box instead of lying in the pet's hand. */
+  readonly fills?: boolean;
 }) {
   const filter = useId();
   return (
@@ -94,13 +113,13 @@ export function PetItem({
       {look.pixel ? <PixelFilter id={filter} unit={unit} /> : null}
       <svg
         aria-hidden
+        data-pet-sips={SNACKS[item] ? "" : undefined}
         viewBox="0 0 46 48"
         style={{
           ...lookStyle(look),
-          position: "absolute",
-          right: 0,
-          bottom: "2%",
-          width: "36%",
+          ...(fills
+            ? { display: "block", width: "100%" }
+            : { position: "absolute", right: 0, bottom: "2%", width: "36%" }),
           height: "auto",
           overflow: "visible",
           strokeLinejoin: "round",

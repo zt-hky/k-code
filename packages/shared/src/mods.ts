@@ -42,11 +42,14 @@ export interface ModState {
  * is. The page only draws this; K-code does the moving.
  */
 export interface ModMotion {
-  readonly gait: "rest" | "walk" | "fly" | "climb" | "jump";
+  /** `ride`: it sits in a vehicle. `warp`: it vanishes here and appears there. K-code draws both. */
+  readonly gait: "rest" | "walk" | "fly" | "climb" | "jump" | "ride" | "warp";
   readonly facing: "left" | "right";
   readonly up: boolean;
   /** It brings something back, which K-code draws. */
   readonly carrying: boolean;
+  /** What it rides or swims in, such as `ufo`, `ring` or `pool`. */
+  readonly ride?: string;
 }
 
 export interface ModTheme {
@@ -382,7 +385,7 @@ const MOD_SDK = String.raw`(() => {
       const pace = () => PACE[kcode.settings.liveliness] ?? 1;
       const knows = (act) => act in acts || also.includes(act);
       let name = "", frameTimer, brief = "", briefTimer, held = "", napping = false, napTimer, workedSince = 0, lastX = 0;
-      let form = "", nextForm = "", formTimer;
+      let form = "", nextForm = "", formTimer, wearUntil = 0;
       const run = (next) => {
         if (next === name) return;
         name = next;
@@ -410,9 +413,10 @@ const MOD_SDK = String.raw`(() => {
       // A pet that draws no gait of its own runs, on a wall as on the floor.
       const going = () => {
         const { gait, facing, up } = kcode.motion, right = facing === "right";
-        const own = gait !== "rest" && knows(gait);
-        element.style.rotate = own || still.matches ? "" : gait === "climb" ? (right ? "-90deg" : "90deg") : gait === "fly" ? (right ? "9deg" : "-9deg") : "";
-        if (gait === "rest" || own) return own ? gait : "";
+        // Others sit still in a vehicle and while they vanish.
+        const sits = gait === "rest" || gait === "ride" || gait === "warp", own = gait !== "rest" && knows(gait);
+        element.style.rotate = own || sits || still.matches ? "" : gait === "climb" ? (right ? "-90deg" : "90deg") : gait === "fly" ? (right ? "9deg" : "-9deg") : "";
+        if (sits || own) return own ? gait : "";
         return (gait === "climb" ? up === right : right) ? "dragRight" : "dragLeft";
       };
       const update = () => run(held || going() || brief || mood());
@@ -430,8 +434,13 @@ const MOD_SDK = String.raw`(() => {
       // Thinking and writing between two tools keep the form of the last one.
       const change = () => {
         const { status, agents } = kcode.state, { tool, activity } = agents[0] || {};
-        const next = status !== "working" || kcode.settings.forms === false ? "" : forms[tool] ?? forms[activity] ?? form;
-        if (next === nextForm) return;
+        const works = status === "working" && kcode.settings.forms !== false;
+        const choice = [].concat(forms[kcode.motion.ride] ?? (works ? forms[tool] ?? forms[activity] ?? nextForm : ""));
+        // Of several it wears one for a while, then another.
+        if (choice.includes(nextForm) && (choice.length < 2 || Date.now() < wearUntil)) return;
+        const others = choice.filter((other) => other !== nextForm);
+        const next = others[Math.floor(Math.random() * others.length)] ?? "";
+        wearUntil = Date.now() + 40000 + Math.random() * 40000;
         nextForm = next;
         clearTimeout(formTimer);
         if (next === form) return;
@@ -469,7 +478,7 @@ const MOD_SDK = String.raw`(() => {
         stir();
         plan();
         kcode.on("state", () => { update(); change(); });
-        kcode.on("motion", update);
+        kcode.on("motion", () => { update(); change(); });
         kcode.on("settings", (settings) => { if (!settings.naps) napping = false; name = ""; update(); change(); });
         kcode.on("status", (status, before) => {
           if (status === "working" && before !== "needsYou") workedSince = Date.now();
@@ -653,10 +662,10 @@ A pet is a folder ${modsDir}/<id>/ with four files. Write only there. When they 
   "slot": "overlay", "pet": true, "width": 120, "height": 120,
   "look": { "ink": "#2f7a6c", "main": "#86e3d0", "pop": "#ff8fa3" },
   "settings": [{ "key": "body", "type": "color", "label": "Body color", "default": "#86e3d0" }] }
-look holds the pet's outline, main color and accent. While I work, K-code draws a cabinet, a globe, books and papers around the pet in them, so the pet needs no such props of its own. Write names, labels and aria-labels in the language I describe the pet in. width and height are the size at 100%, each 80 to 160; I can scale the pet from 50% to 300%. Settings are for this pet's own looks; types are toggle, select (options: [{ value, label }]), range (min, max, step, unit), color and text. K-code already gives every pet its size, how lively it is and naps, so do not add those.
+look holds the pet's outline, main color and accent. While I work, K-code draws a cabinet, a globe, books and papers around the pet in them, so the pet needs no such props of its own. Write names, labels and aria-labels in the language I describe the pet in. width and height are the size at 100%, each 80 to 160; I can scale the pet from 50% to 300%. Settings are for this pet's own looks; types are toggle, select (options: [{ value, label }]), range (min, max, step, unit), color and text. travel.by lists the ways it gets about, in mod.json as "travel": { "by": ["walk", "hop", "fly", "warp"], "warp": "magic" }. Choose those that fit its world: walk, hop, fly, warp (vanishes and appears elsewhere), and the vehicles ufo, rocket, car (a flying one), board (a hoverboard), broom, cloud, balloon. warp is how it vanishes: puff, magic or tech. K-code draws all of it. K-code already gives every pet its size, how lively it is and naps, so do not add those.
 
 2. icon.svg (or icon.webp, icon.png), square, under 32 KB: the pet at rest, for the list. For pixel art give the SVG shape-rendering="crispEdges".
-3. helper.svg (or helper.webp, helper.png), under 32 KB: what stands for a subagent beside the pet. Design it as a lesser companion from the pet's own world: another animal, an assistant or a small robot, never a smaller copy of the pet, but with the same outline, colors and shading. It is four square pictures in a row (viewBox="0 0 256 64"): at rest, taking a step, and two at work, with the feet on the lower edge.
+3. helper.svg (or helper.webp, helper.png), under 32 KB: those who stand for subagents beside the pet, one each. Design three to six lesser companions from the pet's own world: other animals, assistants or small robots, never smaller copies of the pet, but with the same outline, colors and shading. Each is a row of four square pictures: at rest, taking a step, and two at work, with the feet on the lower edge. Three of them make viewBox="0 0 256 192".
 
 4. index.html, one page under 2 MB with inline style and script, no network, transparent background, exactly width x height, nothing cut off at the edges in any pose. Pictures may lie beside it: write mod-file:sheet.webp where a URL goes.
 
@@ -676,9 +685,10 @@ show() runs once each time the act changes, with its name. Draw idle until then.
 - your antics: 1.6 seconds each, now and then while idle
 Every one of them needs its own pose or prop, so that I can tell them apart at a glance. Let each one loop, so that it can play for any time.
 Optional acts, better than the plain ones: name those you draw in also: ["walk", "web", ...] beside show and antics.
-- walk, fly, climb, jump: K-code moves the pet over the screen, to files, the terminal and the web; you draw how it moves on the spot. kcode.motion = { gait, facing: "left" | "right", up, carrying } says where it heads; on a climb, facing is the side of the wall. Without them the pet uses dragLeft and dragRight.
+- walk, fly, climb, jump: K-code moves the pet over the screen, to files, the terminal and the web; you draw how it moves on the spot. kcode.motion = { gait, facing: "left" | "right", up, carrying, ride } says where it heads; on a climb, facing is the side of the wall. Without them the pet uses dragLeft and dragRight.
+- ride: it sits in a vehicle or swims, which K-code draws around it; ride names which. Without it the pet keeps still.
 - read, search, web, edit, terminal, test, git, agent: the tool in use, more exact than explore, run and delegate.
-Forms: the pet may turn into something for a tool. Pass forms: { read: "detective", search: "detective", terminal: "robot", test: "robot", git: "robot", web: "astronaut", edit: "wizard", agent: "captain" }, with names and looks that fit this pet. K-code picks the moment, hides the change behind a puff and sets <html data-form="...">, empty for its usual self; you draw each form in CSS, as a costume or a whole new body, in every act. Three to five forms are plenty.
+Forms: the pet may turn into something for a tool. Pass forms: { read: ["glasses", "detective"], search: "detective", terminal: ["robot", "hacker"], test: "robot", git: "robot", web: "astronaut", edit: ["painter", "wizard"], agent: "captain", ring: "swimmer", pool: "swimmer" }, with names and looks that fit this pet: glasses, a hat, other clothes or a whole new body. Of a list K-code picks one at random and changes it now and then. ring and pool are when it swims; the names of the vehicles below work too. K-code picks the moment, hides the change behind a puff and sets <html data-form="...">, empty for its usual self; you draw each form in CSS, in every act, fixed to the head or body so that it moves along. Five to ten forms are plenty.
 For a sprite sheet pass acts too: acts: { idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 }, ... }; show() then gets each frame at its time, and rest is the pause before the act repeats.
 kcode.on("settings", (settings) => {}) runs at the start and on each change, with your settings by key.
 

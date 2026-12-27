@@ -1,4 +1,4 @@
-import { type ModId, type ModManifest, PetColors } from "@t3tools/contracts/mods";
+import { type ModId, type ModManifest, PetColors, PetTravel } from "@t3tools/contracts/mods";
 import * as Schema from "effect/Schema";
 
 /** The parts of a Codex pet's `pet.json` that K-code uses. */
@@ -8,8 +8,9 @@ export const CodexPet = Schema.Struct({
   spritesheetPath: Schema.optionalKey(
     Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*\.(?:webp|png)$/)),
   ),
-  /** Not a part of Codex's own format. */
+  // These two are not a part of Codex's own format.
   look: Schema.optionalKey(PetColors),
+  travel: Schema.optionalKey(PetTravel),
 });
 
 export function codexPetManifest(id: ModId, pet: typeof CodexPet.Type): ModManifest {
@@ -22,6 +23,7 @@ export function codexPetManifest(id: ModId, pet: typeof CodexPet.Type): ModManif
     slot: "overlay",
     pet: true,
     ...(pet.look ? { look: pet.look } : {}),
+    ...(pet.travel ? { travel: pet.travel } : {}),
     width: 96,
     height: 104,
   };

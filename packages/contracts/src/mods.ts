@@ -92,6 +92,33 @@ export type SavedModSettings = typeof SavedModSettings.Type;
  */
 export const PetColors = Schema.Struct({ ink: HexColor, main: HexColor, pop: HexColor });
 
+/**
+ * How a pet gets about, for its kind: on its own feet or wings, in something K-code draws for it, or
+ * by vanishing here and appearing there. Without `by` it uses its own body only.
+ */
+export const PetTravel = Schema.Struct({
+  by: Schema.optionalKey(
+    Schema.Array(
+      Schema.Literals([
+        "walk",
+        "hop",
+        "fly",
+        "warp",
+        "ufo",
+        "rocket",
+        "car",
+        "board",
+        "broom",
+        "cloud",
+        "balloon",
+      ]),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(11)),
+  ),
+  /** What it looks like when it vanishes: a puff of smoke, stars, or a beam. */
+  warp: Schema.optionalKey(Schema.Literals(["puff", "magic", "tech"])),
+});
+export type PetTravel = typeof PetTravel.Type;
+
 /** `mod.json`, beside the `index.html` it describes. */
 export const ModManifest = Schema.Struct({
   id: ModId,
@@ -106,6 +133,7 @@ export const ModManifest = Schema.Struct({
    */
   pet: Schema.optionalKey(Schema.Boolean),
   look: Schema.optionalKey(PetColors),
+  travel: Schema.optionalKey(PetTravel),
   /** An overlay's size in pixels. */
   width: Schema.optionalKey(ModSize),
   height: Schema.optionalKey(ModSize),
@@ -144,7 +172,7 @@ export const InstalledMod = Schema.Struct({
   builtin: Schema.Boolean,
   /** A small still picture as a data URL, for lists. */
   icon: Schema.optionalKey(Schema.String),
-  /** Stands for a subagent beside the pet, as a data URL: four square pictures in a row. */
+  /** Stand for subagents beside the pet, as a data URL: a row of four square pictures for each kind. */
   helper: Schema.optionalKey(Schema.String),
   /** Changes with the page, so an open mod reloads when its files do. */
   revision: TrimmedNonEmptyString,
