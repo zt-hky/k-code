@@ -2475,8 +2475,10 @@ function renderFeedEntry(
   const workTrace = (
     trace: ComponentProps<typeof ThreadWorkTrace>["trace"],
     variant: "turn" | "group",
+    tail?: ReactNode,
   ) => (
     <ThreadWorkTrace
+      tail={tail}
       trace={trace}
       variant={variant}
       style={props.traceStyle}
@@ -2704,17 +2706,20 @@ function renderFeedEntry(
         onToggle={() => props.onToggleWorkGroup(entry.groupId, entry.id)}
       />
     );
-    if (!entry.trace?.some((activity) => activity.workEntry.itemType !== "reasoning")) {
-      return toggle;
-    }
+    if (!entry.trace) return toggle;
     // A live group keeps its running row under what already finished.
     return (
-      <>
-        <View className={entry.live || entry.continuesWorkLog ? undefined : "mb-1"}>
-          {workTrace(entry.trace, "group")}
-        </View>
-        {entry.live ? toggle : null}
-      </>
+      <View className={entry.live || entry.continuesWorkLog ? undefined : "mb-1"}>
+        {workTrace(entry.trace, "group", entry.live ? toggle : undefined)}
+      </View>
+    );
+  }
+
+  if (entry.type === "activity-group" && entry.trace) {
+    return (
+      <View className={entry.continuesWorkLog ? undefined : "mb-1"}>
+        {workTrace(entry.trace, "group")}
+      </View>
     );
   }
 
@@ -5441,7 +5446,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
-        if (entry.activities[0]?.projectedItem.item.type === "subagent") {
+        if (entry.trace || entry.activities[0]?.projectedItem.item.type === "subagent") {
           return undefined;
         }
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {

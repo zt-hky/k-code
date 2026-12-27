@@ -25,7 +25,7 @@ import { ThreadFindTimelineContext } from "./ThreadFindProvider";
 import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock, WorkLogRow } from "./WorkLog";
-import { TurnWorkTrace } from "./WorkTrace";
+import { GroupWorkTrace, TurnWorkTrace } from "./WorkTrace";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import {
@@ -2248,7 +2248,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                 : "standalone"
           }
         >
-          {row.kind === "work" ? (
+          {row.kind === "work" && row.trace ? (
+            <GroupWorkTrace entries={row.trace} turnSpan={row.turnSpan} />
+          ) : null}
+          {row.kind === "work" && !row.trace ? (
             <WorkGroupSection
               anchorKey={row.id}
               groupedEntries={row.groupedEntries}
@@ -2394,18 +2397,24 @@ function useDeferredWorkLoading(
   const environmentId = ref?.environmentId;
   const threadId = ref?.threadId;
   const anchorsKey = row.deferredWorkItemIds?.join("\n") ?? "";
-  const [failed, setFailed] = useState(false);
+  // How the last load of these anchors ended without bringing the work.
+  const [ended, setEnded] = useState<{ anchorsKey: string; failed: boolean }>();
+  const outcome = ended?.anchorsKey === anchorsKey ? ended : undefined;
   const load = () => {
     if (!anchorsKey || environmentId === undefined || threadId === undefined) return;
     void Promise.all(
       anchorsKey
         .split("\n")
         .map((workAnchorId) => loadWork({ environmentId, input: { threadId, workAnchorId } })),
-    ).then((results) =>
-      setFailed(
-        results.some((result) => result._tag === "Failure" || result.value._tag === "error"),
-      ),
-    );
+    ).then((results) => {
+      const failed = results.some(
+        (result) => result._tag === "Failure" || result.value._tag === "error",
+      );
+      // A noop loads nothing, as when the thread is not ready for requests yet.
+      if (failed || results.some((r) => r._tag === "Success" && r.value._tag === "noop")) {
+        setEnded({ anchorsKey, failed });
+      }
+    });
   };
   const loadOnExpand = useEffectEvent(load);
   const wantsWork = row.expanded || drawsSteps;
@@ -2413,15 +2422,33 @@ function useDeferredWorkLoading(
   useEffect(() => {
     if (wantsWork && anchorsKey && environmentId && threadId) loadOnExpand();
   }, [wantsWork, anchorsKey, environmentId, threadId]);
-  const error = anchorsKey && failed ? gt`Couldn't load work. Click to retry.` : null;
-  const loading = ref !== null && row.expanded && anchorsKey !== "" && !failed;
+  const error = anchorsKey && outcome?.failed ? gt`Couldn't load work. Click to retry.` : null;
+  const loading = ref !== null && wantsWork && anchorsKey !== "" && outcome === undefined;
   const toggle = () => {
-    setFailed(false);
+    setEnded(undefined);
     if (error && row.expanded) load();
     else onToggle();
   };
+  // A skipped load runs again once the reader scrolls away from the fold and back.
+  const retryOnReturn =
+    outcome?.failed === false
+      ? (node: HTMLElement | null) => {
+          if (node === null) return;
+          let left = false;
+          const observer = new IntersectionObserver(([entry]) => {
+            if (!entry?.isIntersecting) left = true;
+            else if (left) {
+              observer.disconnect();
+              setEnded(undefined);
+              load();
+            }
+          });
+          observer.observe(node);
+          return () => observer.disconnect();
+        }
+      : undefined;
 
-  return { loading, error, toggle };
+  return { loading, error, toggle, retryOnReturn };
 }
 
 function WorkHistorySkeleton() {
@@ -2443,18 +2470,21 @@ function WorkHistorySkeleton() {
 
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
   const ctx = use(TimelineRowCtx);
-  const { loading, error, toggle } = useDeferredWorkLoading(
+  const { loading, error, toggle, retryOnReturn } = useDeferredWorkLoading(
     row,
     () => ctx.onToggleTurnFold(row.runId),
     row.trace !== undefined,
   );
 
   return (
-    <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">
+    <div
+      ref={retryOnReturn}
+      className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1"
+    >
       <div className="relative flex items-center gap-1">
         <WorkDisclosure
           expanded={row.expanded}
-          loading={loading}
+          loading={loading && row.expanded}
           onToggle={toggle}
           agents={row.agents}
           label={error ? `${row.label} · ${error}` : row.label}

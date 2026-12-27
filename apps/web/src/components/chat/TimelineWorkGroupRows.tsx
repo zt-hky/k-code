@@ -13,7 +13,7 @@ import {
   workEntriesViewedImagePaths,
 } from "@t3tools/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
-import { canTraceGroup } from "@t3tools/client-runtime/work-log/work-trace";
+import { canTraceGroup, isWorkTraceStep } from "@t3tools/client-runtime/work-log/work-trace";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
@@ -918,12 +918,20 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
-  if (!row.expanded && row.trace && canTraceGroup(row.trace)) {
+  // A first call still running has no finished step, but sits in the same line as one.
+  if (
+    !row.expanded &&
+    row.trace &&
+    (canTraceGroup(row.trace) ||
+      (isWorkTraceStep(row.entry) && row.trace.every((entry) => entry.itemType === "reasoning")))
+  ) {
+    const { trace, ...plain } = row;
     return (
-      <>
-        <GroupWorkTrace entries={row.trace} />
-        <LiveWorkEntryTimelineRow row={{ ...row, trace: [] }} />
-      </>
+      <GroupWorkTrace
+        entries={trace}
+        turnSpan={row.turnSpan}
+        tail={<LiveWorkEntryTimelineRow row={plain} />}
+      />
     );
   }
   const doneTools = row.expanded
@@ -1045,7 +1053,7 @@ export function WorkGroupToggleTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
-  if (row.trace) return <GroupWorkTrace entries={row.trace} />;
+  if (row.trace) return <GroupWorkTrace entries={row.trace} turnSpan={row.turnSpan} />;
   return (
     <WorkGroupHeader
       label={row.summary}

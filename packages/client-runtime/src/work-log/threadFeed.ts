@@ -52,6 +52,7 @@ import {
   workEntryHiddenByToolCallVisibility,
 } from "./presentation.ts";
 import {
+  canTraceGroup,
   deriveWorkTrace,
   workTraceCommandLabel,
   type WorkTracePhase,
@@ -285,6 +286,8 @@ type ThreadFeedEntryContent =
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly activities: ReadonlyArray<ThreadFeedActivity>;
+      /** A lone finished call, for reply styles that draw it. */
+      readonly trace?: ReadonlyArray<ThreadFeedActivity>;
     }
   | {
       readonly type: "work-toggle";
@@ -3323,12 +3326,21 @@ function appendToolGroupRows(
       createdAt: singleActivity.createdAt,
       runId: singleActivity.runId,
       activities: [{ ...singleActivity, live: shimmer, groupStandIn: { groupId, label: summary } }],
+      ...(traceSteps && !expanded && !live && canTraceGroup([singleActivity.workEntry])
+        ? { trace: [singleActivity] }
+        : {}),
       // No trailing margin lets Thinking or a growing group replace the row without shifting the feed.
       continuesWorkLog: true,
     });
     return;
   }
   const headerActivities = live ? [latestActivity] : activities;
+  // A live group draws what finished above its running row, which shows the latest call.
+  const finished = live
+    ? activities.filter(
+        (activity) => activity !== latestActivity && activity.lifecycleStatus !== "inProgress",
+      )
+    : activities;
   const primarySourceActivity = headerActivities.find(
     (activity) => activity.workEntry.toolSource !== undefined,
   );
@@ -3378,13 +3390,8 @@ function appendToolGroupRows(
     })(),
     live,
     shimmer,
-    // A live group draws what finished above its running row.
-    ...(traceSteps && !expanded
-      ? {
-          trace: live
-            ? activities.filter((activity) => activity.lifecycleStatus !== "inProgress")
-            : activities,
-        }
+    ...(traceSteps && !expanded && canTraceGroup(finished.map((activity) => activity.workEntry))
+      ? { trace: finished }
       : {}),
   });
   if (!expanded) return;

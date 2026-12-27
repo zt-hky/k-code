@@ -10,8 +10,11 @@ import {
 } from "@t3tools/client-runtime/work-log/presentation";
 import {
   deriveWorkTrace,
+  type WorkTrace,
   workTraceCommandLabel,
   workTraceExcerpt,
+  workTraceItemSpan,
+  type WorkTraceAgent,
   type WorkTraceKind,
   type WorkTracePhase,
   type WorkTraceSource,
@@ -22,7 +25,7 @@ import type { AgentReplyStyle } from "@t3tools/contracts/settings";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { type Msg, msg, plural, part, useGT, useLocale, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { use, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -42,6 +45,8 @@ type DrawnStyle = Exclude<AgentReplyStyle, "classic">;
 const SHOWN_PHASES = 6;
 /** Past this many edits, changed lines would bury the list they belong to. */
 const MAX_EDITS_WITH_LINES = 4;
+
+const CARD_CLASS_NAME = "my-1.5 overflow-hidden rounded-lg border border-border bg-card/50 py-1";
 
 const PHASE_ICONS: Record<WorkTraceKind, WorkEntryIconName> = {
   explore: toolGroupSummaryIconName("read"),
@@ -65,10 +70,6 @@ function useDrawnStyle(): DrawnStyle {
 
 /** What a finished turn did, drawn under its closed fold. */
 export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntry> }) {
-  const style = useDrawnStyle();
-  const gt = useGT();
-  const messages = useMessages();
-  const [showAll, setShowAll] = useState(false);
   const trace = deriveWorkTrace(
     entries.flatMap((entry): WorkTraceSource<TimelineWorkEntry>[] => {
       if (entry.kind === "work") return [{ kind: "work", entry: entry.entry }];
@@ -80,12 +81,84 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
         : [];
     }),
   );
-  if (trace.stepCount === 0) return null;
+  return trace.stepCount === 0 ? null : <WorkPhases trace={trace} />;
+}
+
+/**
+ * The finished steps between two things the agent said, which already introduce them.
+ * `tail` is the running call below them.
+ */
+export function GroupWorkTrace({
+  entries,
+  turnSpan,
+  tail,
+}: {
+  entries: ReadonlyArray<TimelineWorkEntry>;
+  turnSpan?: WorkTraceSpan | undefined;
+  tail?: ReactNode;
+}) {
+  const trace = deriveWorkTrace(entries.map((entry) => ({ kind: "work" as const, entry })));
+  return <WorkPhases trace={trace} group turnSpan={turnSpan} tail={tail} />;
+}
+
+/** A subagent row that keeps its live status while taking the look of the reply style. */
+export function SubagentTraceFrame({
+  item,
+  turnSpan,
+  children,
+}: {
+  item: WorkTraceAgent;
+  turnSpan: WorkTraceSpan | undefined;
+  children: ReactNode;
+}) {
+  const style = useDrawnStyle();
+  if (style === "cards") {
+    return (
+      <div data-work-trace={style} className={cn(CARD_CLASS_NAME, "px-1")}>
+        {children}
+      </div>
+    );
+  }
+  return style === "timeline" ? (
+    <div data-work-trace={style} className="relative ps-8">
+      <span aria-hidden className="absolute inset-y-0 start-2.75 w-px bg-border" />
+      {children}
+    </div>
+  ) : (
+    <div data-work-trace={style} className="flex min-w-0 items-center gap-2 pe-5.5">
+      <div className="min-w-0 flex-1">{children}</div>
+      <StepBar
+        step={{ kind: "agent", failed: item.status === "failed", span: workTraceItemSpan(item) }}
+        turnSpan={turnSpan ?? null}
+      />
+    </div>
+  );
+}
+
+function WorkPhases({
+  trace,
+  group = false,
+  turnSpan,
+  tail,
+}: {
+  trace: WorkTrace<TimelineWorkEntry>;
+  group?: boolean;
+  /** The whole turn's time, when the trace holds only part of it. */
+  turnSpan?: WorkTraceSpan | undefined;
+  tail?: ReactNode;
+}) {
+  const style = useDrawnStyle();
+  const gt = useGT();
+  const messages = useMessages();
+  const [showAll, setShowAll] = useState(false);
+  const timeline = style === "timeline";
   const hidden = showAll ? 0 : Math.max(0, trace.phases.length - SHOWN_PHASES);
   const phases = trace.phases.slice(hidden);
   const withLines = editCount(trace.phases) <= MAX_EDITS_WITH_LINES;
+  // A group of one step already says what it did; a marker and heading would repeat it.
+  const lone = group && trace.phases.length === 1 && trace.phases[0]!.steps.length === 1;
   return (
-    <div data-work-trace={style} className={cn("pt-2", style !== "timeline" && "space-y-2")}>
+    <div data-work-trace={style} className={cn(!group && "pt-2", !timeline && "space-y-2")}>
       {hidden > 0 ? (
         <Button variant="ghost-muted" size="xs" onClick={() => setShowAll(true)}>
           {gt`${plural(
@@ -100,7 +173,7 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
       {phases.map((phase) => {
         const kind = phase.kind ?? "run";
         const title = phase.title ?? messages(PHASE_TITLES[kind]);
-        const heading = (
+        const heading = lone ? null : (
           <div className="flex min-h-6 min-w-0 items-start gap-2 pe-5.5 text-sm leading-relaxed">
             <span
               dir={textDirection(title)}
@@ -115,24 +188,31 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
           <TraceSteps
             steps={phase.steps}
             style={style}
-            turnSpan={trace.span}
+            turnSpan={turnSpan ?? trace.span}
             withLines={withLines}
           />
         );
-        return style === "timeline" ? (
+        return timeline ? (
           <div key={phase.id} className="group/phase relative ps-8 pb-2 last:pb-0">
             <span
               aria-hidden
-              className="absolute start-2.75 top-6 bottom-0 w-px bg-border group-last/phase:hidden"
+              className={cn(
+                "absolute start-2.75 bottom-0 w-px bg-border",
+                lone ? "top-0" : "top-6",
+                // A turn's line ends at its last marker; a group's runs beside its steps.
+                !group && "group-last/phase:hidden",
+              )}
             />
-            <span className="absolute start-0 top-0 flex size-6 items-center justify-center rounded-full bg-muted text-icon-muted">
-              <ToolActivityIconView
-                icon={undefined}
-                fallbackName={phase.kind === null ? "message-circle" : PHASE_ICONS[phase.kind]}
-                className="size-3.5 stroke-2"
-                muted
-              />
-            </span>
+            {lone ? null : (
+              <span className="absolute start-0 top-0 flex size-6 items-center justify-center rounded-full bg-muted text-icon-muted">
+                <ToolActivityIconView
+                  icon={undefined}
+                  fallbackName={phase.kind === null ? "message-circle" : PHASE_ICONS[phase.kind]}
+                  className="size-3.5 stroke-2"
+                  muted
+                />
+              </span>
+            )}
             {heading}
             {steps}
           </div>
@@ -143,28 +223,14 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
           </div>
         );
       })}
-    </div>
-  );
-}
-
-/** The steps between two things the agent said, which already introduce them. */
-export function GroupWorkTrace({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
-  const style = useDrawnStyle();
-  const { phases, span } = deriveWorkTrace(
-    entries.map((entry) => ({ kind: "work" as const, entry })),
-  );
-  const withLines = editCount(phases) <= MAX_EDITS_WITH_LINES;
-  return (
-    <div data-work-trace={style}>
-      {phases.map((phase) => (
-        <TraceSteps
-          key={phase.id}
-          steps={phase.steps}
-          style={style}
-          turnSpan={span}
-          withLines={withLines}
-        />
-      ))}
+      {tail && timeline ? (
+        <div className="relative ps-8">
+          <span aria-hidden className="absolute inset-y-0 start-2.75 w-px bg-border" />
+          {tail}
+        </div>
+      ) : (
+        tail
+      )}
     </div>
   );
 }
@@ -191,7 +257,7 @@ function TraceSteps(props: {
           data-work-trace-step={step.kind}
           className={
             card && (step.kind === "edit" || step.kind === "agent" || step.failed)
-              ? "my-1.5 overflow-hidden rounded-lg border border-border bg-card/50 py-1"
+              ? CARD_CLASS_NAME
               : undefined
           }
         >
@@ -348,7 +414,13 @@ function StepDuration({ span }: { span: WorkTraceSpan | null }) {
 }
 
 /** Where in the turn a step ran, and for how long. */
-function StepBar({ step, turnSpan }: { step: Step; turnSpan: WorkTraceSpan | null }) {
+function StepBar({
+  step,
+  turnSpan,
+}: {
+  step: Pick<Step, "span" | "kind" | "failed">;
+  turnSpan: WorkTraceSpan | null;
+}) {
   const total = turnSpan === null ? 0 : turnSpan.end - turnSpan.start;
   if (step.span === null || turnSpan === null || total <= 0) return null;
   return (

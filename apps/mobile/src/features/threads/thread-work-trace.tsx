@@ -19,7 +19,7 @@ import {
 import type { AgentReplyStyle } from "@t3tools/contracts/settings";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
@@ -65,6 +65,8 @@ export function ThreadWorkTrace(props: {
   readonly variant: "turn" | "group";
   readonly style: ThreadTraceStyle;
   readonly log: LogProps;
+  /** The running call below a live group's finished steps. */
+  readonly tail?: ReactNode;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -93,17 +95,18 @@ export function ThreadWorkTrace(props: {
       </View>
     ));
 
-  if (props.variant === "group") {
-    return <View>{phases.map((phase) => steps(phase.steps))}</View>;
-  }
-
+  // A group's steps follow what the agent said, so a phase is named by its kind.
+  const group = props.variant === "group";
+  // A group of one step already says what it did; a marker and heading would repeat it.
+  const lone = group && phases.length === 1 && phases[0]!.steps.length === 1;
+  const timeline = style === "timeline";
   const showAllKey = `trace-all:${log.anchorKey}`;
   const hidden = log.expandedRows[showAllKey]
     ? 0
     : Math.max(0, phases.length - THREAD_TRACE_SHOWN_PHASES);
   const shown = phases.slice(hidden);
   return (
-    <View className={cn("pb-2 pt-1", style !== "timeline" && "gap-2")}>
+    <View className={cn(!group && "pb-2 pt-1", !timeline && "gap-2")}>
       {hidden > 0 ? (
         <Pressable
           accessibilityRole="button"
@@ -122,7 +125,6 @@ export function ThreadWorkTrace(props: {
         </Pressable>
       ) : null}
       {shown.map((phase, index) => {
-        const timeline = style === "timeline";
         const last = index === shown.length - 1;
         const icon = (
           <View
@@ -140,12 +142,18 @@ export function ThreadWorkTrace(props: {
           </View>
         );
         return (
-          <View key={phase.id} className={timeline ? cn("ps-8", !last && "pb-2") : undefined}>
-            {timeline && !last ? (
-              <View className="absolute bottom-0 start-3 top-6 w-px bg-border" />
+          <View
+            key={phase.id}
+            className={timeline ? cn("ps-8", (!last || props.tail) && "pb-2") : undefined}
+          >
+            {/* A turn's line ends at its last marker; a group's runs beside its steps. */}
+            {timeline && (group || !last) ? (
+              <View
+                className={cn("absolute bottom-0 start-3 w-px bg-border", lone ? "top-0" : "top-6")}
+              />
             ) : null}
-            {timeline ? icon : null}
-            {timeline || shown.length > 1 || phase.title !== null ? (
+            {timeline && !lone ? icon : null}
+            {!lone && (timeline || shown.length > 1 || phase.title !== null) ? (
               <View className="min-h-6 flex-row items-start gap-2">
                 {timeline ? null : icon}
                 <Text
@@ -165,6 +173,14 @@ export function ThreadWorkTrace(props: {
           </View>
         );
       })}
+      {props.tail && timeline ? (
+        <View className="ps-8">
+          <View className="absolute bottom-0 start-3 top-0 w-px bg-border" />
+          {props.tail}
+        </View>
+      ) : (
+        props.tail
+      )}
     </View>
   );
 }

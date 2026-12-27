@@ -4429,3 +4429,94 @@ describe("deferredTurn anchors under toolCallVisibility", () => {
     },
   );
 });
+
+describe("reply style steps while a turn runs", () => {
+  const deriveRows = (
+    items: ReadonlyArray<{ id: string; said?: true; done?: false }>,
+    traceSteps: boolean,
+  ) => {
+    const fixture = makeStreamingTimelineFixture();
+    const source = fixture.visibleTurnItems[0]!;
+    return deriveMessagesTimelineRows({
+      timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: items.map(({ id, said, done = true }, position) => {
+          const common = {
+            ...source.item,
+            id: TurnItemId.make(id),
+            threadId: fixture.threadId,
+            runId: fixture.runId,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: position,
+            status: done ? ("completed" as const) : ("running" as const),
+          };
+          // The fixture's item is an assistant message, so its spread does not narrow.
+          const item = (
+            said
+              ? {
+                  ...common,
+                  type: "assistant_message",
+                  messageId: MessageId.make(id),
+                  text: id,
+                  streaming: false,
+                }
+              : { ...common, type: "command_execution", input: id, output: "" }
+          ) as OrchestrationV2ProjectedTurnItem["item"];
+          return { ...source, position, sourceItemId: item.id, item };
+        }),
+        optimisticMessages: [],
+      }),
+      isWorking: true,
+      runningRunId: fixture.runId,
+      activeTurnStartedAt: fixture.time(0),
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      traceSteps,
+    });
+  };
+
+  it("draws the finished calls of a running group above the running one", () => {
+    const rows = deriveRows(
+      [{ id: "first" }, { id: "second" }, { id: "third", done: false }],
+      true,
+    );
+    const live = rows.find((row) => row.kind === "work-live");
+    expect(live?.kind === "work-live" && live.trace?.map((entry) => entry.command)).toEqual([
+      "first",
+      "second",
+    ]);
+  });
+
+  it("hands a lone finished call its step only when the style draws steps", () => {
+    const lone = (traceSteps: boolean) =>
+      deriveRows(
+        [{ id: "only" }, { id: "Next.", said: true }, { id: "running", done: false }],
+        traceSteps,
+      ).find((row) => row.kind === "work");
+    const drawn = lone(true);
+    expect(drawn?.kind === "work" && drawn.trace?.map((entry) => entry.command)).toEqual(["only"]);
+    expect(lone(false)).toMatchObject({ kind: "work" });
+    expect(lone(false)).not.toHaveProperty("trace");
+  });
+
+  it("measures a running turn's steps against the whole turn", () => {
+    const rows = deriveRows(
+      [
+        { id: "first" },
+        { id: "Next.", said: true },
+        { id: "second" },
+        { id: "third", done: false },
+      ],
+      true,
+    );
+    const spans = rows.flatMap((row) =>
+      row.kind === "work" || row.kind === "work-live" ? [row.turnSpan] : [],
+    );
+    expect(spans).toHaveLength(2);
+    expect(spans[0]).toBeDefined();
+    expect(spans[1]).toEqual(spans[0]);
+  });
+});
