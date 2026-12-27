@@ -928,6 +928,7 @@ export function LiveWorkEntryTimelineRow({
     const { trace, ...plain } = row;
     return (
       <GroupWorkTrace
+        anchorKey={row.id}
         entries={trace}
         turnSpan={row.turnSpan}
         tail={<LiveWorkEntryTimelineRow row={plain} />}
@@ -1053,7 +1054,9 @@ export function WorkGroupToggleTimelineRow({
 }) {
   const ctx = use(TimelineRowCtx);
   const serverIcon = useMcpServerIcon(row.toolSourceKey);
-  if (row.trace) return <GroupWorkTrace entries={row.trace} turnSpan={row.turnSpan} />;
+  if (row.trace) {
+    return <GroupWorkTrace anchorKey={row.id} entries={row.trace} turnSpan={row.turnSpan} />;
+  }
   return (
     <WorkGroupHeader
       label={row.summary}

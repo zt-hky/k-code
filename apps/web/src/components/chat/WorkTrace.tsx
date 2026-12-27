@@ -69,7 +69,13 @@ function useDrawnStyle(): DrawnStyle {
 }
 
 /** What a finished turn did, drawn under its closed fold. */
-export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntry> }) {
+export function TurnWorkTrace({
+  anchorKey,
+  entries,
+}: {
+  anchorKey: string;
+  entries: ReadonlyArray<TimelineEntry>;
+}) {
   const trace = deriveWorkTrace(
     entries.flatMap((entry): WorkTraceSource<TimelineWorkEntry>[] => {
       if (entry.kind === "work") return [{ kind: "work", entry: entry.entry }];
@@ -81,7 +87,7 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
         : [];
     }),
   );
-  return trace.stepCount === 0 ? null : <WorkPhases trace={trace} />;
+  return trace.stepCount === 0 ? null : <WorkPhases anchorKey={anchorKey} trace={trace} />;
 }
 
 /**
@@ -89,16 +95,18 @@ export function TurnWorkTrace({ entries }: { entries: ReadonlyArray<TimelineEntr
  * `tail` is the running call below them.
  */
 export function GroupWorkTrace({
+  anchorKey,
   entries,
   turnSpan,
   tail,
 }: {
+  anchorKey: string;
   entries: ReadonlyArray<TimelineWorkEntry>;
   turnSpan?: WorkTraceSpan | undefined;
   tail?: ReactNode;
 }) {
   const trace = deriveWorkTrace(entries.map((entry) => ({ kind: "work" as const, entry })));
-  return <WorkPhases trace={trace} group turnSpan={turnSpan} tail={tail} />;
+  return <WorkPhases anchorKey={anchorKey} trace={trace} group turnSpan={turnSpan} tail={tail} />;
 }
 
 /** A subagent row that keeps its live status while taking the look of the reply style. */
@@ -136,11 +144,14 @@ export function SubagentTraceFrame({
 }
 
 function WorkPhases({
+  anchorKey,
   trace,
   group = false,
   turnSpan,
   tail,
 }: {
+  /** The timeline row this is in. It keeps its place when a step opens. */
+  anchorKey: string;
   trace: WorkTrace<TimelineWorkEntry>;
   group?: boolean;
   /** The whole turn's time, when the trace holds only part of it. */
@@ -186,6 +197,7 @@ function WorkPhases({
         );
         const steps = (
           <TraceSteps
+            anchorKey={anchorKey}
             steps={phase.steps}
             style={style}
             turnSpan={turnSpan ?? trace.span}
@@ -243,6 +255,7 @@ function editCount(phases: ReadonlyArray<Phase>) {
 }
 
 function TraceSteps(props: {
+  anchorKey: string;
   steps: ReadonlyArray<Step>;
   style: DrawnStyle;
   turnSpan: WorkTraceSpan | null;
@@ -269,11 +282,13 @@ function TraceSteps(props: {
 }
 
 function TraceStep({
+  anchorKey,
   step,
   style,
   turnSpan,
   withLines,
 }: {
+  anchorKey: string;
   step: Step;
   style: DrawnStyle;
   turnSpan: WorkTraceSpan | null;
@@ -337,6 +352,7 @@ function TraceStep({
           workspaceRoot={ctx.workspaceRoot}
           meta={meta}
           displayLabel={command === undefined ? undefined : workTraceCommandLabel(command)}
+          groupAnchorKey={anchorKey}
         />
         {lines.length > 0 ? (
           <pre className="my-1 ms-7.5 overflow-hidden rounded-md bg-muted/50 px-2 py-1 font-mono text-xs leading-relaxed">
@@ -361,6 +377,7 @@ function TraceStep({
     );
   }
   const toggle = () => {
+    ctx.onToggleWorkEntry(anchorKey);
     if (open) expandedEntries.delete(openKey);
     else expandedEntries.add(openKey);
     setOpen(!open);
@@ -395,7 +412,12 @@ function TraceStep({
       {open ? (
         <div className="ps-6">
           {step.entries.map((item) => (
-            <SimpleWorkEntryRow key={item.id} workEntry={item} workspaceRoot={ctx.workspaceRoot} />
+            <SimpleWorkEntryRow
+              key={item.id}
+              workEntry={item}
+              workspaceRoot={ctx.workspaceRoot}
+              groupAnchorKey={anchorKey}
+            />
           ))}
         </div>
       ) : null}

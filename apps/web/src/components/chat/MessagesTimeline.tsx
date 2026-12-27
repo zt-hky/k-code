@@ -2249,7 +2249,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           }
         >
           {row.kind === "work" && row.trace ? (
-            <GroupWorkTrace entries={row.trace} turnSpan={row.turnSpan} />
+            <GroupWorkTrace anchorKey={row.id} entries={row.trace} turnSpan={row.turnSpan} />
           ) : null}
           {row.kind === "work" && !row.trace ? (
             <WorkGroupSection
@@ -2496,7 +2496,9 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
         />
       </div>
       {loading ? <WorkHistorySkeleton /> : null}
-      {row.trace && !row.deferredWorkItemIds ? <TurnWorkTrace entries={row.trace} /> : null}
+      {row.trace && !row.deferredWorkItemIds ? (
+        <TurnWorkTrace anchorKey={row.id} entries={row.trace} />
+      ) : null}
     </div>
   );
 }
