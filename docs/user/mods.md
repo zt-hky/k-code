@@ -91,7 +91,7 @@ Put the files beside `index.html` and write `mod-file:cat.webp` where a URL woul
 - `kcode.insert(text)` puts text in the message box and never sends it. Needs `"composer"` in `permissions`.
 - `kcode.openAgent(id)` opens a subagent's thread.
 
-`state` holds `status`, `steps`, `startedAt`, `thread` and `agents`. The first agent is the thread's own; the rest are its subagents. Each has `id`, `parentId`, `status` and `activity`: `think`, `explore`, `edit`, `run`, `delegate`, `write` or `work`. With `"labels"` in `permissions` an agent also has a `name` and its current `step`.
+`state` holds `status`, `steps`, `startedAt`, `thread` and `agents`. The first agent is the thread's own; the rest are its subagents. Each has `id`, `parentId`, `status` and `activity`: `think`, `explore`, `edit`, `run`, `delegate`, `write` or `work`. `tool` is more exact where it is known: `read`, `search`, `web`, `edit`, `terminal`, `test`, `git` or `agent`, else `null`. With `"labels"` in `permissions` an agent also has a `name` and its current `step`.
 
 ## What a mod can and cannot do
 

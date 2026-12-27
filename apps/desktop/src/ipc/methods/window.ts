@@ -3,7 +3,7 @@ import {
   ContextMenuItemSchema,
   ContextMenuSource,
   PetWindowPlace,
-  PetWindowPoint,
+  PetWindowLanding,
   DesktopAppBrandingSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
@@ -687,7 +687,7 @@ export const allowPetWindow = DesktopIpc.makeIpcMethod({
 export const placePetWindow = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PLACE_PET_WINDOW_CHANNEL,
   payload: Schema.Struct({ name: Schema.String, place: PetWindowPlace }),
-  result: Schema.NullOr(PetWindowPoint),
+  result: Schema.NullOr(PetWindowLanding),
   // A drag calls this for every frame, so it opens no span.
   handler: Effect.fnUntraced(function* ({ name, place }) {
     return yield* (yield* DesktopWindow.DesktopWindow).placePetWindow(name, place);

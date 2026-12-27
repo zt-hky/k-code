@@ -13,7 +13,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-import type { DesktopSnapShotEvent, PetWindowPlace, PetWindowPoint } from "@t3tools/contracts/ipc";
+import type {
+  DesktopSnapShotEvent,
+  PetWindowLanding,
+  PetWindowPlace,
+} from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 
@@ -176,7 +180,7 @@ export class DesktopWindow extends Context.Service<
     readonly placePetWindow: (
       name: string,
       place: PetWindowPlace,
-    ) => Effect.Effect<PetWindowPoint | null>;
+    ) => Effect.Effect<PetWindowLanding | null>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
@@ -547,6 +551,10 @@ export const make = Effect.gen(function* () {
     string,
     { readonly window: Electron.BrowserWindow; place: PetWindowPlace | null }
   >();
+  const bubbleOf = (place: PetWindowPlace) => {
+    const bubble = place.bubble && petWindows.get(place.bubble.name)?.window;
+    return bubble?.isDestroyed() ? undefined : bubble;
+  };
   // The theme as of the last sync, for the title bar of a pop-out opened after it.
   let shouldUseDarkColors = false;
 
@@ -584,7 +592,7 @@ export const make = Effect.gen(function* () {
     }
     for (const pet of petWindows.values()) {
       pet.window.webContents.setZoomLevel(webContents.getZoomLevel());
-      if (pet.place) placePetWindow(pet.window, window, pet.place);
+      if (pet.place) placePetWindow(pet.window, window, pet.place, bubbleOf(pet.place));
     }
     // App zoom propagates to guests; restore each preview's own zoom.
     yield* previewManager.reapplyZoom();
@@ -1672,10 +1680,18 @@ export const make = Effect.gen(function* () {
       const pet = petWindows.get(name);
       const main = yield* electronWindow.main;
       if (!pet || pet.window.isDestroyed() || Option.isNone(main)) return null;
-      const at = placePetWindow(pet.window, main.value, place);
-      if (pet.place === null) showPetWindow(pet.window, environment.platform);
-      pet.place = { ...place, at };
-      return at;
+      const bubble = bubbleOf(place);
+      const landing = placePetWindow(pet.window, main.value, place, bubble);
+      if (pet.place === null) {
+        if (place.through) pet.window.setIgnoreMouseEvents(true);
+        showPetWindow(pet.window, environment.platform);
+      }
+      if (bubble && !bubble.isVisible()) {
+        bubble.setIgnoreMouseEvents(true);
+        showPetWindow(bubble, environment.platform);
+      }
+      pet.place = { ...place, at: landing.at };
+      return landing;
     }),
     runMainContentsCommand: Effect.fn("desktop.window.runMainContentsCommand")(function* (command) {
       yield* Effect.annotateCurrentSpan({ command });

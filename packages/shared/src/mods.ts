@@ -5,6 +5,9 @@ import { mcpAppContentSecurityPolicy } from "./mcpApp.ts";
 /** What an agent is busy with, as far as its last step says. */
 export type ModActivity = "think" | "explore" | "edit" | "run" | "delegate" | "write" | "work";
 
+/** The kind of tool that step uses, where one is known. */
+export type ModTool = "read" | "search" | "web" | "edit" | "terminal" | "test" | "git" | "agent";
+
 export type ModAgentStatus = "working" | "waiting" | "done" | "failed" | "idle";
 
 export interface ModAgent {
@@ -13,6 +16,7 @@ export interface ModAgent {
   readonly parentId: string | null;
   readonly status: ModAgentStatus;
   readonly activity: ModActivity | null;
+  readonly tool: ModTool | null;
   /** Needs `labels`. */
   readonly name?: string;
   /** What it is doing right now, in a few words. Needs `labels`. */
@@ -31,6 +35,18 @@ export interface ModState {
   readonly startedAt: number | null;
   /** Changes when another thread is shown. */
   readonly thread: string | null;
+}
+
+/**
+ * How K-code moves the overlay right now. `facing` is where it heads or, on a climb, where the wall
+ * is. The page only draws this; K-code does the moving.
+ */
+export interface ModMotion {
+  readonly gait: "rest" | "walk" | "fly" | "climb" | "jump";
+  readonly facing: "left" | "right";
+  readonly up: boolean;
+  /** It brings something back, which K-code draws. */
+  readonly carrying: boolean;
 }
 
 export interface ModTheme {
@@ -92,7 +108,77 @@ export const PET_HABITS = [
     description: "Falls asleep when the open thread stays quiet.",
     default: true,
   },
+  {
+    key: "forms",
+    type: "toggle",
+    label: "Transforms",
+    description: "Changes its look for the tool the agent uses, if this pet can.",
+    default: true,
+  },
 ] as const satisfies ReadonlyArray<ModSetting>;
+
+/** What K-code itself does for every pet. */
+export const PET_BUBBLE = {
+  key: "bubble",
+  type: "select",
+  label: "Thought bubble",
+  description: "Shows what the agent thinks or does above the pet.",
+  options: [
+    { value: "off", label: "Off" },
+    { value: "icon", label: "Icon only" },
+    { value: "text", label: "Icon and text" },
+    { value: "call", label: "Icon, tool and arguments" },
+  ],
+  default: "text",
+} as const satisfies ModSetting;
+
+export const PET_HELPERS = {
+  key: "helpers",
+  type: "toggle",
+  label: "Helpers",
+  description: "Each subagent at work gets a small helper beside the pet.",
+  default: true,
+} as const satisfies ModSetting;
+
+export const PET_ROAMING = {
+  key: "roaming",
+  type: "select",
+  label: "Roaming",
+  description: "Walks, climbs and flies to where the agent works, then comes back to its place.",
+  options: [
+    { value: "off", label: "Stays in place" },
+    { value: "work", label: "While the agent works" },
+    { value: "always", label: "Always" },
+  ],
+  default: "always",
+} as const satisfies ModSetting;
+
+export interface PetArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The bubble's box, in the page's pixels. The words take only what they need of it. */
+export const PET_BUBBLE_SIZE = { width: 260, height: 60 };
+
+/** Above the pet and centered on it, or as near to that as `area` has room for. */
+export function petBubbleSpot(
+  pet: PetArea,
+  area: PetArea,
+  { width, height }: { readonly width: number; readonly height: number },
+) {
+  const middle = pet.x + pet.width / 2;
+  const x = Math.max(area.x, Math.min(middle - width / 2, area.x + area.width - width));
+  const below = pet.y - height < area.y;
+  return {
+    x,
+    y: below ? pet.y + pet.height : pet.y - height,
+    below,
+    lean: Math.max(0, Math.min(1, (middle - x) / width)),
+  };
+}
 
 export interface PetChoice {
   readonly on: boolean;
@@ -147,6 +233,7 @@ export type ModHostMessage =
     }
   | { readonly kcode: 1; readonly type: "state"; readonly state: ModState }
   | { readonly kcode: 1; readonly type: "theme"; readonly theme: ModTheme }
+  | { readonly kcode: 1; readonly type: "motion"; readonly motion: ModMotion }
   | { readonly kcode: 1; readonly type: "settings"; readonly settings: ModSettingValues }
   | {
       readonly kcode: 1;
@@ -193,7 +280,7 @@ export const decodeModMessage = Schema.decodeUnknownOption(
  * to the page as text.
  */
 const MOD_SDK = String.raw`(() => {
-  const listeners = { state: new Set(), theme: new Set(), status: new Set(), settings: new Set() };
+  const listeners = { state: new Set(), theme: new Set(), status: new Set(), settings: new Set(), motion: new Set() };
   const pending = new Map();
   const CONTROLS = "a,button,input,select,textarea,label,[contenteditable]";
   let hasHandle = false;
@@ -211,6 +298,7 @@ const MOD_SDK = String.raw`(() => {
   };
   const kcode = {
     api: 1, slot: null, state: null, theme: null, settings: null, permissions: [], ready,
+    motion: { gait: "rest", facing: "right", up: false, carrying: false },
     on(type, listener) {
       listeners[type].add(listener);
       if (type === "state" && kcode.state) listener(kcode.state, null);
@@ -287,12 +375,14 @@ const MOD_SDK = String.raw`(() => {
         call("overlay.move", { dx, dy, done: true }).catch(() => {});
       });
     },
-    pet(element, { show, acts = {}, antics = [] }) {
+    pet(element, { show, acts = {}, antics = [], also = [], forms = {}, transform }) {
       const NAP_MS = 90000, still = matchMedia("(prefers-reduced-motion:reduce)");
       const PACE = { still: 0, calm: 2.5, normal: 1, lively: 0.4 };
       const act = (name) => ({ frames: [undefined], ms: [0], rest: 0, ...acts[name] });
       const pace = () => PACE[kcode.settings.liveliness] ?? 1;
+      const knows = (act) => act in acts || also.includes(act);
       let name = "", frameTimer, brief = "", briefTimer, held = "", napping = false, napTimer, workedSince = 0, lastX = 0;
+      let form = "", nextForm = "", formTimer;
       const run = (next) => {
         if (next === name) return;
         name = next;
@@ -311,10 +401,49 @@ const MOD_SDK = String.raw`(() => {
       const mood = () => {
         const state = kcode.state;
         if (state && (state.status === "needsYou" || state.status === "failed")) return state.status;
-        if (state && state.status === "working") return (state.agents[0] && state.agents[0].activity) || "think";
+        if (state && state.status === "working") {
+          const { tool, activity } = state.agents[0] || {};
+          return tool && knows(tool) ? tool : activity || "think";
+        }
         return napping ? "sleep" : "idle";
       };
-      const update = () => run(held || brief || mood());
+      // A pet that draws no gait of its own runs, on a wall as on the floor.
+      const going = () => {
+        const { gait, facing, up } = kcode.motion, right = facing === "right";
+        const own = gait !== "rest" && knows(gait);
+        element.style.rotate = own || still.matches ? "" : gait === "climb" ? (right ? "-90deg" : "90deg") : gait === "fly" ? (right ? "9deg" : "-9deg") : "";
+        if (gait === "rest" || own) return own ? gait : "";
+        return (gait === "climb" ? up === right : right) ? "dragRight" : "dragLeft";
+      };
+      const update = () => run(held || going() || brief || mood());
+      const puff = () => {
+        if (still.matches || document.hidden) return;
+        const { left, top, width, height } = element.getBoundingClientRect(), size = Math.min(width, height) * 0.42;
+        for (let index = 0; index < 7; index += 1) {
+          const cloud = document.createElement("i"), angle = (index / 7) * Math.PI * 2, far = index ? size * 0.62 : 0;
+          cloud.style.cssText = "position:fixed;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#dfe6f3);left:" + (left + (width - size) / 2) + "px;top:" + (top + (height - size) / 2) + "px;width:" + size + "px;height:" + size + "px";
+          document.body.append(cloud);
+          const at = (part, scale) => "translate(" + Math.cos(angle) * far * part + "px," + Math.sin(angle) * far * part + "px) scale(" + scale + ")";
+          cloud.animate([{ transform: at(0.2, 0.4), opacity: 0 }, { transform: at(0.7, 1), opacity: 1, offset: 0.3 }, { transform: at(1.2, 0.5), opacity: 0 }], { duration: 520, easing: "ease-out", fill: "both" }).finished.then(() => cloud.remove(), () => cloud.remove());
+        }
+      };
+      // Thinking and writing between two tools keep the form of the last one.
+      const change = () => {
+        const { status, agents } = kcode.state, { tool, activity } = agents[0] || {};
+        const next = status !== "working" || kcode.settings.forms === false ? "" : forms[tool] ?? forms[activity] ?? form;
+        if (next === nextForm) return;
+        nextForm = next;
+        clearTimeout(formTimer);
+        if (next === form) return;
+        formTimer = setTimeout(() => {
+          puff();
+          form = next;
+          setTimeout(() => {
+            document.documentElement.dataset.form = form;
+            transform?.(form);
+          }, still.matches ? 0 : 140);
+        }, form && next ? 1600 : 400);
+      };
       const briefly = (next, ms) => {
         clearTimeout(briefTimer);
         brief = next;
@@ -339,8 +468,9 @@ const MOD_SDK = String.raw`(() => {
       ready.then(() => {
         stir();
         plan();
-        kcode.on("state", update);
-        kcode.on("settings", (settings) => { if (!settings.naps) napping = false; name = ""; update(); });
+        kcode.on("state", () => { update(); change(); });
+        kcode.on("motion", update);
+        kcode.on("settings", (settings) => { if (!settings.naps) napping = false; name = ""; update(); change(); });
         kcode.on("status", (status, before) => {
           if (status === "working" && before !== "needsYou") workedSince = Date.now();
           clearTimeout(briefTimer);
@@ -364,6 +494,35 @@ const MOD_SDK = String.raw`(() => {
       element.addEventListener("click", () => { stir(); briefly("petted", 1500); });
     },
   };
+  // One clock moves every endless CSS animation. On its own each would redraw an SVG page at the
+  // screen's rate, 120 times a second on some, for as long as the pet is there.
+  const loops = new Set();
+  // Nobody watches a pose for long, so one that lasts moves at half that rate, as rest does.
+  let beatTimer = 0, beatAt = 0, stirredAt = 0;
+  const findLoops = () => {
+    loops.clear();
+    for (const loop of document.getAnimations()) {
+      if (!(loop instanceof CSSAnimation) || loop.effect.getTiming().iterations !== Infinity) continue;
+      const { target, pseudoElement } = loop.effect;
+      if (!getComputedStyle(target, pseudoElement).animationPlayState.includes("running")) continue;
+      if (loop.playState === "running") loop.pause();
+      loops.add(loop);
+    }
+    if (loops.size && !beatTimer) { beatAt = performance.now(); beat(); }
+  };
+  const beat = () => {
+    const now = performance.now(), passed = now - beatAt;
+    beatAt = now;
+    for (const loop of loops) if (loop.currentTime !== null) loop.currentTime += passed;
+    const busy = kcode.state && kcode.state.status !== "idle" && now - stirredAt < 20000;
+    const lively = busy || kcode.motion.gait !== "rest";
+    beatTimer = loops.size && !document.hidden ? setTimeout(beat, lively ? 42 : 84) : 0;
+  };
+  const tidy = () => { if (!document.hidden) findLoops(); };
+  addEventListener("animationstart", tidy);
+  addEventListener("visibilitychange", tidy);
+  // A page may also start a loop by its play state, which no event tells.
+  setInterval(tidy, 1000);
   // An overlay that names no handle is dragged by its page.
   addEventListener("pointerdown", () => {
     if (kcode.slot === "overlay" && !hasHandle) kcode.draggable(document.documentElement);
@@ -383,6 +542,7 @@ const MOD_SDK = String.raw`(() => {
   });
   const setState = (state) => {
     const previous = kcode.state;
+    stirredAt = performance.now();
     kcode.state = state;
     emit("state", state, previous);
     if (previous && previous.thread === state.thread && previous.status !== state.status) {
@@ -411,6 +571,11 @@ const MOD_SDK = String.raw`(() => {
       markReady(kcode);
     } else if (message.type === "state") setState(message.state);
     else if (message.type === "theme") setTheme(message.theme);
+    else if (message.type === "motion") {
+      const previous = kcode.motion;
+      kcode.motion = message.motion;
+      emit("motion", message.motion, previous);
+    }
     else if (message.type === "settings") {
       const previous = kcode.settings;
       kcode.settings = message.settings;
@@ -461,7 +626,8 @@ index.html is one page, 2 MB at most, with inline style and script. It has no ne
 - kcode.on("state", (state, previous) => {}) runs now and on each change. state = {
     status: "idle" | "working" | "needsYou" | "failed",
     agents: [{ id, parentId, status: "working" | "waiting" | "done" | "failed" | "idle",
-               activity: "think" | "explore" | "edit" | "run" | "delegate" | "write" | "work" | null, name?, step? }],
+               activity: "think" | "explore" | "edit" | "run" | "delegate" | "write" | "work" | null,
+               tool: "read" | "search" | "web" | "edit" | "terminal" | "test" | "git" | "agent" | null, name?, step? }],
     steps, startedAt, thread }. agents[0] is the thread's own agent, the rest are its subagents.
 - kcode.on("status", (status, previousStatus) => {}) runs when the thread open on screen changes status.
 - kcode.on("theme", ({ appearance, locale }) => {}); appearance is "light" or "dark", also in <html data-theme>.
@@ -480,17 +646,19 @@ The mod I want: `;
 export function petAuthoringPrompt(modsDir: string, wish: string): string {
   return `Make a pet for K-code: a small character that floats over the screen and reacts to my coding agents. If I describe a pet that already exists in ${modsDir}, change that one instead.
 
-A pet is a folder ${modsDir}/<id>/ with three files. Write only there. When they are done I pick it in Settings, Pets, which reads the folder again each time it opens.
+A pet is a folder ${modsDir}/<id>/ with four files. Write only there. When they are done I pick it in Settings, Pets, which reads the folder again each time it opens.
 
 1. mod.json, exactly these keys ("settings" may be left out):
 { "id": "<same as the folder: a-z 0-9 ->", "name": "<a short pet name>", "description": "<one sentence>", "api": 1,
   "slot": "overlay", "pet": true, "width": 120, "height": 120,
+  "look": { "ink": "#2f7a6c", "main": "#86e3d0", "pop": "#ff8fa3" },
   "settings": [{ "key": "body", "type": "color", "label": "Body color", "default": "#86e3d0" }] }
-Write names, labels and aria-labels in the language I describe the pet in. width and height are the size at 100%, each 80 to 160; I can scale the pet from 50% to 300%. Settings are for this pet's own looks; types are toggle, select (options: [{ value, label }]), range (min, max, step, unit), color and text. K-code already gives every pet its size, how lively it is and naps, so do not add those.
+look holds the pet's outline, main color and accent. While I work, K-code draws a cabinet, a globe, books and papers around the pet in them, so the pet needs no such props of its own. Write names, labels and aria-labels in the language I describe the pet in. width and height are the size at 100%, each 80 to 160; I can scale the pet from 50% to 300%. Settings are for this pet's own looks; types are toggle, select (options: [{ value, label }]), range (min, max, step, unit), color and text. K-code already gives every pet its size, how lively it is and naps, so do not add those.
 
-2. icon.svg (or icon.webp, icon.png), square, under 32 KB: the pet at rest, for the list.
+2. icon.svg (or icon.webp, icon.png), square, under 32 KB: the pet at rest, for the list. For pixel art give the SVG shape-rendering="crispEdges".
+3. helper.svg (or helper.webp, helper.png), under 32 KB: what stands for a subagent beside the pet. Design it as a lesser companion from the pet's own world: another animal, an assistant or a small robot, never a smaller copy of the pet, but with the same outline, colors and shading. It is four square pictures in a row (viewBox="0 0 256 64"): at rest, taking a step, and two at work, with the feet on the lower edge.
 
-3. index.html, one page under 2 MB with inline style and script, no network, transparent background, exactly width x height, nothing cut off at the edges in any pose. Pictures may lie beside it: write mod-file:sheet.webp where a URL goes.
+4. index.html, one page under 2 MB with inline style and script, no network, transparent background, exactly width x height, nothing cut off at the edges in any pose. Pictures may lie beside it: write mod-file:sheet.webp where a URL goes.
 
 K-code defines window.kcode before your script runs. One call gives the page its life: K-code decides which act plays and when, and does the dragging and the menu; every movement you see is yours to draw.
 <button id="pet" aria-label="..." style="all:unset"><svg>...</svg></button>
@@ -507,6 +675,10 @@ show() runs once each time the act changes, with its name. Draw idle until then.
 - drag, dragLeft, dragRight: while I carry it, and the way it is carried
 - your antics: 1.6 seconds each, now and then while idle
 Every one of them needs its own pose or prop, so that I can tell them apart at a glance. Let each one loop, so that it can play for any time.
+Optional acts, better than the plain ones: name those you draw in also: ["walk", "web", ...] beside show and antics.
+- walk, fly, climb, jump: K-code moves the pet over the screen, to files, the terminal and the web; you draw how it moves on the spot. kcode.motion = { gait, facing: "left" | "right", up, carrying } says where it heads; on a climb, facing is the side of the wall. Without them the pet uses dragLeft and dragRight.
+- read, search, web, edit, terminal, test, git, agent: the tool in use, more exact than explore, run and delegate.
+Forms: the pet may turn into something for a tool. Pass forms: { read: "detective", search: "detective", terminal: "robot", test: "robot", git: "robot", web: "astronaut", edit: "wizard", agent: "captain" }, with names and looks that fit this pet. K-code picks the moment, hides the change behind a puff and sets <html data-form="...">, empty for its usual self; you draw each form in CSS, as a costume or a whole new body, in every act. Three to five forms are plenty.
 For a sprite sheet pass acts too: acts: { idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 }, ... }; show() then gets each frame at its time, and rest is the pause before the act repeats.
 kcode.on("settings", (settings) => {}) runs at the start and on each change, with your settings by key.
 
@@ -518,7 +690,7 @@ How it should look:
 
 How it should move:
 - Animate only transform and opacity, with CSS or element.animate, so it stays smooth. Move between poses in 200 to 400 ms, never with a jump.
-- A loop is fine while an act runs, if it is slow and small. idle and sleep breathe gently. Stop when document.hidden, and hold still under prefers-reduced-motion.
+- Loop with CSS animations (animation-iteration-count: infinite): K-code plays those at a low frame rate to save power. Do not loop with requestAnimationFrame or setInterval. idle and sleep breathe gently, with few moving parts. Stop when document.hidden, and hold still under prefers-reduced-motion.
 
 Before you finish, look at it if you can. In a copy of the page, first set window.kcode = { on: (name, run) => name === "settings" && run({ <your defaults> }), pet: (element, { show }) => show("<act>", 0) }, render every act on a light and a dark background after its pose has settled, and fix whatever is ugly, cut off or hard to read.
 

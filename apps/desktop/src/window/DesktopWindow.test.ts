@@ -29,6 +29,7 @@ vi.mock("electron", async (importOriginal) => ({
       },
     ]),
     getDisplayMatching: vi.fn(() => ({
+      bounds: { x: 0, y: 0, width: 1100, height: 1160 },
       workAreaSize: { width: 1024, height: 1040 },
       workArea: { x: 0, y: 40, width: 1024, height: 1040 },
     })),
@@ -1168,7 +1169,7 @@ describe("DesktopWindow", () => {
       }),
   );
 
-  it.effect("opens a pet's window once per request and keeps it on the screen", () =>
+  it.effect("opens a pet's window once per request and lets it stand on the Dock", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();
       const pet = makeFakeBrowserWindow();
@@ -1194,13 +1195,14 @@ describe("DesktopWindow", () => {
         fakeWindow.webContentsListeners.get("did-create-window")!(pet.window, {
           frameName: "t3-pet:1",
         });
-        const landed = yield* desktopWindow.placePetWindow("t3-pet:1", {
-          width: 100,
-          height: 100,
-          at: { x: 5000, y: -50 },
-        });
-        assert.deepEqual(landed, { x: 924, y: 40 });
-        assert.deepEqual(pet.setBounds.mock.calls, [[{ x: 924, y: 40, width: 100, height: 100 }]]);
+        const place = (at?: { x: number; y: number }) =>
+          desktopWindow.placePetWindow("t3-pet:1", { width: 100, height: 100, ...(at && { at }) });
+        assert.deepEqual((yield* place())?.at, { x: 900, y: 956 });
+        assert.deepEqual((yield* place({ x: -50, y: -50 }))?.at, { x: 0, y: 40 });
+        assert.deepEqual((yield* place({ x: 5000, y: 5000 }))?.at, { x: 1000, y: 1060 });
+        assert.deepEqual(pet.setBounds.mock.lastCall, [
+          { x: 1000, y: 1060, width: 100, height: 100 },
+        ]);
       }).pipe(Effect.provide(layer));
     }),
   );

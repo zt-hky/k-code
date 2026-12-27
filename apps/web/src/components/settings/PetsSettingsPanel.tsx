@@ -1,6 +1,14 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { OVERLAY_SIZE, PET_HABITS, petAuthoringPrompt, PETS_ID } from "@t3tools/shared/mods";
+import {
+  OVERLAY_SIZE,
+  PET_BUBBLE,
+  PET_HABITS,
+  PET_HELPERS,
+  PET_ROAMING,
+  petAuthoringPrompt,
+  PETS_ID,
+} from "@t3tools/shared/mods";
 import { T, useGT } from "gt-react";
 import { BotIcon, CheckIcon, CopyIcon, PawPrintIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -18,7 +26,7 @@ import { Textarea } from "../ui/textarea";
 import { ModPreview, ModSettingRows } from "./modSettingControls";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
-const SHARED_SETTINGS = [OVERLAY_SIZE, ...PET_HABITS];
+const SHARED_SETTINGS = [OVERLAY_SIZE, PET_BUBBLE, PET_HELPERS, PET_ROAMING, ...PET_HABITS];
 
 /** One pet, one switch and one set of settings, whichever pet it is. */
 export function PetsSettingsPanel() {

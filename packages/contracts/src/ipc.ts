@@ -45,8 +45,25 @@ export const PetWindowPlace = Schema.Struct({
   width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
   height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
   at: Schema.optionalKey(PetWindowPoint),
+  /** The window only shows something, so clicks go to what lies below it. */
+  through: Schema.optionalKey(Schema.Boolean),
+  /** The window of the pet's thought bubble, while it shows one. */
+  bubble: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String,
+      width: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+      height: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 4000 })),
+    }),
+  ),
 });
 export type PetWindowPlace = typeof PetWindowPlace.Type;
+
+export const PetWindowLanding = Schema.Struct({
+  at: PetWindowPoint,
+  /** On which side of the pet the bubble fits, and where along its width the pet stands, 0 to 1. */
+  bubble: Schema.NullOr(Schema.Struct({ below: Schema.Boolean, lean: Schema.Finite })),
+});
+export type PetWindowLanding = typeof PetWindowLanding.Type;
 
 export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
@@ -1238,7 +1255,7 @@ export interface DesktopBridge {
    */
   allowPetWindow: (name: string) => Promise<boolean>;
   /** Moves, sizes and shows that window. Resolves with where it is; null once it is gone. */
-  placePetWindow: (name: string, place: PetWindowPlace) => Promise<PetWindowPoint | null>;
+  placePetWindow: (name: string, place: PetWindowPlace) => Promise<PetWindowLanding | null>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

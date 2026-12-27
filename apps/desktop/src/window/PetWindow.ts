@@ -1,4 +1,5 @@
-import type { PetWindowPlace, PetWindowPoint } from "@t3tools/contracts/ipc";
+import type { PetWindowLanding, PetWindowPlace, PetWindowPoint } from "@t3tools/contracts/ipc";
+import { petBubbleSpot } from "@t3tools/shared/mods";
 import * as Electron from "electron";
 
 /** Distance from the screen's corner to a pet that was never moved. */
@@ -23,7 +24,8 @@ export const PET_WINDOW_OPTIONS: Electron.BrowserWindowConstructorOptions = {
 };
 
 export function showPetWindow(pet: Electron.BrowserWindow, platform: NodeJS.Platform): void {
-  pet.setAlwaysOnTop(true, platform === "darwin" ? "floating" : "normal");
+  // The lowest level that is above the Dock and the Windows taskbar, where the pet may stand.
+  pet.setAlwaysOnTop(true, "pop-up-menu");
   if (platform === "darwin") {
     pet.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
@@ -34,27 +36,45 @@ export function showPetWindow(pet: Electron.BrowserWindow, platform: NodeJS.Plat
   pet.showInactive();
 }
 
-/** Puts the pet where the page asks, inside the nearest screen, and says where it ended up. */
+/**
+ * Puts the pet where the page asks, inside the nearest screen, its bubble beside it, and says where
+ * they ended up. It may stand on the Dock or taskbar, but not hide under the menu bar.
+ */
 export function placePetWindow(
   pet: Electron.BrowserWindow,
   main: Electron.BrowserWindow,
   place: PetWindowPlace,
-): PetWindowPoint {
+  bubble: Electron.BrowserWindow | undefined,
+): PetWindowLanding {
   // The pet's page zooms with the app, so its window has to as well.
   const zoom = main.webContents.getZoomFactor();
   const width = Math.round(place.width * zoom);
   const height = Math.round(place.height * zoom);
-  const { workArea } = Electron.screen.getDisplayMatching(
+  const { bounds, workArea } = Electron.screen.getDisplayMatching(
     place.at ? { ...rounded(place.at), width, height } : main.getBounds(),
   );
-  const right = workArea.x + workArea.width - width;
-  const bottom = workArea.y + workArea.height - height;
-  const at = rounded(place.at ?? { x: right - START_MARGIN, y: bottom - START_MARGIN });
-  const x = Math.max(workArea.x, Math.min(at.x, right));
-  const y = Math.max(workArea.y, Math.min(at.y, bottom));
+  const at = rounded(
+    place.at ?? {
+      x: workArea.x + workArea.width - width - START_MARGIN,
+      y: workArea.y + workArea.height - height - START_MARGIN,
+    },
+  );
+  const x = Math.max(bounds.x, Math.min(at.x, bounds.x + bounds.width - width));
+  const y = Math.max(workArea.y, Math.min(at.y, bounds.y + bounds.height - height));
   // The size goes along every time: Windows drifts it when only the position is set.
   pet.setBounds({ x, y, width, height });
-  return { x, y };
+  if (!bubble || !place.bubble) return { at: { x, y }, bubble: null };
+  const size = {
+    width: Math.round(place.bubble.width * zoom),
+    height: Math.round(place.bubble.height * zoom),
+  };
+  const spot = petBubbleSpot(
+    { x, y, width, height },
+    { ...bounds, y: workArea.y, height: bounds.y + bounds.height - workArea.y },
+    size,
+  );
+  bubble.setBounds({ ...rounded(spot), ...size });
+  return { at: { x, y }, bubble: { below: spot.below, lean: spot.lean } };
 }
 
 const rounded = ({ x, y }: PetWindowPoint): PetWindowPoint => ({

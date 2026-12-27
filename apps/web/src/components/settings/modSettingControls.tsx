@@ -21,15 +21,21 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ColorPick, SettingSlider } from "./settingControls";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 
-const PREVIEW_AGENT: ModAgent = { id: "main", parentId: null, status: "working", activity: "edit" };
+const PREVIEW_AGENT: ModAgent = {
+  id: "main",
+  parentId: null,
+  status: "working",
+  activity: "edit",
+  tool: "edit",
+};
 const PREVIEW_AGENTS: Record<ModState["status"], ReadonlyArray<ModAgent>> = {
   idle: [],
   working: [
     PREVIEW_AGENT,
-    { id: "helper", parentId: "main", status: "working", activity: "explore" },
+    { id: "helper", parentId: "main", status: "working", activity: "explore", tool: null },
   ],
-  needsYou: [{ ...PREVIEW_AGENT, status: "waiting", activity: null }],
-  failed: [{ ...PREVIEW_AGENT, status: "failed", activity: null }],
+  needsYou: [{ ...PREVIEW_AGENT, status: "waiting", activity: null, tool: null }],
+  failed: [{ ...PREVIEW_AGENT, status: "failed", activity: null, tool: null }],
 };
 
 /** Settings cover the app, so the mod runs here too; the buttons play a thread for it. */

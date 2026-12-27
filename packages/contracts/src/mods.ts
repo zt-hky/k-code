@@ -86,6 +86,12 @@ export type ModSettingValue = typeof ModSettingValue.Type;
 export const SavedModSettings = Schema.Record(ModId, Schema.Record(Schema.String, ModSettingValue));
 export type SavedModSettings = typeof SavedModSettings.Type;
 
+/**
+ * The outline and the two main colors of a pet, for the things K-code draws around it. Without them
+ * K-code reads colors off its icon.
+ */
+export const PetColors = Schema.Struct({ ink: HexColor, main: HexColor, pop: HexColor });
+
 /** `mod.json`, beside the `index.html` it describes. */
 export const ModManifest = Schema.Struct({
   id: ModId,
@@ -99,6 +105,7 @@ export const ModManifest = Schema.Struct({
    * place and one set of habits, so none of them may ask for a permission of its own.
    */
   pet: Schema.optionalKey(Schema.Boolean),
+  look: Schema.optionalKey(PetColors),
   /** An overlay's size in pixels. */
   width: Schema.optionalKey(ModSize),
   height: Schema.optionalKey(ModSize),
@@ -137,6 +144,8 @@ export const InstalledMod = Schema.Struct({
   builtin: Schema.Boolean,
   /** A small still picture as a data URL, for lists. */
   icon: Schema.optionalKey(Schema.String),
+  /** Stands for a subagent beside the pet, as a data URL: four square pictures in a row. */
+  helper: Schema.optionalKey(Schema.String),
   /** Changes with the page, so an open mod reloads when its files do. */
   revision: TrimmedNonEmptyString,
 });

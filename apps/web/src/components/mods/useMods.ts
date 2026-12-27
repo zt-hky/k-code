@@ -112,6 +112,29 @@ const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
   "Falls asleep when the open thread stays quiet.": msg(
     "Falls asleep when the open thread stays quiet.",
   ),
+  Transforms: msg("Transforms"),
+  Helpers: msg("Helpers"),
+  "Each subagent at work gets a small helper beside the pet.": msg(
+    "Each subagent at work gets a small helper beside the pet.",
+  ),
+  "Changes its look for the tool the agent uses, if this pet can.": msg(
+    "Changes its look for the tool the agent uses, if this pet can.",
+  ),
+  "Thought bubble": msg("Thought bubble"),
+  "Shows what the agent thinks or does above the pet.": msg(
+    "Shows what the agent thinks or does above the pet.",
+  ),
+  Off: msg("Off"),
+  "Icon only": msg("Icon only"),
+  "Icon and text": msg("Icon and text"),
+  "Icon, tool and arguments": msg("Icon, tool and arguments"),
+  Roaming: msg("Roaming"),
+  "Walks, climbs and flies to where the agent works, then comes back to its place.": msg(
+    "Walks, climbs and flies to where the agent works, then comes back to its place.",
+  ),
+  "Stays in place": msg("Stays in place"),
+  "While the agent works": msg("While the agent works"),
+  Always: msg("Always"),
   Volume: msg("Volume"),
   "Chime when finished": msg("Chime when finished"),
   "Chime when it needs you": msg("Chime when it needs you"),

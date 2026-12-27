@@ -22,7 +22,7 @@ const subagents = [
   { id: "a", status: "running", title: "Read the docs", prompt: "p", progress: "page 2" },
   { id: "b", status: "completed", title: null, prompt: "Count\nlines", progress: null },
 ] as unknown as Subagents;
-const run = { activity: "edit", step: "secret.ts", steps: 3 } as const;
+const run = { activity: "edit", tool: "edit", step: "secret.ts", steps: 3 } as const;
 
 describe("deriveModRunActivity", () => {
   it("reads the last step of the newest run and counts only finished tool calls", () => {
@@ -36,11 +36,23 @@ describe("deriveModRunActivity", () => {
           { type: "file_change", fileName: "src/a/button.tsx", status: "running" },
         ),
       ),
-    ).toEqual({ activity: "edit", step: "button.tsx", steps: 1 });
+    ).toEqual({ activity: "edit", tool: "edit", step: "button.tsx", steps: 1 });
+  });
+
+  it("tells the tools apart that a pet acts out", () => {
+    const tool = (item: object) => deriveModRunActivity(rows(item)).tool;
+    expect(tool({ type: "command_execution", input: "cd web && git status" })).toBe("git");
+    expect(tool({ type: "command_execution", input: "pnpm test src/a.ts" })).toBe("test");
+    expect(tool({ type: "command_execution", input: "ls latest" })).toBe("terminal");
+    expect(tool({ type: "dynamic_tool", toolName: "read", input: { path: "a.ts" } })).toBe("read");
+    expect(
+      tool({ type: "dynamic_tool", toolName: "read", input: { path: "https://example.com" } }),
+    ).toBe("web");
+    expect(tool({ type: "reasoning" })).toBeNull();
   });
 
   it("has nothing to show for an empty thread", () => {
-    expect(deriveModRunActivity([])).toEqual({ activity: null, step: null, steps: 0 });
+    expect(deriveModRunActivity([])).toEqual({ activity: null, tool: null, step: null, steps: 0 });
   });
 });
 
@@ -68,6 +80,7 @@ describe("deriveModState", () => {
       parentId: null,
       status: "idle",
       activity: null,
+      tool: null,
       name: "Secret plan",
     });
   });

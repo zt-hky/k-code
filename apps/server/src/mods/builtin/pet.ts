@@ -1,5 +1,7 @@
 import type { ModManifest } from "@t3tools/contracts/mods";
 
+import { petHelper } from "./petHelper.ts";
+
 export const manifest: ModManifest = {
   id: "pet",
   name: "Inky",
@@ -22,6 +24,8 @@ const SMILE =
 export const icon = `data:image/svg+xml;base64,${Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 10 76 76">${BODY}${EYES}${SMILE}</svg>`,
 ).toString("base64")}`;
+
+export const helper = `data:image/svg+xml;base64,${Buffer.from(petHelper).toString("base64")}`;
 
 /** Every mood is a still drawing; it moves once when the mood changes. */
 export const html = String.raw`<!doctype html>

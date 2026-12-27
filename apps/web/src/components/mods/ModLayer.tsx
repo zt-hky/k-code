@@ -2,7 +2,16 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { InstalledMod } from "@t3tools/contracts/mods";
-import { type ModDrag, OVERLAY_SIZE, overlayScale, PETS_ID } from "@t3tools/shared/mods";
+import {
+  type ModDrag,
+  OVERLAY_SIZE,
+  overlayScale,
+  PET_BUBBLE_SIZE,
+  PET_HELPERS,
+  petBubbleSpot,
+  PETS_ID,
+  resolveModSettings,
+} from "@t3tools/shared/mods";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
@@ -14,11 +23,18 @@ import { getClientSettings, updateClientSettings, useClientSettings } from "~/ho
 import { cn } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
 import { ModFrame } from "./ModFrame";
+import { type BubbleSide, PetBubble, sameSide, useBubbleMode } from "./PetBubble";
+import { CREW, helpersOf, PetCrew } from "./PetCrew";
+import { usePetLook } from "./petLook";
+import { PetItem, PetScene, sceneSize } from "./PetScene";
+import { findRegion } from "./petErrands";
+import type { Spot } from "./petPath";
 import { type Pet, usePetChoice, useRunningPet } from "./pets";
 import { PetWindow } from "./PetWindow";
 import { ResizeGrip } from "./ResizeGrip";
 import { ScaledPage } from "./ScaledPage";
-import { saveModSettings, useModCopy, useRunningMods } from "./useMods";
+import { roomFor, usePetRoaming } from "./usePetRoaming";
+import { saveModSettings, useModCopy, useModState, useRunningMods } from "./useMods";
 
 const LAYER_SLOTS = ["overlay", "background"] as const;
 const DEFAULT_SIZE = 96;
@@ -180,6 +196,68 @@ function Overlay({
   const width = pageWidth * scale;
   const height = pageHeight * scale;
 
+  const isPet = storeId === PETS_ID;
+  const state = useModState(threadRef, []);
+  const bubbleMode = useBubbleMode();
+  /** How far it has gone from its place. Steps change it without a render. */
+  const away = useRef<Spot>({ x: 0, y: 0 });
+  const [awaySide, setAwaySide] = useState<BubbleSide | null>(null);
+  const homeSpot = (): Spot => {
+    const place = within({ right, bottom }, scale);
+    return {
+      x: window.innerWidth - place.right - width,
+      y: window.innerHeight - place.bottom - height,
+    };
+  };
+  const sideAt = (spot: Spot): BubbleSide => {
+    const screen = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+    return petBubbleSpot({ ...spot, width, height }, screen, PET_BUBBLE_SIZE);
+  };
+  const goTo = (offset: Spot) => {
+    away.current = offset;
+    if (box.current) box.current.style.translate = `${offset.x}px ${offset.y}px`;
+  };
+  const look = usePetLook(mod);
+  const wantsHelpers = useClientSettings(
+    (settings) => resolveModSettings([PET_HELPERS], settings.modSettings[PETS_ID]).helpers,
+  );
+  const helpers = isPet && wantsHelpers ? helpersOf(state) : 0;
+  const { motion, item, scene, crew, halt } = usePetRoaming({
+    state,
+    resting: !isPet || hidden,
+    at: () => {
+      const home = homeSpot();
+      return { x: home.x + away.current.x, y: home.y + away.current.y };
+    },
+    step: (spot) => {
+      const home = homeSpot();
+      const offset = { x: spot.x - home.x, y: spot.y - home.y };
+      goTo(offset);
+      const next = Math.hypot(offset.x, offset.y) < 1 ? null : sideAt(spot);
+      setAwaySide((side) => (sameSide(side, next) ? side : next));
+    },
+    busy: () => held !== null || (box.current?.matches(":hover") ?? false),
+    plan: () => {
+      const home = homeSpot();
+      const size = { width, height };
+      const area = {
+        x: EDGE,
+        y: EDGE,
+        width: window.innerWidth - 2 * EDGE,
+        height: window.innerHeight - 2 * EDGE,
+      };
+      return { home, size, area: roomFor(area, size, home), find: findRegion };
+    },
+  });
+  /** Its place is where it stands now, before the user moves it from there. */
+  const settleHere = () => {
+    const { x, y } = away.current;
+    halt();
+    goTo({ x: 0, y: 0 });
+    setAwaySide(null);
+    return { right: right - x, bottom: bottom - y, scale };
+  };
+
   const within = (next: typeof Position.Type, nextScale: number) => ({
     right: Math.max(EDGE, Math.min(next.right, window.innerWidth - pageWidth * nextScale - EDGE)),
     bottom: Math.max(
@@ -196,13 +274,13 @@ function Overlay({
     setHeld(done ? null : { ...place, scale: nextScale });
   };
   const move = ({ dx, dy }: ModDrag, done: boolean) => {
-    const from = (heldFrom.current ??= { right, bottom, scale });
+    const from = (heldFrom.current ??= settleHere());
     // The page measures on the screen, which browser zoom does not scale.
     const zoom = window.outerWidth / window.innerWidth || 1;
     hold({ right: from.right - dx / zoom, bottom: from.bottom - dy / zoom }, from.scale, done);
   };
   const resize = (nextScale: number, done: boolean) => {
-    const from = (heldFrom.current ??= { right, bottom, scale });
+    const from = (heldFrom.current ??= settleHere());
     // The top left corner stays where it is.
     const next = {
       right: from.right - pageWidth * (nextScale - from.scale),
@@ -212,7 +290,8 @@ function Overlay({
     hold(next, nextScale, done);
   };
 
-  return (
+  const side = awaySide ?? sideAt(homeSpot());
+  const page = (
     <div
       ref={box}
       className={cn("group/mod fixed z-20", hidden && "invisible")}
@@ -225,11 +304,23 @@ function Overlay({
       }}
       data-mod={mod.manifest.id}
     >
+      {isPet && state.status === "working" && bubbleMode ? (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            left: width / 2 - side.lean * PET_BUBBLE_SIZE.width,
+            [side.below ? "top" : "bottom"]: "100%",
+          }}
+        >
+          <PetBubble threadRef={threadRef} mode={bubbleMode} side={side} look={look} />
+        </div>
+      ) : null}
       <ScaledPage width={pageWidth} height={pageHeight} scale={scale}>
         <ModFrame
           mod={mod}
           environmentId={environmentId}
           threadRef={threadRef}
+          motion={motion}
           className="size-full border-0 bg-transparent"
           onMove={move}
           onMenu={({ x, y }) => {
@@ -238,6 +329,7 @@ function Overlay({
           }}
         />
       </ScaledPage>
+      {item ? <PetItem item={item} look={look} unit={height / 104} /> : null}
       <ResizeGrip
         name={name}
         width={pageWidth}
@@ -247,5 +339,31 @@ function Overlay({
         onResize={resize}
       />
     </div>
+  );
+  return (
+    <>
+      {page}
+      {scene && !hidden ? (
+        <div
+          className="pointer-events-none fixed z-20"
+          style={{ left: scene.x, top: scene.y, ...sceneSize(scene) }}
+        >
+          <PetScene scene={scene} look={look} />
+        </div>
+      ) : null}
+      {crew && helpers > 0 && !hidden ? (
+        <div
+          className="pointer-events-none fixed z-20"
+          style={{
+            left: crew.x,
+            top: crew.y,
+            width: CREW.width * crew.unit,
+            height: CREW.height * crew.unit,
+          }}
+        >
+          <PetCrew count={helpers} picture={mod.helper} look={look} unit={crew.unit} />
+        </div>
+      ) : null}
+    </>
   );
 }

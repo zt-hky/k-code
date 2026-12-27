@@ -5,6 +5,7 @@ import {
   decodeModMessage,
   type ModDrag,
   type ModHostMessage,
+  type ModMotion,
   type ModRequest,
   type ModState,
   PET_HABITS,
@@ -43,6 +44,7 @@ export function ModFrame({
   environmentId,
   threadRef,
   previewState,
+  motion,
   className,
   onMove,
   onMenu,
@@ -52,6 +54,8 @@ export function ModFrame({
   readonly threadRef: ScopedThreadRef | null;
   /** Shown instead of a thread. */
   readonly previewState?: ModState;
+  /** How K-code moves the page's overlay. */
+  readonly motion?: ModMotion;
   readonly className?: string;
   /** The user drags the page. Only an overlay can move. */
   readonly onMove?: (drag: ModDrag, done: boolean) => void;
@@ -178,6 +182,12 @@ export function ModFrame({
     sentSettings.current = settingsJson;
     postTo(frameRef.current, { kcode: 1, type: "settings", settings: JSON.parse(settingsJson) });
   }, [status, settingsJson]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the mod's page, outside React, on the way K-code moves it
+  useEffect(() => {
+    if (status === "ready" && motion)
+      postTo(frameRef.current, { kcode: 1, type: "motion", motion });
+  }, [status, motion]);
 
   // A reconnect signs a new URL for the same page. Loading that would restart the mod, and look
   // like the page sent itself elsewhere.

@@ -1,5 +1,6 @@
 import type { ModManifest } from "@t3tools/contracts/mods";
 
+import { pixelHelper } from "./pixelHelpers.ts";
 import { PIXEL_PETS_JSON } from "./pixelPetsArt.ts";
 
 const NAMES: Readonly<Record<string, string>> = {
@@ -151,6 +152,7 @@ export function pixelPets(): ReadonlyArray<{
   readonly manifest: ModManifest;
   readonly html: string;
   readonly icon: string;
+  readonly helper: string;
 }> {
   const art = JSON.parse(PIXEL_PETS_JSON) as Record<string, Art>;
   return Object.entries(NAMES).map(([key, name]) => ({
@@ -165,5 +167,6 @@ export function pixelPets(): ReadonlyArray<{
     },
     html: page(name, art[key]!, art.fx!),
     icon: icon(art[key]!),
+    helper: `data:image/svg+xml;base64,${Buffer.from(pixelHelper(key)).toString("base64")}`,
   }));
 }

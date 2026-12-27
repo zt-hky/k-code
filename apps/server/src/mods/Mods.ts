@@ -59,6 +59,7 @@ interface ModSource {
   readonly manifest: ModManifest;
   readonly html: string;
   readonly icon?: string;
+  readonly helper?: string;
 }
 
 let builtins: ReadonlyArray<LoadedMod> | undefined;
@@ -66,8 +67,14 @@ let builtins: ReadonlyArray<LoadedMod> | undefined;
 function builtinMods(): ReadonlyArray<LoadedMod> {
   if (builtins) return builtins;
   const sources: ReadonlyArray<ModSource> = [stage, sounds, game, pet, ...pixelPets()];
-  return (builtins = sources.map(({ manifest, html, icon }) => ({
-    mod: { manifest, builtin: true, revision: revisionOf(html), ...(icon ? { icon } : {}) },
+  return (builtins = sources.map(({ manifest, html, icon, helper }) => ({
+    mod: {
+      manifest,
+      builtin: true,
+      revision: revisionOf(html),
+      ...(icon ? { icon } : {}),
+      ...(helper ? { helper } : {}),
+    },
     html,
   })));
 }
@@ -90,8 +97,8 @@ function readSource(dir: string, id: ModId): ModSource | string {
   return { manifest: manifest.value, html };
 }
 
-function readIcon(dir: string): string | undefined {
-  for (const file of ["icon.svg", "icon.webp", "icon.png"]) {
+function readPicture(dir: string, name: "icon" | "helper"): string | undefined {
+  for (const file of [`${name}.svg`, `${name}.webp`, `${name}.png`]) {
     const contents = readFileGuarded(`${dir}/${file}`, MAX_ICON_BYTES);
     if (contents) return `data:${mimeTypeOf(file)};base64,${contents.toString("base64")}`;
   }
@@ -121,13 +128,15 @@ const readUserMod = Effect.fn("Mods.readUserMod")(function* (modsDir: string, fo
     version += `\n${file} ${info.size} ${Option.getOrUndefined(info.mtime)?.getTime()}`;
   }
   if (bytes > MAX_FILES_BYTES) return "The files the page uses are over 12 MB together.";
-  const icon = readIcon(`${modsDir}/${folder}`);
+  const icon = readPicture(`${modsDir}/${folder}`, "icon");
+  const helper = source.manifest.pet ? readPicture(`${modsDir}/${folder}`, "helper") : undefined;
   return {
     mod: {
       manifest: source.manifest,
       builtin: false,
       revision: revisionOf(version),
       ...(icon ? { icon } : {}),
+      ...(helper ? { helper } : {}),
     },
     html: source.html,
   } satisfies LoadedMod;

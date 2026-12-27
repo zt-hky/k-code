@@ -674,7 +674,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "pet",
     title: msg("Show a pet"),
     to: "/settings/pets",
-    searchTerms: [msg("mascot companion character animation desktop buddy")],
+    searchTerms: [
+      msg("mascot companion character animation desktop buddy"),
+      msg("thought bubble tool roaming walk fly climb transform"),
+    ],
   },
   {
     id: "pet-choice",
