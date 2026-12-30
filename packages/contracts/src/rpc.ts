@@ -1610,7 +1610,7 @@ const WsOmpControlListModelsRpc = Rpc.make(WS_METHODS.ompControlListModels, {
 });
 
 const WsOmpControlRefreshUsageRpc = Rpc.make(WS_METHODS.ompControlRefreshUsage, {
-  payload: OmpControl.OmpControlInstanceInput,
+  payload: OmpControl.OmpControlRefreshUsageInput,
   success: OmpControl.OmpControlRefreshUsageResult,
   error: OmpLoginRpcError,
 });

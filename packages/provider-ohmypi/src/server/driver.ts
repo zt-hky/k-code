@@ -56,6 +56,7 @@ import { OhMyPiSettings } from "../settings.ts";
 import type { OhMyPiAdapterDriverEnv } from "./adapter.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import { makeOmpControl } from "./control.ts";
+import { keepKnownUsage } from "./usageAccounts.ts";
 import { makeOmpAccountRecovery, makeWithBroker } from "./accountRecovery.ts";
 import { makeOmpLogin } from "./login.ts";
 import { makeOmpMcp } from "./mcp.ts";
@@ -374,7 +375,12 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
         Effect.map(Option.getOrElse(() => [])),
         Effect.orElseSucceed(() => []),
       ),
-      publishUsage,
+      publishUsage: Effect.fn("OhMyPiDriver.publishReadUsage")(function* (accounts) {
+        const previous = yield* Ref.get(lastUsageAccounts);
+        const known = keepKnownUsage(previous ?? [], accounts, yield* Clock.currentTimeMillis);
+        yield* publishUsage(known);
+        return known;
+      }),
       reprobe: onCredentialsChanged,
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     const accountRecovery = yield* makeOmpAccountRecovery({
@@ -502,7 +508,11 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
         // Forked: a recovery publishes, which must not happen inside this refresh.
         yield* accountRecovery.observeUsage(fetched).pipe(Effect.forkIn(instanceScope));
       }
-      const usageLimitAccounts = fetched ?? (yield* Ref.get(lastUsageAccounts));
+      const previous = yield* Ref.get(lastUsageAccounts);
+      const usageLimitAccounts =
+        fetched === undefined
+          ? previous
+          : keepKnownUsage(previous ?? [], fetched, yield* Clock.currentTimeMillis);
       if (usageLimitAccounts === undefined) return provider;
       yield* Ref.set(lastUsageAccounts, usageLimitAccounts);
       return { ...provider, usageLimitAccounts };
@@ -715,7 +725,23 @@ export const OhMyPiDriver: ProviderDriver<OhMyPiSettings, OhMyPiDriverEnv, Path.
       displayName,
       accentColor,
       enabled,
-      snapshot,
+      // omp's limits live per account, so the shared usage refresh finds nothing of its own to read.
+      snapshot: {
+        ...snapshot,
+        refreshUsage: Effect.fn("OhMyPiDriver.refreshUsage")(function* (options) {
+          const current = yield* snapshot.getSnapshot;
+          if (!current.enabled || !current.installed || current.auth.status === "unauthenticated") {
+            return;
+          }
+          yield* control
+            .refreshUsage({ fresh: options?.fresh === true })
+            .pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("could not refresh omp usage", { cause: error }),
+              ),
+            );
+        }),
+      },
       orchestrationAdapter,
       textGeneration,
       modelProviderLogin: login,

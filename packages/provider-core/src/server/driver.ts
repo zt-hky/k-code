@@ -182,11 +182,10 @@ export interface ProviderAgentControl {
     OmpControl.OmpControlListModelsResult,
     AcpRegistryOperationError
   >;
-  /** Reads usage now and publishes it on the snapshot. */
-  readonly refreshUsage: Effect.Effect<
-    OmpControl.OmpControlRefreshUsageResult,
-    AcpRegistryOperationError
-  >;
+  /** Reads usage and publishes it on the snapshot; `fresh` has the agent ask its providers again. */
+  readonly refreshUsage: (
+    input?: WithoutTarget<OmpControl.OmpControlRefreshUsageInput>,
+  ) => Effect.Effect<OmpControl.OmpControlRefreshUsageResult, AcpRegistryOperationError>;
   /** Lets the agent try accounts it stopped using again: one, or every blocked one. */
   readonly recheckAccounts: (
     credentialId: number | undefined,

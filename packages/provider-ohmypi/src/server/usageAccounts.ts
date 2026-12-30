@@ -341,10 +341,61 @@ export function ompUsageToAccounts(
       ? undefined
       : decide("sign_in_needed"),
   );
+  // Claude's usage endpoint answers 403 when the organization refuses the account; signing in
+  // again does not bring a removed seat back.
   addStored(decoded.value.accountsWithoutUsage, (stored) =>
-    decide(stored.usageAuthRejected === undefined ? "no_usage" : "sign_in_needed"),
+    decide(
+      stored.usageAuthRejected === undefined
+        ? "no_usage"
+        : stored.usageAuthRejected === 403 && stored.provider === "anthropic"
+          ? "org_rejected"
+          : "sign_in_needed",
+    ),
   );
   return records.map((record) => record.account);
+}
+
+const KEEP_READING_MS = 24 * 60 * 60_000;
+
+/**
+ * Holds a sign-in's refusal or last reading while omp cannot read it: omp forgets both long before a
+ * rate limit lets it ask again. A refusal with a `retryAt` is omp's own block, which it reports itself.
+ */
+export function keepKnownUsage(
+  previous: ReadonlyArray<ServerProviderUsageAccount>,
+  next: ReadonlyArray<ServerProviderUsageAccount>,
+  nowMs: number,
+): ReadonlyArray<ServerProviderUsageAccount> {
+  return next.map((account) => {
+    if (account.access?.state !== "no_usage" || account.credentialId === undefined) return account;
+    const known = previous.find((entry) => entry.credentialId === account.credentialId);
+    if (known?.access?.state === "org_rejected" && known.access.retryAt === undefined) {
+      return { ...account, access: known.access };
+    }
+    return known !== undefined &&
+      known.access === undefined &&
+      known.usageLimits.windows.length > 0 &&
+      nowMs - Date.parse(known.usageLimits.checkedAt) < KEEP_READING_MS
+      ? known
+      : account;
+  });
+}
+
+/** Sign-ins of `provider` (or of all) that should have limits but have none read after `sinceMs`. */
+export function unreadSince(
+  accounts: ReadonlyArray<ServerProviderUsageAccount>,
+  provider: string | undefined,
+  sinceMs: number,
+): ReadonlyArray<number> {
+  return accounts.flatMap((account) => {
+    const { access, credentialId, nativeProvider, usageLimits } = account;
+    if (credentialId === undefined) return [];
+    if (provider !== undefined && nativeProvider !== provider) return [];
+    if (access !== undefined && access.state !== "no_usage") return [];
+    return access !== undefined || Date.parse(usageLimits.checkedAt) < sinceMs
+      ? [credentialId]
+      : [];
+  });
 }
 
 interface LoginAccountsOfProvider {

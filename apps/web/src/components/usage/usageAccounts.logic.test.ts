@@ -165,6 +165,17 @@ describe("collectManagedAccounts", () => {
     expect(signedOut!.status).toBe("signIn");
   });
 
+  it("does not call an account spent or healthy from a reading that stopped refreshing", () => {
+    const statusAt = (used: number, ago: number) =>
+      collectManagedAccounts(
+        [machine("pc01", [hubAccount("a", { email: "a@x.com", usageLimits: limits(used, ago) })])],
+        now,
+      )[0]!.status;
+    expect(statusAt(100, HOUR)).toBe("outdated");
+    expect(statusAt(10, HOUR)).toBe("outdated");
+    expect(statusAt(100, 10 * 60_000)).toBe("exhausted");
+  });
+
   it("projects exhaustion only when spending outruns the window", () => {
     const [account] = collectManagedAccounts(
       [machine("pc01", [hubAccount("a", { email: "a@x.com", usageLimits: limits(90) })])],

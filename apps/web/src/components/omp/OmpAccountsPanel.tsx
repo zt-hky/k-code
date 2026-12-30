@@ -197,6 +197,12 @@ export function OmpAccountsPanel(props: OmpPanelProps) {
     loadKey: `${target.environmentId}:${target.instanceId}`,
     enabled: target.agentControl,
   });
+  const refreshNow = async () => {
+    setBusy("refresh");
+    const result = await refreshUsage({ ...input, input: { ...input.input, fresh: true } });
+    setBusy(null);
+    if (result._tag !== "Success") reportAcpFailure(gt`Could not refresh the limits`, result);
+  };
   const accounts = target.accounts.length > 0 ? target.accounts : (usage.data?.accounts ?? []);
   const groups = groupAccounts(accounts, query);
   const signIn = target.modelProviderLogin ? () => setSignInOpen(true) : undefined;
@@ -255,9 +261,9 @@ export function OmpAccountsPanel(props: OmpPanelProps) {
                 <OmpIconButton
                   label={gt`Refresh quota`}
                   icon={RefreshCwIcon}
-                  busy={usage.loading}
-                  disabled={usage.loading}
-                  onClick={() => void usage.reload()}
+                  busy={usage.loading || busy === "refresh"}
+                  disabled={usage.loading || busy !== null}
+                  onClick={() => void refreshNow()}
                 />
               ) : null}
               {signIn === undefined ? null : (

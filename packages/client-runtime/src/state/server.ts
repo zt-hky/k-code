@@ -2408,7 +2408,9 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.ompControlRefreshUsage,
       concurrency: {
         mode: "singleFlight",
-        key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
+        // A user's refresh must not join a read that answers from omp's cache.
+        key: ({ environmentId, input }) =>
+          `${environmentId}:${input.instanceId}:${input.fresh === true ? `fresh:${input.provider ?? ""}` : ""}`,
       },
     }),
     recheckOmpAccounts: createEnvironmentRpcCommand(runtime, {

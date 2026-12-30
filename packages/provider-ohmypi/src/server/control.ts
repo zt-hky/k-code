@@ -6,6 +6,7 @@ import type * as OmpControl from "@t3tools/contracts/ompControl";
 import type { ServerProviderUsageAccount } from "@t3tools/contracts/providerUsageLimits";
 import type { ProviderAgentControl } from "@t3tools/provider-core/server/driver";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -21,7 +22,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { stripAnsi } from "./ansi.ts";
 import { OHMYPI_DRIVER_KIND } from "./kind.ts";
 import { spawnOmp, type OmpSpawn } from "./process.ts";
-import { ompUsageToAccounts, withCredentialIds } from "./usageAccounts.ts";
+import { ompUsageToAccounts, unreadSince, withCredentialIds } from "./usageAccounts.ts";
 
 const MAX_OUTPUT = 8_388_608;
 const MAX_STDERR = 8_192;
@@ -31,6 +32,10 @@ const MAX_AGENT_FILES = 200;
 const QUICK = Duration.seconds(30);
 const SLOW = Duration.seconds(60);
 const INSTALL = Duration.minutes(3);
+// After an invalidation omp reads a provider's accounts one at a time.
+const FRESH_USAGE = Duration.minutes(2);
+// Machines that share one omp host are refreshed one after another; the second takes this reading.
+const JUST_READ_MS = 20_000;
 
 // Keys that hold a credential are never sent, whatever omp prints for them. A bare "token" word
 // matches, but not a count such as `thresholdTokens`.
@@ -300,10 +305,10 @@ export interface OmpControlOptions {
       }>;
     }>
   >;
-  /** Puts fresh usage on the published snapshot. */
+  /** Puts usage on the published snapshot and returns the accounts as published. */
   readonly publishUsage: (
     accounts: ReadonlyArray<ServerProviderUsageAccount>,
-  ) => Effect.Effect<void>;
+  ) => Effect.Effect<ReadonlyArray<ServerProviderUsageAccount>>;
   /** Reads models, skills and commands again after a change that affects them, without waiting. */
   readonly reprobe: Effect.Effect<void>;
 }
@@ -351,6 +356,7 @@ export const makeOmpControl = Effect.fn("makeOmpControl")(function* (options: Om
     { readonly version: string; readonly agents: ReadonlyArray<OmpAgentDefinition> } | undefined
   >(undefined);
   const writeSemaphore = yield* Semaphore.make(1);
+  const usageSemaphore = yield* Semaphore.make(1);
 
   const run = Effect.fn("OmpControl.run")(function* (
     args: ReadonlyArray<string>,
@@ -658,8 +664,8 @@ export const makeOmpControl = Effect.fn("makeOmpControl")(function* (options: Om
     Effect.map((json) => ({ models: parseOmpModels(json) })),
   );
 
-  const readUsage = Effect.gen(function* () {
-    const json = yield* readJson(["usage", "--json"], SLOW);
+  const readUsageWithin = Effect.fn("OmpControl.readUsage")(function* (timeout: Duration.Duration) {
+    const json = yield* readJson(["usage", "--json"], timeout);
     const now = yield* DateTime.now;
     const providers = yield* options.loginProviders;
     return withCredentialIds(ompUsageToAccounts(json, OHMYPI_DRIVER_KIND, now), providers).slice(
@@ -667,11 +673,48 @@ export const makeOmpControl = Effect.fn("makeOmpControl")(function* (options: Om
       256,
     );
   });
+  const readUsage = readUsageWithin(SLOW);
 
-  const refreshUsage = readUsage.pipe(
-    Effect.tap((accounts) => options.publishUsage(accounts)),
-    Effect.map((accounts) => ({ accounts })),
-  );
+  /**
+   * `omp usage` answers from a cache omp keeps for minutes, so a user's refresh drops that first.
+   * While a provider rate-limits these reads omp keeps its cache; `unread` names what stayed old.
+   */
+  const refreshUsageFresh = Effect.fn("OmpControl.refreshUsageFresh")(function* (
+    requested: string | undefined,
+  ) {
+    const since = (yield* Clock.currentTimeMillis) - JUST_READ_MS;
+    const cached = yield* readUsage;
+    // A sign-in variant's id is not one omp keeps usage under; then every provider is asked again.
+    const provider = cached.some((account) => account.nativeProvider === requested)
+      ? requested
+      : undefined;
+    const readings = cached.filter(
+      (account) =>
+        (provider === undefined || account.nativeProvider === provider) &&
+        account.usageLimits.windows.length > 0,
+    );
+    let accounts = cached;
+    if (
+      readings.length === 0 ||
+      readings.some((account) => Date.parse(account.usageLimits.checkedAt) < since)
+    ) {
+      yield* runChecked(
+        ["usage", "invalidate", ...(provider === undefined ? [] : [`--provider=${provider}`])],
+        QUICK,
+      );
+      accounts = yield* readUsageWithin(FRESH_USAGE);
+    }
+    const published = yield* options.publishUsage(accounts);
+    return { accounts: published, unread: unreadSince(published, provider, since) };
+  });
+
+  const refreshUsage: ProviderAgentControl["refreshUsage"] = (input) =>
+    input?.fresh === true
+      ? usageSemaphore.withPermit(refreshUsageFresh(input.provider))
+      : readUsage.pipe(
+          Effect.flatMap(options.publishUsage),
+          Effect.map((accounts) => ({ accounts })),
+        );
 
   return {
     listSettings,

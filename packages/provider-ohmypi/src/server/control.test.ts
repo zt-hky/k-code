@@ -1,8 +1,12 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 
 import {
   buildOmpSettings,
   encodeOmpSettingValue,
+  makeOmpControl,
   parseOmpAgentDefinition,
   parseOmpModels,
   parseOmpPlugins,
@@ -34,6 +38,68 @@ const JSON_LIST = {
   modelRoles: { value: { default: "a/b (x)" }, type: "record", description: "" },
   odd: { value: 1, type: "mystery", description: "" },
 };
+
+/** An omp whose cache holds an hour-old Claude report until `usage invalidate` drops it. */
+const FAKE_OMP = `#!/bin/sh
+echo "$*" >> calls
+now=$(date +%s)
+case "$*" in
+  "usage --json")
+    if [ -f held ] || [ ! -f fresh ]; then now=$((now - 3600)); fi
+    printf '{"reports":[{"provider":"anthropic","fetchedAt":%s000,"limits":[{"id":"5h","label":"5 Hour","amount":{"usedFraction":0.5}}],"metadata":{"email":"a@example.test","credentialId":7}}]}' "$now" ;;
+  "usage invalidate"*) touch fresh ;;
+esac
+`;
+
+describe("refreshing usage", () => {
+  const setup = Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped();
+    yield* fileSystem.writeFileString(`${cwd}/omp`, FAKE_OMP, { mode: 0o755 });
+    const control = yield* makeOmpControl({
+      resolveSpawn: () => Effect.succeed({ command: `${cwd}/omp`, env: process.env, cwd }),
+      agentDir: undefined,
+      version: Effect.undefined,
+      listExtensions: () => Effect.die("unused"),
+      loginProviders: Effect.succeed([]),
+      publishUsage: Effect.succeed,
+      reprobe: Effect.void,
+    });
+    const calls = fileSystem
+      .readFileString(`${cwd}/calls`)
+      .pipe(Effect.map((text) => text.trim().split("\n")));
+    return { control, calls, hold: fileSystem.writeFileString(`${cwd}/held`, "") };
+  });
+
+  it.live("asks the provider again only for a user's refresh, and once for a shared host", () =>
+    Effect.gen(function* () {
+      const { control, calls } = yield* setup;
+      yield* control.refreshUsage();
+      expect(yield* calls).toEqual(["usage --json"]);
+
+      const refreshed = yield* control.refreshUsage({ fresh: true, provider: "anthropic" });
+      expect(refreshed.unread).toEqual([]);
+      expect((yield* calls).slice(1)).toEqual([
+        "usage --json",
+        "usage invalidate --provider=anthropic",
+        "usage --json",
+      ]);
+
+      yield* control.refreshUsage({ fresh: true, provider: "anthropic" });
+      expect((yield* calls).slice(4)).toEqual(["usage --json"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("names the accounts a rate limit kept from being read, and accepts a variant's id", () =>
+    Effect.gen(function* () {
+      const { control, calls, hold } = yield* setup;
+      yield* hold;
+      const refreshed = yield* control.refreshUsage({ fresh: true, provider: "claude-device" });
+      expect(refreshed.unread).toEqual([7]);
+      expect(yield* calls).toContain("usage invalidate");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
 
 describe("omp settings", () => {
   const meta = parseOmpSettingsText(TEXT);

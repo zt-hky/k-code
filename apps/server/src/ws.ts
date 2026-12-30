@@ -4587,8 +4587,8 @@ const layerWsRpc = (
             ),
           [WS_METHODS.ompControlListModels]: (input) =>
             ompControl(input.instanceId).pipe(Effect.flatMap((control) => control.listModels)),
-          [WS_METHODS.ompControlRefreshUsage]: (input) =>
-            ompControl(input.instanceId).pipe(Effect.flatMap((control) => control.refreshUsage)),
+          [WS_METHODS.ompControlRefreshUsage]: ({ instanceId, ...input }) =>
+            ompControl(instanceId).pipe(Effect.flatMap((control) => control.refreshUsage(input))),
           [WS_METHODS.ompControlRecheckAccounts]: (input) =>
             ompControl(input.instanceId).pipe(
               Effect.flatMap((control) => control.recheckAccounts(input.credentialId)),

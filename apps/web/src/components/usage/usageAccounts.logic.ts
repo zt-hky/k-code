@@ -18,12 +18,24 @@ import {
 
 type Driver = ServerProvider["driver"];
 
-export type AccountStatus = "healthy" | "near" | "exhausted" | "signIn" | "blocked" | "noData";
+export type AccountStatus =
+  | "healthy"
+  | "near"
+  | "exhausted"
+  | "outdated"
+  | "signIn"
+  | "blocked"
+  | "noData";
 export type AccountSort = "attention" | "name" | "reset";
 /** Why an account without bars has none; `none` when it simply reported no windows. */
 type NoDataReason = "needsAccess" | "unsupported" | "probeFailed" | "none";
 
 const NEAR_LIMIT_PERCENT = 15;
+/**
+ * Oh My Pi reads limits every few minutes but keeps serving an account's last reading for a day
+ * when it can no longer read them, so an older one may not describe the account anymore.
+ */
+const OUTDATED_AFTER_MS = 30 * 60_000;
 
 export interface AccountMachineInput {
   readonly environmentId: EnvironmentId;
@@ -417,19 +429,21 @@ function noDataReason(limits: ServerProviderUsageLimits | undefined): NoDataReas
 function statusOf(
   access: ServerProviderAccountAccess | undefined,
   signedOut: boolean,
+  outdated: boolean,
   windows: readonly WindowView[],
 ): AccountStatus {
   if (access?.state === "org_rejected") return "blocked";
   if (access?.state === "sign_in_needed" || signedOut) return "signIn";
   const current = windows.filter((window) => !window.stale);
   if (access?.state === "no_usage" || current.length === 0) return "noData";
+  if (outdated) return "outdated";
   const worst = Math.min(...current.filter((w) => !w.overage).map((w) => w.remaining), 100);
   if (worst === 0) return "exhausted";
   return worst <= NEAR_LIMIT_PERCENT ? "near" : "healthy";
 }
 
 export const isDimmed = (status: AccountStatus) =>
-  status === "signIn" || status === "blocked" || status === "noData";
+  status === "signIn" || status === "blocked" || status === "noData" || status === "outdated";
 export const needsAttention = (status: AccountStatus) =>
   status === "exhausted" || status === "near" || status === "signIn" || status === "blocked";
 
@@ -482,7 +496,8 @@ function mergeBucket(key: string, bucket: readonly Reading[], now: number): Mana
   const windows = windowViews(barsFrom.limits, now);
   const access = freshest.access ?? bucket.find((reading) => reading.access)?.access;
   const signedOut = bucket.every((reading) => reading.signedOut);
-  const status = statusOf(access, signedOut, windows);
+  const outdated = barsFrom.providerId !== undefined && now - checked(barsFrom) > OUTDATED_AFTER_MS;
+  const status = statusOf(access, signedOut, outdated, windows);
   const email = pick((reading) => reading.email);
   const credits = withCredits?.limits?.resetCredits;
   const resets = windows.flatMap((window) =>
@@ -534,9 +549,10 @@ const STATUS_RANK: Record<AccountStatus, number> = {
   exhausted: 0,
   near: 1,
   healthy: 2,
-  blocked: 3,
-  signIn: 4,
-  noData: 5,
+  outdated: 3,
+  blocked: 4,
+  signIn: 5,
+  noData: 6,
 };
 
 function compareAccounts(sort: AccountSort) {

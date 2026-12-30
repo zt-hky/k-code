@@ -181,9 +181,20 @@ export const OmpControlListModelsResult = Schema.Struct({
 });
 export type OmpControlListModelsResult = typeof OmpControlListModelsResult.Type;
 
-/** Reads every account's limits now, without a session, and publishes them on the provider. */
+export const OmpControlRefreshUsageInput = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  // A user's refresh: omp asks the providers again instead of answering from its own cache.
+  fresh: Schema.optionalKey(Schema.Boolean),
+  // With `fresh`, the one model provider (omp's id, such as `anthropic`) to ask again.
+  provider: Schema.optionalKey(OmpControlName),
+});
+export type OmpControlRefreshUsageInput = typeof OmpControlRefreshUsageInput.Type;
+
+/** Reads every account's limits, without a session, and publishes them on the provider. */
 export const OmpControlRefreshUsageResult = Schema.Struct({
   accounts: Schema.Array(ServerProviderUsageAccount).check(Schema.isMaxLength(256)),
+  // Credential ids a `fresh` read got no new limits for, as while the provider limits these reads.
+  unread: Schema.optionalKey(Schema.Array(NonNegativeInt).check(Schema.isMaxLength(256))),
 });
 export type OmpControlRefreshUsageResult = typeof OmpControlRefreshUsageResult.Type;
 

@@ -2,7 +2,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
-import { ompUsageToAccounts, withCredentialIds } from "./usageAccounts.ts";
+import {
+  keepKnownUsage,
+  ompUsageToAccounts,
+  unreadSince,
+  withCredentialIds,
+} from "./usageAccounts.ts";
 
 const fallback = ProviderDriverKind.make("acpRegistry");
 const now = DateTime.makeUnsafe("2026-10-27T12:00:00.000Z");
@@ -180,6 +185,72 @@ describe("accounts without a usable report", () => {
     expect(
       ompUsageToAccounts({ reports: [teamReport("z@example.test", "z", "Z")] }, fallback, now)[0],
     ).not.toHaveProperty("access");
+  });
+});
+
+describe("accounts whose usage read was refused", () => {
+  const read = (extra: object) =>
+    ompUsageToAccounts(
+      {
+        reports: [],
+        accountsWithoutUsage: [
+          { provider: "anthropic", type: "oauth", email: "a@example.test", ...extra },
+        ],
+      },
+      fallback,
+      now,
+    ).map((account) => ({ ...account, credentialId: 7 }));
+  const nowMs = DateTime.toEpochMillis(now);
+  const keep = (previous: typeof unread, next: typeof unread) =>
+    keepKnownUsage(previous, next, nowMs);
+  const refused = read({ usageAuthRejected: 403 });
+  const unread = read({});
+
+  it("tells a removed Claude seat from a sign-in that must be renewed", () => {
+    expect(refused[0]?.access?.state).toBe("org_rejected");
+    expect(read({ usageAuthRejected: 401 })[0]?.access?.state).toBe("sign_in_needed");
+    expect(read({ provider: "zai", usageAuthRejected: 403 })[0]?.access?.state).toBe(
+      "sign_in_needed",
+    );
+  });
+
+  it("keeps the refusal while omp cannot ask again, for the same sign-in only", () => {
+    expect(keep(refused, unread)[0]?.access?.state).toBe("org_rejected");
+    const newSignIn = unread.map((account) => ({ ...account, credentialId: 8 }));
+    expect(keep(refused, newSignIn)).toEqual(newSignIn);
+    const { access: _access, ...answered } = unread[0]!;
+    expect(keep(refused, [answered as (typeof unread)[number]])).toEqual([answered]);
+  });
+
+  it("does not bring back a block omp lifted", () => {
+    const blocked = refused.map((account) => ({
+      ...account,
+      access: { state: "org_rejected" as const, retryAt: "2026-11-03T15:45:09.389Z" },
+    }));
+    expect(keep(blocked, unread)).toEqual(unread);
+  });
+
+  it("keeps a reading a failed refresh dropped, with its age, for a day", () => {
+    const at = (hoursAgo: number) =>
+      ompUsageToAccounts(
+        {
+          reports: [
+            {
+              ...teamReport("a@example.test", "org-a", "Team A"),
+              fetchedAt: nowMs - hoursAgo * 3_600_000,
+            },
+          ],
+        },
+        fallback,
+        now,
+      ) as typeof unread;
+    const kept = keep(at(1), unread);
+    expect(kept).toEqual(at(1));
+    expect(keep(at(25), unread)).toEqual(unread);
+    // It still counts as not read by the refresh that failed.
+    expect(unreadSince(kept, "anthropic", nowMs - 20_000)).toEqual([7]);
+    expect(unreadSince(at(0), "anthropic", nowMs - 20_000)).toEqual([]);
+    expect(unreadSince(refused, undefined, nowMs)).toEqual([]);
   });
 });
 

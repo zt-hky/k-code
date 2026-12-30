@@ -96,6 +96,7 @@ const STATUS = {
   healthy: { label: msg("Healthy"), icon: CheckCircle2Icon, variant: "success" },
   near: { label: msg("Near limit"), icon: AlertTriangleIcon, variant: "warning" },
   exhausted: { label: msg("Limit reached"), icon: BanIcon, variant: "error" },
+  outdated: { label: msg("Outdated"), icon: ClockIcon, variant: "outline" },
   blocked: { label: msg("No seat"), icon: UserXIcon, variant: "error" },
   signIn: { label: msg("Sign in again"), icon: KeyRoundIcon, variant: "warning" },
   noData: { label: msg("No data"), icon: CircleDashedIcon, variant: "outline" },
@@ -277,6 +278,8 @@ function StatusBadge({ account, now }: { readonly account: ManagedAccount; reado
         return gt`Every window you can use is spent until it resets.`;
       case "near":
         return gt`Less than a sixth of a window is left.`;
+      case "outdated":
+        return gt`Oh My Pi could not refresh these limits, so they may be wrong. The account may have lost its seat, or the provider is restricting how often limits are read.`;
       case "noData":
         if (account.reason === "needsAccess")
           return gt`Allow usage access to show this agent's limits.`;
@@ -473,31 +476,67 @@ function MachineChips({ machines }: { readonly machines: readonly MachineRef[] }
 }
 
 function useRefreshMachines(afterRefresh: () => void) {
+  const gt = useGT();
   const refreshOmp = useAtomCommand(serverEnvironment.refreshOmpUsage, { reportFailure: false });
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
   return async (machines: readonly MachineRef[]) => {
-    const seen = new Set<string>();
-    await Promise.all(
-      machines.map((machine) => {
-        const omp = machine.instanceId !== null && machine.providerId !== null;
-        const key = omp
-          ? targetKey(machine.environmentId, machine.instanceId!)
-          : machine.environmentId;
-        if (seen.has(key)) return undefined;
-        seen.add(key);
-        return omp
-          ? refreshOmp({
-              environmentId: machine.environmentId,
-              input: { instanceId: machine.instanceId! },
-            })
-          : refreshProviders({
-              environmentId: machine.environmentId,
-              input: { limitsOnly: true, fresh: true },
-            });
+    const ompTargets = new Map<
+      string,
+      { machine: MachineRef; provider: string; credentialIds: Set<number> }
+    >();
+    const others = new Set<EnvironmentId>();
+    for (const machine of machines) {
+      if (machine.instanceId === null || machine.providerId === null) {
+        others.add(machine.environmentId);
+        continue;
+      }
+      const key = `${targetKey(machine.environmentId, machine.instanceId)}\0${machine.providerId}`;
+      const target = ompTargets.get(key) ?? {
+        machine,
+        provider: machine.providerId,
+        credentialIds: new Set<number>(),
+      };
+      if (machine.credentialId !== null) target.credentialIds.add(machine.credentialId);
+      ompTargets.set(key, target);
+    }
+    let failed = false;
+    let unread = 0;
+    const refreshOmpTargets = async () => {
+      // One at a time: machines can share one omp host, and the next then takes its new reading
+      // instead of asking the provider again.
+      for (const { machine, provider, credentialIds } of ompTargets.values()) {
+        const result = await refreshOmp({
+          environmentId: machine.environmentId,
+          input: { instanceId: machine.instanceId!, provider, fresh: true },
+        });
+        if (result._tag !== "Success") failed = true;
+        else {
+          const missed = result.value.unread?.filter((id) => credentialIds.has(id)).length ?? 0;
+          unread = Math.max(unread, missed);
+        }
+      }
+    };
+    await Promise.all([
+      refreshOmpTargets(),
+      ...[...others].map(async (environmentId) => {
+        const result = await refreshProviders({
+          environmentId,
+          input: { limitsOnly: true, fresh: true },
+        });
+        if (result._tag !== "Success") failed = true;
       }),
-    );
+    ]);
+    if (failed) {
+      toastManager.add({ type: "error", title: gt`Could not refresh every machine` });
+    } else if (unread > 0) {
+      toastManager.add({
+        type: "warning",
+        title: gt`Some limits could not be read again`,
+        description: gt`The provider may be restricting how often limits are read. Earlier readings stay until it answers.`,
+      });
+    }
     afterRefresh();
   };
 }

@@ -277,24 +277,33 @@ export function UsagePage() {
   };
   const refreshLimits = (automatic = false) =>
     // Settled so the timestamp still advances when a refresh throws.
-    settlePromise(() =>
-      Promise.all(
-        Array.from(presentations, ([environmentId, presentation]) => {
-          if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(environmentId)) return;
-          if (presentation.connection.phase === "connected" && presentation.serverConfig !== null) {
-            return refreshUsageLimits(
-              environmentId,
+    settlePromise(async () => {
+      const refreshes = Array.from(presentations).flatMap(([environmentId, presentation]) =>
+        (selectedEnvironmentIds === null || selectedEnvironmentIds.has(environmentId)) &&
+        presentation.connection.phase === "connected" &&
+        presentation.serverConfig !== null
+          ? [
               () =>
-                refreshProviders({
+                refreshUsageLimits(
                   environmentId,
-                  input: { limitsOnly: true, fresh: !automatic },
-                }),
-              automatic,
-            );
-          }
-        }),
-      ),
-    ).then((result) => {
+                  () =>
+                    refreshProviders({
+                      environmentId,
+                      input: { limitsOnly: true, fresh: !automatic },
+                    }),
+                  automatic,
+                ),
+            ]
+          : [],
+      );
+      if (automatic) {
+        await Promise.all(refreshes.map((refresh) => refresh()));
+        return;
+      }
+      // One at a time: machines can share one Oh My Pi host, and the next then takes its new
+      // reading instead of asking the provider for every account again.
+      for (const refresh of refreshes) await refresh();
+    }).then((result) => {
       setLimitsNow(Date.now());
       if (!AsyncResult.isSuccess(result)) throw Cause.squash(result.cause);
     });
