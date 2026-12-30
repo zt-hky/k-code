@@ -97,6 +97,48 @@ Access cookie on cross-site requests, and the mobile app has no Access sign-in
 yet. Pair them over the LAN or Tailscale instead, or open the web app at the
 Access URL itself.
 
+### Single sign-on (SSO)
+
+Let browsers sign in with Google or any OpenID Connect provider. The sign-in page then shows one
+button per provider next to the pairing token field; pairing codes keep working.
+
+Create `~/.t3/userdata/secrets/sso.json` on the host, then restart the server:
+
+```json
+{
+  "providers": [
+    {
+      "type": "google",
+      "clientFile": "google-client.json",
+      "allowedEmails": ["you@gmail.com"]
+    },
+    {
+      "type": "oidc",
+      "id": "work",
+      "label": "Work account",
+      "issuer": "https://id.example.com",
+      "clientId": "…",
+      "clientSecret": "…",
+      "allowedEmails": ["you@example.com"]
+    }
+  ]
+}
+```
+
+- **Google**: create an OAuth client of type **Web application**, download its JSON file, and put it
+  in the same folder. Change its button with `label`.
+- **Redirect URI**: register `https://<your domain>/api/auth/sso/<id>/callback` with the provider,
+  once for each domain you open K-code at. The id of the Google provider is `google`.
+- Only the listed emails can sign in, and the provider must report the email as verified. A signed-in
+  browser gets the same access as a paired one.
+- Keep both files readable by your user only (`chmod 600`). If a file is wrong, the server log says
+  why and only pairing codes work.
+- Removing an email stops new sign-ins. End its current sessions under **Settings → Sharing &
+  access**.
+
+SSO signs in the web app. Connect the desktop and mobile apps with a pairing link, which you can
+create in **Settings → Sharing & access** after signing in.
+
 ### Machines that are often offline
 
 K-code learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.

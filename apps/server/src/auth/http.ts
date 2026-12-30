@@ -46,6 +46,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as CloudflareAccess from "./CloudflareAccess.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as Sso from "./Sso.ts";
 import { traceAuthenticatedRelayRequest, traceRelayRequest } from "../cloud/traceRelayRequest.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
@@ -226,7 +227,7 @@ export const failEnvironmentInternal =
   });
 
 // Plaintext LAN servers still need the cookie; TLS arrives through a proxy that sets X-Forwarded-Proto.
-const sessionCookieOptions = (request: HttpServerRequest.HttpServerRequest) => ({
+export const sessionCookieOptions = (request: HttpServerRequest.HttpServerRequest) => ({
   httpOnly: true,
   path: "/",
   sameSite: "lax" as const,
@@ -304,6 +305,10 @@ export const layer = HttpApiBuilder.group(
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
     const cloudflareAccess = yield* Effect.serviceOption(CloudflareAccess.CloudflareAccess);
+    const ssoProviders = Option.match(yield* Effect.serviceOption(Sso.Sso), {
+      onNone: () => [],
+      onSome: (sso) => sso.providers,
+    });
 
     return handlers
       .handle(
@@ -353,7 +358,9 @@ export const layer = HttpApiBuilder.group(
                 return { ...issued.response, auth: result.auth };
               }
             }
-            return result;
+            return result.authenticated || ssoProviders.length === 0
+              ? result
+              : { ...result, auth: { ...result.auth, ssoProviders } };
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
             failEnvironmentInternal("internal_error", error),

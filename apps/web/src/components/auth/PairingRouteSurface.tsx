@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@t3tools/contracts/auth";
+import { type AuthSessionState, SSO_ROUTE_PREFIX } from "@t3tools/contracts/auth";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
@@ -44,7 +44,10 @@ export function PairingRouteSurface({
   const messages = useMessages();
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
   const [credential, setCredential] = useState(autoPairToken ?? "");
-  const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
+  const [errorMessage, setErrorMessage] = useState(
+    () => initialErrorMessage ?? ssoErrorFromUrl(messages) ?? "",
+  );
+  const ssoProviders = auth.ssoProviders ?? [];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
 
@@ -92,9 +95,31 @@ export function PairingRouteSurface({
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
-        description={describeAuthGate(auth.bootstrapMethods, messages)}
+        title={
+          ssoProviders.length > 0 ? gt`Sign in to this environment` : gt`Pair with this environment`
+        }
+        description={
+          ssoProviders.length > 0
+            ? gt`Use a sign-in provider or a one-time pairing token.`
+            : describeAuthGate(auth.bootstrapMethods, messages)
+        }
       />
+
+      {ssoProviders.length > 0 ? (
+        <div className="mt-6 flex flex-col gap-2">
+          {ssoProviders.map((provider) => (
+            <Button
+              key={provider.id}
+              render={<a href={`${SSO_ROUTE_PREFIX}/${provider.id}`} />}
+              variant="outline"
+            >
+              <T>
+                Continue with <Var>{provider.label}</Var>
+              </T>
+            </Button>
+          ))}
+        </div>
+      ) : null}
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <div className="space-y-2">
@@ -304,6 +329,17 @@ function errorMessageFromUnknown(error: unknown, m: M): string {
   }
 
   return m(msg("Authentication failed."));
+}
+
+function ssoErrorFromUrl(m: M): string | null {
+  switch (new URLSearchParams(window.location.search).get("sso_error")) {
+    case "denied":
+      return m(msg("This account is not allowed to sign in to this environment."));
+    case "failed":
+      return m(msg("Sign-in did not finish. Try again or use a pairing token."));
+    default:
+      return null;
+  }
 }
 
 function describeAuthGate(

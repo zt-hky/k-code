@@ -183,6 +183,15 @@ export const AuthAccessTokenType = "urn:ietf:params:oauth:token-type:access_toke
 export const AuthEnvironmentBootstrapTokenType =
   "urn:t3:params:oauth:token-type:environment-bootstrap" as const;
 
+/** `GET <prefix>/<provider id>` starts a browser sign-in. */
+export const SSO_ROUTE_PREFIX = "/api/auth/sso";
+
+export const ServerAuthSsoProvider = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  label: TrimmedNonEmptyString,
+});
+export type ServerAuthSsoProvider = typeof ServerAuthSsoProvider.Type;
+
 export const ServerAuthDescriptor = Schema.Struct({
   policy: ServerAuthPolicy,
   bootstrapMethods: Schema.Array(ServerAuthBootstrapMethod),
@@ -190,6 +199,8 @@ export const ServerAuthDescriptor = Schema.Struct({
   sessionCookieName: TrimmedNonEmptyString,
   /** Older servers omit this and authorize self-updates with orchestration:operate. */
   serverUpdateScope: Schema.optionalKey(Schema.Literal(AuthEnvironmentMaintainScope)),
+  /** Sent by the session endpoint when the host has SSO providers set up. */
+  ssoProviders: Schema.optionalKey(Schema.Array(ServerAuthSsoProvider)),
 });
 export type ServerAuthDescriptor = typeof ServerAuthDescriptor.Type;
 

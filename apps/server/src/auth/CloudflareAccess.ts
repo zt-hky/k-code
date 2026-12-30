@@ -1,23 +1,18 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto cannot verify RS256 with a JWK.
-import * as NodeCrypto from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+
+import { makeRemoteRs256Keys, type Rs256Keys, verifyRs256 } from "./rs256Keys.ts";
 
 /** Cloudflare adds this header to every request it lets through an Access application. */
 export const CLOUDFLARE_ACCESS_JWT_HEADER = "cf-access-jwt-assertion";
 const CLOCK_SKEW_SECONDS = 60;
-const KEYS_MAX_AGE_MS = 60 * 60 * 1_000;
-const KEYS_MIN_REFRESH_MS = 60 * 1_000;
 
 export interface CloudflareAccessSettings {
   /** Zero Trust team domain, for example `example.cloudflareaccess.com`. */
@@ -32,19 +27,6 @@ export interface CloudflareAccessIdentity {
   readonly email: string;
 }
 
-const JsonWebKey = Schema.Struct({
-  kid: Schema.String,
-  kty: Schema.Literal("RSA"),
-  n: Schema.String,
-  e: Schema.String,
-});
-const decodeKeySet = Schema.decodeUnknownEffect(
-  Schema.Struct({ keys: Schema.Array(Schema.Unknown) }),
-);
-const decodeKey = Schema.decodeUnknownOption(JsonWebKey);
-const decodeHeader = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ alg: Schema.Literal("RS256"), kid: Schema.String })),
-);
 const decodeClaims = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -86,23 +68,12 @@ export function parseCloudflareAccessSettings(input: {
 export function verifyCloudflareAccessToken(
   token: string,
   settings: CloudflareAccessSettings,
-  keys: ReadonlyMap<string, NodeCrypto.KeyObject>,
+  keys: Rs256Keys,
   nowSeconds: number,
 ): CloudflareAccessIdentity | { readonly missingKeyId: string } | undefined {
-  const [encodedHeader, encodedClaims, encodedSignature, ...rest] = token.split(".");
-  if (!encodedHeader || !encodedClaims || !encodedSignature || rest.length > 0) return undefined;
-  const header = decodeHeader(Buffer.from(encodedHeader, "base64url").toString("utf8"));
-  if (Option.isNone(header)) return undefined;
-  const key = keys.get(header.value.kid);
-  if (key === undefined) return { missingKeyId: header.value.kid };
-  const signed = NodeCrypto.verify(
-    "RSA-SHA256",
-    Buffer.from(`${encodedHeader}.${encodedClaims}`),
-    key,
-    Buffer.from(encodedSignature, "base64url"),
-  );
-  if (!signed) return undefined;
-  const claims = decodeClaims(Buffer.from(encodedClaims, "base64url").toString("utf8"));
+  const verified = verifyRs256(token, keys);
+  if (verified === undefined || "missingKeyId" in verified) return verified;
+  const claims = decodeClaims(verified.claims);
   if (Option.isNone(claims)) return undefined;
   const audiences = typeof claims.value.aud === "string" ? [claims.value.aud] : claims.value.aud;
   const email = claims.value.email.trim().toLowerCase();
@@ -129,60 +100,18 @@ export const make = Effect.fn("CloudflareAccess.make")(function* (
   settings: CloudflareAccessSettings,
 ) {
   const httpClient = yield* HttpClient.HttpClient;
-  const keysRef = yield* Ref.make<{
-    readonly keys: ReadonlyMap<string, NodeCrypto.KeyObject>;
-    readonly fetchedAt: number;
-  }>({ keys: new Map(), fetchedAt: Number.NEGATIVE_INFINITY });
-
-  const refreshKeys = Effect.fn("CloudflareAccess.refreshKeys")(function* () {
-    const response = yield* httpClient
-      .execute(HttpClientRequest.get(`https://${settings.teamDomain}/cdn-cgi/access/certs`))
-      .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk), Effect.timeout("10 seconds"));
-    const keySet = yield* response.json.pipe(Effect.flatMap(decodeKeySet));
-    const keys = new Map<string, NodeCrypto.KeyObject>();
-    for (const candidate of keySet.keys) {
-      const key = decodeKey(candidate);
-      if (Option.isSome(key)) {
-        keys.set(
-          key.value.kid,
-          NodeCrypto.createPublicKey({
-            key: { kty: "RSA", n: key.value.n, e: key.value.e },
-            format: "jwk",
-          }),
-        );
-      }
-    }
-    const fetchedAt = yield* Clock.currentTimeMillis;
-    yield* Ref.set(keysRef, { keys, fetchedAt });
-    return keys;
-  });
-
-  const keysFor = Effect.fn("CloudflareAccess.keysFor")(function* (missingKeyId?: string) {
-    const current = yield* Ref.get(keysRef);
-    const now = yield* Clock.currentTimeMillis;
-    const stale = now - current.fetchedAt > KEYS_MAX_AGE_MS;
-    const rotated =
-      missingKeyId !== undefined &&
-      !current.keys.has(missingKeyId) &&
-      now - current.fetchedAt > KEYS_MIN_REFRESH_MS;
-    return stale || rotated ? yield* refreshKeys() : current.keys;
-  });
+  const verifyWithKeys = yield* makeRemoteRs256Keys(httpClient);
+  const certsUrl = `https://${settings.teamDomain}/cdn-cgi/access/certs`;
 
   const identify: CloudflareAccess["Service"]["identify"] = Effect.fn("CloudflareAccess.identify")(
     function* (request) {
       const token = request.headers[CLOUDFLARE_ACCESS_JWT_HEADER];
       if (token === undefined || token.length === 0) return Option.none();
       const nowSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1_000);
-      let result = verifyCloudflareAccessToken(token, settings, yield* keysFor(), nowSeconds);
-      if (result !== undefined && "missingKeyId" in result) {
-        result = verifyCloudflareAccessToken(
-          token,
-          settings,
-          yield* keysFor(result.missingKeyId),
-          nowSeconds,
-        );
-      }
-      if (result === undefined || "missingKeyId" in result) {
+      const result = yield* verifyWithKeys(certsUrl, (keys) =>
+        verifyCloudflareAccessToken(token, settings, keys, nowSeconds),
+      );
+      if (result === undefined) {
         yield* Effect.logWarning("rejected Cloudflare Access token");
         return Option.none();
       }
