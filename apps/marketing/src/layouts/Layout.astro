@@ -16,6 +16,15 @@ const {
   path = Astro.url.pathname,
   section = "home",
 } = Astro.props;
+const menu = [
+  ["/#features", "Features"],
+  ["/#answers", "Interactive pages"],
+  ["/#accounts", "Accounts"],
+  ["/#oh-my-pi", "Oh My Pi"],
+  ["/docs/introduction/", "Docs"],
+  ["/docs/changelog/", "Changelog"],
+  [GITHUB_URL, "GitHub"],
+] as const;
 const canonical = new URL(path, SITE_URL).toString();
 const card = `${SITE_URL}/card.jpg`;
 ---
@@ -55,11 +64,17 @@ const card = `${SITE_URL}/card.jpg`;
         </a>
         <nav aria-label="Main">
           <a class="wide" href="/#features">Features</a>
-          <a href="/docs/introduction/" aria-current={section === "docs" ? "page" : undefined}>Docs</a>
+          <a class="wide" href="/docs/introduction/" aria-current={section === "docs" ? "page" : undefined}>Docs</a>
           <a class="wide" href="/docs/changelog/">Changelog</a>
           <a class="wide" href={GITHUB_URL}>GitHub</a>
           <a class="btn btn-sun btn-small" href="/#download">Download</a>
         </nav>
+        <details class="menu" id="menu">
+          <summary aria-label="Menu"><i></i></summary>
+          <nav aria-label="Menu">
+            {menu.map(([href, name]) => <a href={href}>{name}</a>)}
+          </nav>
+        </details>
       </div>
     </header>
     <slot />
@@ -87,6 +102,17 @@ const card = `${SITE_URL}/card.jpg`;
 </html>
 
 <script>
+  const menu = document.getElementById("menu") as HTMLDetailsElement;
+  document.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (!menu.contains(target) || target.closest("a")) menu.open = false;
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    menu.open = false;
+    menu.querySelector("summary")!.focus();
+  });
+
   document.addEventListener("click", async (e) => {
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-copy]");
     if (!button) return;

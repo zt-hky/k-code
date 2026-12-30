@@ -15,8 +15,10 @@ const groups = [...new Set(DOCS.map((d) => d.group))].filter(
   <div class="wrap index-grid">
     {
       groups.map((g) => (
-        <div>
-          <h3>{g}</h3>
+        <details class="fold" open>
+          <summary>
+            <h3>{g}</h3>
+          </summary>
           <ul role="list">
             {DOCS.filter((d) => d.group === g).map((d) => (
               <li>
@@ -24,7 +26,7 @@ const groups = [...new Set(DOCS.map((d) => d.group))].filter(
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))
     }
   </div>

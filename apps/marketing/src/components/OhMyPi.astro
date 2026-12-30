@@ -43,7 +43,7 @@ const facts = [
       {
         windows.map((w, i) => (
           <div data-pane={w.id} class:list={{ on: i === 0 }}>
-            <Shot name={`omp-${w.id}`} alt={w.alt} sizes="(min-width: 60rem) 52rem, 94vw" />
+            <Shot name={`omp-${w.id}`} phone={`phone-omp-${w.id}`} alt={w.alt} sizes="(min-width: 60rem) 52rem, 94vw" />
           </div>
         ))
       }

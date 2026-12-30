@@ -56,7 +56,28 @@ const latest = await fetchLatestRelease();
     primary.href = `${primary.dataset.base}${files[system]}`;
     primary.textContent = `Download for ${label}`;
     document.querySelector(`[data-system="${system}"]`)?.classList.add("yours");
+  } else if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    // A phone cannot install it, but it can pass the page on to a computer that can.
+    primary.textContent = "Send it to your computer";
+    primary.addEventListener("click", (e) => {
+      e.preventDefault();
+      navigator.share({ title: document.title, url: `${location.origin}/#download` }).catch(() => {
+        // Closing the share sheet rejects too, and needs nothing from the page.
+      });
+    });
   }
+
+  // Lists that fold on phones. On wider screens they are always open and only look like headings.
+  const phone = matchMedia("(max-width: 44rem)");
+  const folds = [...document.querySelectorAll<HTMLDetailsElement>(".fold")];
+  const fold = () => {
+    for (const f of folds) {
+      f.open = !phone.matches;
+      f.querySelector("summary")!.tabIndex = phone.matches ? 0 : -1;
+    }
+  };
+  phone.addEventListener("change", fold);
+  fold();
 
   // The newest GitHub release wins over the build-time one, so the page never offers an old version.
   fetch("https://api.github.com/repos/zt-hky/k-code/releases/latest", {

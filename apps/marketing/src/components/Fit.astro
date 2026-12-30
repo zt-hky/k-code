@@ -64,8 +64,8 @@ const half = "(min-width: 60rem) 38rem, 94vw";
         or ask an agent to make you a new one. <a href="/docs/features/settings/">About themes</a>
       </p>
       <div class="window compare" style="--at:52%">
-        <Shot name="thread" alt="K-code in its dark theme" sizes={half} />
-        <div class="compare-top"><Shot name="light" alt="The same thread in the light theme" sizes={half} /></div>
+        <Shot name="thread" phone="phone-dark" alt="K-code in its dark theme" sizes={half} />
+        <div class="compare-top"><Shot name="light" phone="phone-light" alt="The same thread in the light theme" sizes={half} /></div>
         <input
           type="range"
           min="0"
@@ -94,7 +94,12 @@ const half = "(min-width: 60rem) 38rem, 94vw";
         {
           styles.map((s, i) => (
             <div data-pane={s} class:list={{ on: i === 0 }}>
-              <Shot name={`reply-${s.toLowerCase()}`} alt={`One agent reply in the ${s} style`} sizes={half} />
+              <Shot
+                name={`reply-${s.toLowerCase()}`}
+                phone={`phone-reply-${s.toLowerCase()}`}
+                alt={`One agent reply in the ${s} style`}
+                sizes={half}
+              />
             </div>
           ))
         }
@@ -111,7 +116,12 @@ const half = "(min-width: 60rem) 38rem, 94vw";
       for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.pick === id));
       for (const p of panes) p.classList.toggle("on", p.dataset.pane === id);
     };
-    for (const b of buttons) b.addEventListener("click", () => pick(b.dataset.pick!));
+    for (const b of buttons)
+      b.addEventListener("click", () => {
+        pick(b.dataset.pick!);
+        // On phones the buttons are a strip to swipe; this brings the next ones into view.
+        b.parentElement!.scrollTo({ left: b.offsetLeft - b.parentElement!.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" });
+      });
     if (root.dataset.switcher !== "layouts") continue;
     // The number keys belong to the layouts, and only while they are on screen.
     let visible = false;

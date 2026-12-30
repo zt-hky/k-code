@@ -1,12 +1,17 @@
 ---
 import Shot from "./Shot.astro";
 
-/** One screenshot, five camera positions: `cam` is the point to centre (0 to 1) and the zoom. */
+/**
+ * One screenshot, five camera positions: `cam` is the point to centre (0 to 1) and the zoom.
+ * Phones get `phone` instead, a screen of the app's phone layout, held at its top or bottom edge.
+ */
 const steps = [
   {
     title: "Follow one turn",
     body: "Someone asked for storm surge in a tide forecast. Scroll to see what happens in K-code from there. (The project is a sample; the app is real.)",
     cam: [0.5, 0, 1],
+    phone: "phone-dark",
+    edge: "top",
     look: "idle",
     say: "",
   },
@@ -14,6 +19,8 @@ const steps = [
     title: "Ask",
     body: "Say what you want in plain words. Pick the agent, the model and how hard it should think, or pick Auto and let K-code choose the model for each message.",
     cam: [0.4, 0.87, 2.1],
+    phone: "phone-ask",
+    edge: "bottom",
     look: "think",
     say: "which model fits?",
   },
@@ -21,6 +28,8 @@ const steps = [
     title: "Watch",
     body: "Every step shows how long it took and how many lines it changed. Open one to read the full command, its output or the thinking behind it.",
     cam: [0.4, 0.2, 2.1],
+    phone: "phone-steps",
+    edge: "top",
     look: "run",
     say: "running the tests",
   },
@@ -28,6 +37,8 @@ const steps = [
     title: "Review",
     body: "The diff is right beside the answer. Comment on a line, and your note goes to the agent with the next message.",
     cam: [0.815, 0.36, 2],
+    phone: "phone-diff",
+    edge: "top",
     look: "edit",
     say: "+42 −3",
   },
@@ -35,6 +46,8 @@ const steps = [
     title: "Move on",
     body: "The other threads kept working in the meantime. The list says which are busy, which are done, and which one is waiting for your answer.",
     cam: [0.13, 0.42, 2.4],
+    phone: "mobile-list",
+    edge: "top",
     look: "needsYou",
     say: "this one needs you",
   },
@@ -51,6 +64,13 @@ const steps = [
           sizes="(min-width: 60rem) 150vw, 280vw"
         />
       </div>
+      {
+        steps.map((s, i) => (
+          <div class:list={["turn-phone", s.edge, { on: i === 0 }]}>
+            <Shot name={s.phone} alt={`${s.title}, in the phone layout`} sizes="94vw" />
+          </div>
+        ))
+      }
     </div>
     <ol class="turn-steps" role="list">
       {
@@ -73,13 +93,16 @@ const steps = [
   const view = section.querySelector<HTMLElement>(".turn-view")!;
   const camera = document.getElementById("camera")!;
   const steps = [...section.querySelectorAll<HTMLElement>("li")];
+  const phones = [...section.querySelectorAll<HTMLElement>(".turn-phone")];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tall = matchMedia("(min-height: 30rem)");
   let current = -1;
 
   const aim = (i: number, instant = false) => {
+    // Phones show the phone screens, and the camera is not displayed.
+    if (!camera.offsetHeight) return;
     const [x, y, z] = JSON.parse(steps[i]!.dataset.cam!) as [number, number, number];
-    // Phones look closer, or the text in the shot is too small to read.
-    const scale = Math.max(view.clientHeight / camera.offsetHeight, z === 1 ? 1 : z * (innerWidth < 700 ? 1.6 : 1));
+    const scale = Math.max(view.clientHeight / camera.offsetHeight, z);
     const width = camera.offsetWidth * scale;
     const height = camera.offsetHeight * scale;
     gsap.to(camera, {
@@ -95,19 +118,22 @@ const steps = [
   const update = () => {
     const box = section.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) return;
-    const progress = -box.top / (box.height - innerHeight);
+    const progress = tall.matches ? -box.top / (box.height - innerHeight) : 0;
     const i = Math.max(0, Math.min(steps.length - 1, Math.floor(progress * steps.length)));
     if (i === current) return;
     const first = current < 0;
     current = i;
     const { look, say } = steps[i]!.dataset;
-    steps.forEach((s, k) => s.classList.toggle("on", k === i));
+    for (const list of [steps, phones]) list.forEach((s, k) => s.classList.toggle("on", k === i));
     view.dataset.look = look;
     view.dataset.say = say;
     aim(i, first);
     if (box.top <= 0) act(look as Look, say);
   };
-  section.classList.add("live");
+  // A phone on its side is too short to hold the picture and the words: it gets a plain list.
+  const live = () => section.classList.toggle("live", tall.matches);
+  tall.addEventListener("change", live);
+  live();
   addEventListener("scroll", update, { passive: true });
   new ResizeObserver(() => aim(Math.max(current, 0), true)).observe(view);
   update();

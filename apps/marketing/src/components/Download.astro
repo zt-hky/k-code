@@ -42,8 +42,10 @@ const systems = [
   >
     {
       systems.map((s) => (
-        <div class="system" data-system={s.id}>
-          <h3>{s.name}</h3>
+        <details class="system fold" data-system={s.id} open>
+          <summary>
+            <h3>{s.name}</h3>
+          </summary>
           <h4>Desktop app</h4>
           <ul role="list">
             {DESKTOP_ASSETS.filter((a) => a.platform === s.id).map((a) => (
@@ -70,7 +72,7 @@ const systems = [
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))
     }
   </div>

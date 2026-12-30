@@ -84,7 +84,12 @@ const groups = [
     if (frame.src) frame.contentWindow!.location.replace(url);
     else frame.src = url;
   };
-  for (const b of asks) b.addEventListener("click", () => show(b));
+  for (const b of asks)
+    b.addEventListener("click", () => {
+      show(b);
+      // In one column the page opens below the questions, out of sight.
+      if (matchMedia("(max-width: 60rem)").matches) said.scrollIntoView({ block: "start" });
+    });
 
   addEventListener("message", ({ source, data }) => {
     if (source !== frame.contentWindow || data?.jsonrpc !== "2.0") return;
