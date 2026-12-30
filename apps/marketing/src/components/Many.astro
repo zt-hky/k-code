@@ -1,0 +1,53 @@
+---
+import Shot from "./Shot.astro";
+---
+
+<section class="many" id="features" aria-labelledby="many-title">
+  <div class="wrap split">
+    <h2 id="many-title">Know whose turn it is</h2>
+    <p>
+      The board sorts every open thread by who has to move next: you, the agent or a reviewer. Threads change
+      columns by themselves. <a href="/docs/features/board/">How the board works</a>
+    </p>
+  </div>
+  <div class="wrap">
+    <div
+      class="window crop-board"
+      data-perch
+      data-x="0.4"
+      data-look="needsYou"
+      data-say="3 need you"
+      data-pet="#1677ff"
+    >
+      <Shot
+        name="board"
+        alt="The board with four columns: needs you, working, in review and ready"
+        sizes="(min-width: 44rem) 78rem, 240vw"
+      />
+    </div>
+  </div>
+  <div class="wrap split">
+    <h2>Watch every subagent, stop just one</h2>
+    <p>
+      When an agent splits its work, each helper gets a pane with its current tool, its cost and its replies.
+      If one goes the wrong way, stop it and the others carry on.
+      <a href="/docs/features/agent-hub/">About Agent Hub</a>
+    </p>
+  </div>
+  <div class="wrap">
+    <div
+      class="window crop-hub"
+      data-perch
+      data-x="0.62"
+      data-look="delegate"
+      data-say="4 helpers out"
+      data-pet="#1677ff"
+    >
+      <Shot
+        name="agent-hub"
+        alt="Agent Hub showing four subagents at work, each with its tool, token count, cost and a Stop button"
+        sizes="(min-width: 44rem) 78rem, 240vw"
+      />
+    </div>
+  </div>
+</section>

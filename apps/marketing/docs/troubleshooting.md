@@ -34,28 +34,4 @@ The macOS builds are unsigned. After moving K-code to **Applications**, run `xat
 
 In the data directory, `~/.t3` by default. See [Configuration](/docs/configuration/).
 
-## FAQ
-
-### Is K-code an agent?
-
-No. K-code is the interface. The agent (harness) is Claude Code, Codex, Oh My Pi or another CLI you bring. K-code starts it, shows what it does and handles approvals.
-
-### Does K-code cost anything?
-
-No. K-code is free and MIT licensed, with no account. You pay your model providers as you already do.
-
-### Can I use my Claude Code or ChatGPT subscription?
-
-Yes, through the matching provider, signed in on the server machine.
-
-### How is K-code different from T3 Code?
-
-K-code is a fork. It adds Oh My Pi as a first-class provider, Agent Hub with a project-wide running-agents page and per-agent Stop, full transcript mode, native session resume, and its own branding and releases. Credit for the original goes to the T3 Code authors.
-
-### Is my code sent anywhere?
-
-K-code runs on your machine and talks to the providers you configure. It does not proxy your code.
-
-### Where do I report bugs?
-
-[GitHub issues](https://github.com/zt-hky/k-code/issues).
+For general questions, see the [FAQ](/docs/faq/).

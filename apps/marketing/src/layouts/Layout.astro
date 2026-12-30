@@ -1,72 +1,107 @@
 ---
+import { Font } from "astro:assets";
 import "../styles/site.css";
-import { AGENTBOX_URL, GITHUB_URL, SITE_URL } from "../lib/site";
+import { AGENTBOX_URL, GITHUB_URL, RELEASES_URL, SITE_URL } from "../lib/site";
 
 interface Props {
   title?: string;
   description?: string;
   path?: string;
+  section?: "home" | "docs";
 }
 
 const {
-  title = "K-code: the open GUI for your coding agents",
-  description = "Run Claude Code, Codex, Cursor, Oh My Pi, OpenCode and more from one fast app, on desktop, in the browser, or from your phone.",
+  title = "K-code: run all your coding agents from one window",
+  description = "A free, open-source app for Claude Code, Codex, Cursor, Oh My Pi, OpenCode and more. Run several agents at once, review their changes, and reply from your desk or your phone.",
   path = Astro.url.pathname,
+  section = "home",
 } = Astro.props;
 const canonical = new URL(path, SITE_URL).toString();
-const section = path.startsWith("/docs") ? "docs" : path.startsWith("/download") ? "download" : "home";
+const card = `${SITE_URL}/card.jpg`;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class={section}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#05080D" />
+    <meta name="theme-color" content="#0b5fe0" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="K-code" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={`${SITE_URL}/og.png`} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <Font cssVariable="--font-head" preload={[{ subset: "latin" }]} />
+    <Font cssVariable="--font-body" preload={[{ subset: "latin" }]} />
+    <Font cssVariable="--font-mono" />
   </head>
   <body>
-    <header class="site-header">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
       <div class="wrap">
         <a class="brand" href="/">
-          <img src="/brand/kcode-mark.svg" alt="" width="28" height="28" />
+          <img src="/brand/kcode-mark.svg" alt="" width="32" height="32" />
           K-code
         </a>
-        <nav class="site-nav" aria-label="Primary">
-          <a href="/#features" class="hide-sm">Features</a>
+        <nav aria-label="Main">
+          <a class="wide" href="/#features">Features</a>
           <a href="/docs/introduction/" aria-current={section === "docs" ? "page" : undefined}>Docs</a>
-          <a href="/#downloads" aria-current={section === "download" ? "page" : undefined}>Download</a>
-          <a href={GITHUB_URL} rel="noopener">GitHub</a>
+          <a class="wide" href="/docs/changelog/">Changelog</a>
+          <a class="wide" href={GITHUB_URL}>GitHub</a>
+          <a class="btn btn-sun btn-small" href="/#download">Download</a>
         </nav>
       </div>
     </header>
     <slot />
-    <footer class="site-footer">
+    <footer class="foot">
       <div class="wrap">
-        <div>
-          <strong style="color: var(--foam)">K-code</strong>: MIT licensed. Based on
-          <a href="https://github.com/pingdotgg/t3code" rel="noopener">T3 Code</a> by Ping Labs.<br />
-          Part of <a href={AGENTBOX_URL} rel="noopener">AgentBox</a>.
-        </div>
+        <a class="brand" href="/">
+          <img src="/brand/kcode-mark.svg" alt="" width="32" height="32" />
+          K-code
+        </a>
         <nav aria-label="Footer">
           <a href="/docs/introduction/">Docs</a>
           <a href="/docs/changelog/">Changelog</a>
-          <a href={`${GITHUB_URL}/releases`} rel="noopener">Releases</a>
-          <a href={GITHUB_URL} rel="noopener">GitHub</a>
-          <a href={`${GITHUB_URL}/issues`} rel="noopener">Issues</a>
+          <a href={RELEASES_URL}>Releases</a>
+          <a href={GITHUB_URL}>GitHub</a>
+          <a href={`${GITHUB_URL}/issues`}>Report a problem</a>
+          <a href={AGENTBOX_URL}>AgentBox</a>
         </nav>
+        <p>
+          MIT licensed. An unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, not
+          affiliated with T3 Tools Inc. This site sets no cookies and has no analytics.
+        </p>
       </div>
     </footer>
   </body>
 </html>
+
+<script>
+  document.addEventListener("click", async (e) => {
+    const button = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-copy]");
+    if (!button) return;
+    const label = button.textContent!;
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy!);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select and copy it below";
+      document.getElementById("download")?.scrollIntoView();
+    }
+    button.disabled = true;
+    setTimeout(() => {
+      button.textContent = label;
+      button.disabled = false;
+    }, 1600);
+  });
+</script>

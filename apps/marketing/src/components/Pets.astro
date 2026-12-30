@@ -1,0 +1,67 @@
+---
+import { PETS } from "../lib/pets";
+import Shot from "./Shot.astro";
+---
+
+<section class="pets" id="pets" aria-labelledby="pets-title">
+  <div class="wrap split">
+    <h2 id="pets-title">Bring a friend to work</h2>
+    <p>
+      Inky, the octopus on this page, lives in K-code. It fetches files, types and hands out parcels along with
+      your agents, and waves when you are needed. Prefer someone else? Say hello.
+      <a href="/docs/features/pets/">About pets</a>
+    </p>
+  </div>
+  <ul
+    class="crew wrap"
+    role="list"
+    data-perch
+    data-x="0.5"
+    data-look="done"
+    data-say="everyone is here"
+    data-pet="#1677ff"
+    style="--sheet:url(/pets.png)"
+  >
+    {
+      PETS.map((p, i) => (
+        <li>
+          <button type="button" style={`--row:${i};--ms:${p.frameMs * 4}ms`}>
+            <i aria-hidden="true" />
+            <span>{p.name}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  <figure class="wrap helpers">
+    <div class="window zoom">
+      <Shot
+        name="pets"
+        alt="Mochi the cat above the message box, with four small helpers reading, typing and carrying notes"
+        sizes="(min-width: 60rem) 105vw, 175vw"
+      />
+    </div>
+    <figcaption>
+      <h3>Four subagents, four helpers</h3>
+      <p>
+        Each subagent at work gets a small helper of its own beside the pet. It acts out the tool in use, brings
+        back what it made, and leaves.
+      </p>
+    </figcaption>
+  </figure>
+  <p class="wrap fine">
+    Pets made for Codex work too, or describe one and an agent draws it. Pixel art by
+    <a href="https://github.com/M-H-AFIFI/desktop-pets">M.H. Afifi</a>, MIT.
+  </p>
+</section>
+
+<script>
+  const crew = document.querySelector<HTMLElement>(".crew")!;
+  crew.addEventListener("click", (e) => {
+    const pet = (e.target as HTMLElement).closest("button");
+    if (!pet) return;
+    pet.classList.add("happy");
+    setTimeout(() => pet.classList.remove("happy"), 1600);
+  });
+  new IntersectionObserver(([e]) => crew.classList.toggle("rest", !e!.isIntersecting)).observe(crew);
+</script>

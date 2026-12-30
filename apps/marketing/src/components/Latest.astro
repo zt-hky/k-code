@@ -1,0 +1,85 @@
+---
+import Shot from "./Shot.astro";
+---
+
+<section class="latest" id="latest" aria-labelledby="latest-title">
+  <div class="wrap split">
+    <h2 id="latest-title">New in version 0.1.15</h2>
+    <p>
+      The largest update so far. These are the parts you notice on the first day;
+      <a href="/docs/whats-new/">the full list is in the docs</a>.
+    </p>
+  </div>
+  <div class="wrap latest-grid">
+    <figure class="page">
+      <div class="window zoom" data-perch data-x="0.8" data-look="edit" data-say="drawing a page" data-pet="#4aa8ff">
+        <Shot
+          name="interactive-page"
+          alt="An agent's reply drawn as a page: a request diagram, two options compared, and a slider that recalculates the load"
+          sizes="(min-width: 60rem) 80vw, 170vw"
+        />
+      </div>
+      <figcaption>
+        <h3>Answers you can use</h3>
+        <p>
+          Agents draw diagrams, comparisons, calculators and forms right in the thread. Move the slider, pick an
+          option, and your choice goes back as a message.
+          <a href="/docs/features/html-renders/">Interactive pages</a>
+        </p>
+      </figcaption>
+    </figure>
+    <figure class="context">
+      <div class="window zoom">
+        <Shot
+          name="context"
+          alt="The context window broken down by part, with a marker that sets when it compacts"
+          sizes="(min-width: 60rem) 80vw, 270vw"
+        />
+      </div>
+      <figcaption>
+        <h3>See what fills the context</h3>
+        <p>
+          Prompt, tools, files, replies: each part with its share. Drag the marker to set where Oh My Pi compacts.
+        </p>
+      </figcaption>
+    </figure>
+    <figure class="auto">
+      <figcaption>
+        <h3>Let Auto pick the model</h3>
+        <p>
+          Give quick questions, coding, hard problems and writing a model each. Pick Auto and every message goes to
+          the one that fits, so a small question doesn't use your most expensive model.
+          <a href="/docs/features/auto-model/">Set up Auto</a>
+        </p>
+      </figcaption>
+      <div class="window zoom">
+        <Shot
+          name="auto-model"
+          alt="Auto model settings with one model for each kind of task"
+          sizes="(min-width: 60rem) 80vw, 170vw"
+        />
+      </div>
+    </figure>
+  </div>
+  <ul class="wrap also" role="list">
+    <li>
+      <b>Costs while it runs.</b> Time and tokens tick beside the message box. Click them for the price of every
+      subagent.
+    </li>
+    <li>
+      <b>Oh My Pi, in full.</b> Accounts, limits, models, skills and plugins have <a
+        href="/docs/features/oh-my-pi-menu/">a menu of their own</a
+      >, and one sign-in can serve all your machines.
+    </li>
+    <li>
+      <b>GitHub Copilot, built in.</b> It joins the other agents without extra setup. <a
+        href="/docs/providers/copilot/">Connect Copilot</a
+      >
+    </li>
+    <li>
+      <b>Mods.</b> Small sandboxed pages that react to your agents: a stage, a game, sounds, or <a
+        href="/docs/features/mods/">one you make</a
+      >.
+    </li>
+  </ul>
+</section>

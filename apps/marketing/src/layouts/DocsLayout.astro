@@ -4,66 +4,174 @@ import { DOCS } from "../lib/docs";
 import { GITHUB_URL } from "../lib/site";
 
 interface Props {
-  frontmatter: { title: string; slug: string; source: string };
+  frontmatter: { title: string; slug: string; source: string; description: string };
+  headings: { depth: number; slug: string; text: string }[];
 }
 
-const { frontmatter } = Astro.props;
+const { frontmatter, headings } = Astro.props;
 const groups = [...new Set(DOCS.map((d) => d.group))];
 const index = DOCS.findIndex((d) => d.slug === frontmatter.slug);
-const prev = index > 0 ? DOCS[index - 1] : undefined;
-const next = index >= 0 && index < DOCS.length - 1 ? DOCS[index + 1] : undefined;
-const current = `/docs/${frontmatter.slug}/`;
+const prev = DOCS[index - 1];
+const next = DOCS[index + 1];
+const toc = headings.filter((h) => h.depth === 2 || (h.depth === 3 && frontmatter.slug !== "changelog"));
 ---
 
-<Layout title={`${frontmatter.title} · K-code docs`} path={current}>
+<Layout
+  title={`${frontmatter.title} · K-code docs`}
+  description={frontmatter.description}
+  path={`/docs/${frontmatter.slug}/`}
+  section="docs"
+>
   <div class="wrap docs-shell">
-    <div>
-      <button
-        class="btn btn-sm docs-toggle"
-        type="button"
-        aria-expanded="false"
-        aria-controls="docs-nav"
-        data-docs-toggle>Menu</button
-      >
-      <nav class="docs-nav" id="docs-nav" aria-label="Documentation">
-        {
-          groups.map((group) => (
-            <>
-              <h4>{group}</h4>
-              <ul>
-                {DOCS.filter((d) => d.group === group).map((d) => (
-                  <li>
-                    <a
-                      href={`/docs/${d.slug}/`}
-                      aria-current={d.slug === frontmatter.slug ? "page" : undefined}>{d.title}</a
-                    >
-                  </li>
-                ))}
-              </ul>
-            </>
-          ))
-        }
+    <aside>
+      <button class="search-open" type="button" id="search-open">
+        <span>Search the docs</span><kbd>/</kbd>
+      </button>
+      <details class="docs-nav" id="docs-nav" open>
+        <summary>All pages</summary>
+        <nav aria-label="Documentation">
+          {
+            groups.map((group) => (
+              <>
+                <h2>{group}</h2>
+                <ul role="list">
+                  {DOCS.filter((d) => d.group === group).map((d) => (
+                    <li>
+                      <a href={`/docs/${d.slug}/`} aria-current={d.slug === frontmatter.slug ? "page" : undefined}>
+                        {d.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ))
+          }
+        </nav>
+      </details>
+    </aside>
+    <main id="main">
+      <article class="prose">
+        <h1>{frontmatter.title}</h1>
+        <slot />
+      </article>
+      <nav class="pager" aria-label="Previous and next page">
+        {prev && <a href={`/docs/${prev.slug}/`}><span>Previous</span>{prev.title}</a>}
+        {next && <a class="next" href={`/docs/${next.slug}/`}><span>Next</span>{next.title}</a>}
       </nav>
-    </div>
-    <article class="prose">
-      <h1>{frontmatter.title}</h1>
-      <slot />
-      <div class="doc-pager">
-        {prev ? <a href={`/docs/${prev.slug}/`}>← {prev.title}</a> : <span />}
-        {next ? <a href={`/docs/${next.slug}/`}>{next.title} →</a> : <span />}
-      </div>
-      <p class="doc-meta">
-        Found a mistake?
-        <a href={`${GITHUB_URL}/blob/main/${frontmatter.source}`} rel="noopener">Edit this page on GitHub</a>.
+      <p class="edit">
+        Something wrong here? <a href={`${GITHUB_URL}/blob/main/${frontmatter.source}`}>Edit this page on GitHub</a>.
       </p>
-    </article>
+    </main>
+    {
+      toc.length > 1 && (
+        <nav class="toc" aria-label="On this page">
+          <h2>On this page</h2>
+          <ul role="list">
+            {toc.map((h) => (
+              <li class:list={{ sub: h.depth === 3 }}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )
+    }
   </div>
-  <script>
-    const toggle = document.querySelector<HTMLButtonElement>("[data-docs-toggle]");
-    const nav = document.getElementById("docs-nav");
-    toggle?.addEventListener("click", () => {
-      const open = nav?.classList.toggle("open") ?? false;
-      toggle.setAttribute("aria-expanded", String(open));
-    });
-  </script>
+
+  <dialog id="search" aria-label="Search the docs">
+    <form method="dialog">
+      <!-- Not type="search": there the first Escape would only empty the field. -->
+      <input type="text" enterkeyhint="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" />
+      <button>Close</button>
+    </form>
+    <ol role="list" id="results"></ol>
+    <p id="search-note">Type a feature, a setting or a command.</p>
+  </dialog>
 </Layout>
+
+<script>
+  interface Entry {
+    title: string;
+    group: string;
+    url: string;
+    text: string;
+    headings: { text: string; slug: string }[];
+  }
+  const nav = document.getElementById("docs-nav") as HTMLDetailsElement;
+  if (matchMedia("(max-width: 60rem)").matches) nav.open = false;
+  // Bring the current page into view inside the list, without moving the window.
+  const here = nav.querySelector<HTMLElement>("[aria-current]");
+  const list = nav.closest("aside")!;
+  if (here && here.offsetTop > list.clientHeight * 0.7) list.scrollTop = here.offsetTop - list.clientHeight / 2;
+
+  const dialog = document.getElementById("search") as HTMLDialogElement;
+  const input = dialog.querySelector("input")!;
+  const results = document.getElementById("results")!;
+  const note = document.getElementById("search-note")!;
+  let entries: Promise<Entry[]> | undefined;
+
+  const open = () => {
+    entries ??= fetch("/search.json").then((r) => r.json() as Promise<Entry[]>);
+    dialog.showModal();
+    input.select();
+  };
+  document.getElementById("search-open")!.addEventListener("click", open);
+  addEventListener("keydown", (e) => {
+    const typing = (e.target as HTMLElement).closest("input, textarea");
+    if ((e.key === "/" && !typing) || (e.key === "k" && (e.ctrlKey || e.metaKey))) {
+      e.preventDefault();
+      if (!dialog.open) open();
+    }
+  });
+  dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+
+  const search = async () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = (await entries!)
+      .map((entry) => {
+        const heading = entry.headings.find((h) => words.every((w) => h.text.toLowerCase().includes(w)));
+        let score = heading ? 4 : 0;
+        for (const w of words) {
+          if (entry.title.toLowerCase().includes(w)) score += 6;
+          else if (entry.text.includes(w)) score += 1;
+          else return { entry, heading, score: 0 };
+        }
+        return { entry, heading, score };
+      })
+      .filter((r) => r.score > 0 && words.length > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+    results.replaceChildren(
+      ...found.map(({ entry, heading }) => {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = heading ? `${entry.url}#${heading.slug}` : entry.url;
+        link.addEventListener("click", () => dialog.close());
+        const title = document.createElement("b");
+        title.textContent = entry.title;
+        const where = document.createElement("span");
+        where.textContent = heading?.text ?? entry.group;
+        link.append(title, where);
+        item.append(link);
+        return item;
+      }),
+    );
+    note.hidden = found.length > 0;
+    note.textContent = words.length ? "Nothing matches. Try another word." : "Type a feature, a setting or a command.";
+  };
+  input.addEventListener("input", search);
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter") return;
+    const links = [...results.querySelectorAll("a")];
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    if (e.key === "Enter") {
+      if (at >= 0) return;
+      e.preventDefault();
+      links[0]?.click();
+      return;
+    }
+    e.preventDefault();
+    const to = e.key === "ArrowDown" ? at + 1 : at - 1;
+    (to < 0 ? input : links[Math.min(to, links.length - 1)])?.focus();
+  });
+</script>

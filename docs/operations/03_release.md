@@ -71,28 +71,14 @@ re-run replaces it). Nothing is generated from commit titles. To fix notes later
 and link. If the API is rate limited the build falls back to `docs/releases/`. The home page also reads
 the latest release when it loads, so its version and download links never go stale.
 
-The site is static files served by the AgentBox gateway on the same host as `t3code.service`, so it is
-published with `scripts/deploy-site.sh` (needs sudo), not from GitHub Actions. `scripts/sync-site.sh`
-runs it when the releases change; a user timer calls that every five minutes:
+The site is a Cloudflare Worker with static assets, built from the `site` branch: push there to publish.
+The Sites workflow of the private `zt-hky/cloudflare` repository, which holds the Cloudflare token, looks
+for new commits and changed releases every hour. To publish at once, run
+`gh workflow run sites.yml -R zt-hky/cloudflare`. `https://kcode.agentbox.io.vn/build.txt` shows the
+commit that is live.
 
-```ini
-# ~/.config/systemd/user/kcode-site-sync.service
-[Service]
-Type=oneshot
-WorkingDirectory=%h/personal/t3code
-Environment=PATH=%h/.local/opt/node26/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=%h/personal/t3code/scripts/sync-site.sh
-
-# ~/.config/systemd/user/kcode-site-sync.timer
-[Timer]
-OnBootSec=2min
-OnUnitActiveSec=5min
-[Install]
-WantedBy=timers.target
-```
-
-Enable with `systemctl --user enable --now kcode-site-sync.timer`; `journalctl --user -u kcode-site-sync`
-shows each run. Run `scripts/sync-site.sh --force` to republish without waiting.
+The screenshots in `apps/marketing/src/assets/shots/` show a sample project with seeded threads. Retake
+them when the app's look changes.
 
 ## Auto-update
 

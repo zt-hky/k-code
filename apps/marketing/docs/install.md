@@ -35,6 +35,8 @@ Verify a download against `SHA256SUMS.txt` from the same release:
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
+To update later, see [Updating](/docs/updating/).
+
 ## One-line install (server / CLI)
 
 Linux and macOS:
@@ -113,7 +115,17 @@ vp run build:desktop
 
 ## Mobile app
 
-The mobile app lives in `apps/mobile` in the repository and connects to a server on another machine. It is built from source with Expo; see the repository README. Prebuilt store listings are not part of the v0.1.0 release.
+K-code has no App Store or Google Play listing. On a phone, open your server's web address in the browser and pair it. See [Remote access](/docs/features/remote-access/#phone-access). The apps in the stores are T3 Code, not K-code.
+
+To run the native app, build it from source. It lives in `apps/mobile` and uses an Expo dev client, so Expo Go does not work. Follow [Run from source](#from-source) first, connect a device or start a simulator, then:
+
+```bash
+cd apps/mobile
+vp run mobile:install android   # or: vp run mobile:install ios
+vp run dev:client
+```
+
+For a physical iPhone, use `vp run ios:dev`. The [mobile README](https://github.com/zt-hky/k-code/blob/main/apps/mobile/README.md) has the details.
 
 ## Uninstall
 

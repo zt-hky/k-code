@@ -1,0 +1,65 @@
+---
+import Shot from "./Shot.astro";
+import { INSTALL_SH, PLATFORM_FILES, assetUrl } from "../lib/site";
+
+interface Props {
+  version: string | null;
+}
+const { version } = Astro.props;
+const agents = [
+  "Claude Code",
+  "Codex",
+  "Cursor",
+  "Oh My Pi",
+  "OpenCode",
+  "GitHub Copilot",
+  "Grok Build",
+  "Antigravity",
+  "Kiro",
+  "Pi",
+  "Muse Code",
+  "fx",
+];
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy wrap">
+    <h1 id="hero-title">Run all your coding agents from one window</h1>
+    <div class="hero-side">
+      <p>
+        K-code is a free app for driving coding agents. Start several at once, see what each one is doing,
+        review what they changed, and reply from your desk or your phone.
+      </p>
+      <div class="cta">
+        <a
+          class="btn btn-sun"
+          id="download-primary"
+          href="#download"
+          data-files={JSON.stringify(PLATFORM_FILES)}
+          data-base={assetUrl("")}>Download K-code</a
+        >
+        <button class="btn btn-line" type="button" data-copy={INSTALL_SH}>Copy install command</button>
+      </div>
+      <p class="fine">
+        <span data-version>{version ? `Version ${version}` : "Latest version"}</span> for Linux, Windows and
+        macOS. Open source, MIT.
+      </p>
+    </div>
+  </div>
+  <div class="hero-window wrap">
+    <div class="window" data-perch data-x="0.87" data-look="explore" data-say="reading 2 files" data-pet="#9bd8ff">
+      <Shot
+        name="thread"
+        eager
+        alt="K-code: a list of threads on the left, one agent's steps and answer in the middle, and the diff it produced on the right"
+      />
+    </div>
+  </div>
+  <div class="agents wrap">
+    <h2>It drives the agents you already have, on the plans you already pay for</h2>
+    <ul role="list">
+      {agents.map((a) => <li>{a}</li>)}
+      <li><a href="/docs/providers/acp/">and any ACP agent</a></li>
+    </ul>
+  </div>
+</section>

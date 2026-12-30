@@ -39,42 +39,38 @@ export interface DownloadAsset {
   readonly platform: "linux" | "windows" | "macos";
   readonly label: string;
   readonly file: string;
-  readonly note?: string;
 }
 
 export const DESKTOP_ASSETS: readonly DownloadAsset[] = [
   {
     id: "linux-appimage",
     platform: "linux",
-    label: "Linux AppImage (x86_64)",
+    label: "AppImage, x86_64",
     file: "K-code-linux-x86_64.AppImage",
   },
   {
     id: "linux-deb",
     platform: "linux",
-    label: "Linux .deb (amd64)",
+    label: "Deb package, amd64",
     file: "K-code-linux-amd64.deb",
-    note: "Debian, Ubuntu",
   },
   {
     id: "windows",
     platform: "windows",
-    label: "Windows installer (x64)",
+    label: "Installer, x64",
     file: "K-code-windows-x64-setup.exe",
   },
   {
     id: "macos-arm64",
     platform: "macos",
-    label: "macOS Apple Silicon",
+    label: "Apple silicon",
     file: "K-code-macos-arm64.dmg",
-    note: "Unsigned",
   },
   {
     id: "macos-x64",
     platform: "macos",
-    label: "macOS Intel",
+    label: "Intel",
     file: "K-code-macos-x64.dmg",
-    note: "Unsigned",
   },
 ];
 
@@ -82,33 +78,40 @@ export const SERVER_ASSETS: readonly DownloadAsset[] = [
   {
     id: "srv-linux-x64",
     platform: "linux",
-    label: "Linux x64",
+    label: "x64",
     file: "kcode-server-linux-x64.tar.gz",
   },
   {
     id: "srv-linux-arm64",
     platform: "linux",
-    label: "Linux arm64",
+    label: "arm64",
     file: "kcode-server-linux-arm64.tar.gz",
   },
   {
     id: "srv-macos-arm64",
     platform: "macos",
-    label: "macOS Apple Silicon",
+    label: "Apple silicon",
     file: "kcode-server-macos-arm64.tar.gz",
   },
   {
     id: "srv-macos-x64",
     platform: "macos",
-    label: "macOS Intel",
+    label: "Intel",
     file: "kcode-server-macos-x64.tar.gz",
   },
   {
     id: "srv-windows-x64",
     platform: "windows",
-    label: "Windows x64",
+    label: "x64",
     file: "kcode-server-windows-x64.zip",
   },
 ];
+
+/** The file the main download button offers per system. */
+export const PLATFORM_FILES = {
+  linux: "K-code-linux-x86_64.AppImage",
+  windows: "K-code-windows-x64-setup.exe",
+  macos: "K-code-macos-arm64.dmg",
+} as const;
 
 export const CHECKSUMS_FILE = "SHA256SUMS.txt";

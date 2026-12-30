@@ -39,13 +39,49 @@ kcode serve
 
 After you sign in to Access, the browser receives a K-code session automatically. Only the listed emails (comma-separated) get one, even if the Access policy allows more. The desktop app can add the server as a remote environment: when Access asks for sign-in it opens the Cloudflare login in its own window, and **Settings → Environments** lists the sign-in with a **Sign out** button. The mobile app cannot pass Access yet; pair it over LAN or Tailscale instead. Never expose the server on a public address without Access or another authentication layer in front.
 
+## Sign in with Google or OpenID Connect
+
+Browsers can sign in with Google or any OpenID Connect provider. The sign-in page shows one button per provider next to the pairing token field. Pairing codes keep working.
+
+Create `~/.t3/userdata/secrets/sso.json` on the host, then restart the server:
+
+```json
+{
+  "providers": [
+    {
+      "type": "google",
+      "clientFile": "google-client.json",
+      "allowedEmails": ["you@gmail.com"]
+    },
+    {
+      "type": "oidc",
+      "id": "work",
+      "label": "Work account",
+      "issuer": "https://id.example.com",
+      "clientId": "…",
+      "clientSecret": "…",
+      "allowedEmails": ["you@example.com"]
+    }
+  ]
+}
+```
+
+- For Google, create an OAuth client of type **Web application**, download its JSON file and put it in the same folder.
+- Register `https://<your domain>/api/auth/sso/<id>/callback` with the provider, once for each domain you use. The id of the Google provider is `google`.
+- Only the listed emails can sign in, and the provider must report the email as verified. A signed-in browser gets the same access as a paired one.
+- Keep both files readable by your user only (`chmod 600`). If a file is wrong, the server log says why and only pairing codes work.
+
 ## SSH
 
 The desktop app can manage an SSH connection to another machine: it starts a server there, or reuses one already running with the default `~/.t3` home, and forwards the port. Add the host in **Settings → Environments**. The remote machine needs your provider CLIs installed.
 
 ## Phone access
 
-Use any method above and open **Add environment** in the mobile app (or the mobile web page), then scan the pairing QR code. The phone must reach the server's address, so over the internet use Tailscale or a tunnel.
+Use any method above. Then open the pairing link in the phone's browser, or choose **Add environment** in the app you [built from source](/docs/install/#mobile-app) and scan the QR code. The phone must reach the server's address, so over the internet use Tailscale or a tunnel.
+
+![The thread list on a phone](shots/mobile-list.png)
+
+![A thread on a phone](shots/mobile-thread.png)
 
 ## Manage or revoke access
 

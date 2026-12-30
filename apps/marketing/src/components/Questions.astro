@@ -1,0 +1,48 @@
+---
+import { AGENTBOX_URL } from "../lib/site";
+---
+
+<section class="questions" aria-labelledby="q-title">
+  <div class="wrap split">
+    <h2 id="q-title">Before you ask</h2>
+    <div>
+      <details open>
+        <summary>What does it cost?</summary>
+        <p>
+          Nothing. K-code is MIT licensed, with no account and no paid tier. You keep paying your agent's
+          provider as you do now, and K-code uses that sign-in.
+        </p>
+      </details>
+      <details>
+        <summary>Where does my code go?</summary>
+        <p>
+          From your machine to the provider of the agent you picked, the same as when you run that agent in a
+          terminal. K-code itself runs on your machine. By default it sends usage events with hashed IDs, never
+          code or prompts, to the T3 Code project's service; <a href="/docs/telemetry/">one setting turns that off</a>.
+        </p>
+      </details>
+      <details>
+        <summary>Is there a phone app?</summary>
+        <p>
+          Not in the stores. Open your K-code server in a phone browser and add it to the home screen. The
+          native app is in the repository if you want to build it yourself.
+        </p>
+      </details>
+      <details>
+        <summary>How does it relate to T3 Code?</summary>
+        <p>
+          K-code is an unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a> by T3 Tools
+          Inc. It follows T3 Code closely and adds Oh My Pi, Agent Hub, the board, layouts, reply styles, pets,
+          mods and the Auto model. It is not affiliated with or endorsed by T3 Tools.
+        </p>
+      </details>
+      <details>
+        <summary>And to AgentBox?</summary>
+        <p>
+          <a href={AGENTBOX_URL}>AgentBox</a> is a sibling project: private cloud workspaces with K-code already
+          inside. K-code doesn't need it.
+        </p>
+      </details>
+    </div>
+  </div>
+</section>

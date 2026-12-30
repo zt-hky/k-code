@@ -1,0 +1,55 @@
+---
+import Shot from "./Shot.astro";
+const sizes = "(min-width: 60rem) 18rem, 60vw";
+---
+
+<section class="phone" id="phone" aria-labelledby="phone-title">
+  <div class="wrap phone-grid">
+    <div class="phone-copy">
+      <h2 id="phone-title">Leave the desk, keep the thread</h2>
+      <p>
+        K-code runs where your code is: a laptop, a workstation, a server in a cupboard. Any browser that can
+        reach it becomes a second screen.
+      </p>
+      <dl>
+        <div>
+          <dt>Pair once</dt>
+          <dd>
+            Run <code>kcode pair</code> and scan the code with your phone. Each link works for one device, one
+            time.
+          </dd>
+        </div>
+        <div>
+          <dt>Use the network you have</dt>
+          <dd>
+            Your LAN, Tailscale, SSH or a Cloudflare tunnel, with Google or OpenID Connect sign-in if you want
+            it.
+          </dd>
+        </div>
+        <div>
+          <dt>Hear when it matters</dt>
+          <dd>
+            Web Push tells you when a thread finishes, fails or needs an answer, even with the tab closed.
+          </dd>
+        </div>
+      </dl>
+      <a class="btn btn-sun" href="/docs/features/remote-access/">Set up remote access</a>
+    </div>
+    <div class="phones">
+      <div class="handset"><Shot name="mobile-list" alt="The thread list in a phone browser" sizes={sizes} /></div>
+      <div
+        class="handset"
+        data-perch
+        data-x="0.5"
+        data-look="idle"
+        data-say="from the sofa"
+        data-pet="#9bd8ff"
+      >
+        <Shot name="mobile-thread" alt="A thread in a phone browser" sizes={sizes} />
+      </div>
+      <div class="handset">
+        <Shot name="mobile-agents" alt="Running agents in a phone browser" sizes={sizes} />
+      </div>
+    </div>
+  </div>
+</section>

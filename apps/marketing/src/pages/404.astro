@@ -1,0 +1,29 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Page not found · K-code" description="This page does not exist." path="/404">
+  <main id="main" class="hero lost">
+    <div class="wrap">
+      <h1>Nothing lives at this address</h1>
+      <p>The page may have moved. The docs list every page there is.</p>
+      <div class="cta">
+        <a class="btn btn-sun" href="/docs/introduction/">Open the docs</a>
+        <a class="btn btn-line" href="/">Go to the start page</a>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .lost {
+    min-height: 80svh;
+    & .wrap {
+      display: grid;
+      gap: 1.5rem;
+    }
+    & h1 {
+      max-width: 14ch;
+    }
+  }
+</style>

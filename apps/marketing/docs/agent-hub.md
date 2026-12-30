@@ -32,4 +32,6 @@ Open a pane's log for the agent's transcript. With [full transcript mode](/docs/
 
 ## Mobile
 
-The mobile app has an **Agents** sheet on the thread screen with the same information: live-first ordering, a batch hint, and a live progress strip per agent.
+The mobile app has an **Agents** sheet on the thread screen with the same information: live-first ordering, a batch hint, a live progress strip per agent, and each run's time and token figures.
+
+![The Agents sheet on a phone](shots/mobile-agents.png)

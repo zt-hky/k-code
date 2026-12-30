@@ -1,0 +1,31 @@
+---
+import { DOCS } from "../lib/docs";
+const groups = [...new Set(DOCS.map((d) => d.group))].filter(
+  (g) => !["Getting started", "Reference"].includes(g),
+);
+---
+
+<section class="index" id="everything" aria-labelledby="index-title">
+  <div class="wrap split">
+    <h2 id="index-title">Everything it does, with instructions</h2>
+    <p>
+      Each entry opens its page in the docs. <a href="/docs/whats-new/">What's new in this version</a>
+    </p>
+  </div>
+  <div class="wrap index-grid">
+    {
+      groups.map((g) => (
+        <div>
+          <h3>{g}</h3>
+          <ul role="list">
+            {DOCS.filter((d) => d.group === g).map((d) => (
+              <li>
+                <a href={`/docs/${d.slug}/`}>{d.title}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+</section>

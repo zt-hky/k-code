@@ -7,7 +7,7 @@
 
 Open **Settings → Providers**, pick the environment, and enable a provider. Each provider's CLI must be installed on the server's machine and be on its `PATH` (or set **Binary path** in the provider card). Sign in the way the provider requires: for example `claude auth login` for Claude, `codex login` for Codex, or **Sign in** inside K-code for Oh My Pi.
 
-Provider-specific setup is in [Providers](/docs/providers/overview/).
+On a fresh install, the [Welcome page](/docs/welcome-page/) can install and sign in to agents for you. Provider-specific setup is in [Providers](/docs/providers/overview/).
 
 ## 3. Add a project and start a thread
 
@@ -35,6 +35,8 @@ More options (Tailscale HTTPS, Cloudflare tunnel, SSH) are in [Remote access](/d
 
 ## 5. Keep going
 
+- Pick **Auto** in the model picker to let [Auto model](/docs/features/auto-model/) choose per message.
+- Try [layouts](/docs/features/layouts/) and [reply styles](/docs/features/reply-styles/).
 - [Resume native sessions](/docs/features/resume-sessions/) you started in the terminal.
 - [Keybindings](/docs/features/keybindings/) and [Settings](/docs/features/settings/).
 - [Troubleshooting](/docs/troubleshooting/) if a provider is not detected.

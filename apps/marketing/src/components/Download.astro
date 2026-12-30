@@ -1,0 +1,85 @@
+---
+import {
+  CHECKSUMS_FILE,
+  DESKTOP_ASSETS,
+  INSTALL_PS1,
+  INSTALL_SH,
+  RELEASES_URL,
+  SERVER_ASSETS,
+  type LatestRelease,
+  assetUrl,
+} from "../lib/site";
+
+interface Props {
+  latest: LatestRelease | null;
+}
+const { latest } = Astro.props;
+const url = (file: string) => latest?.assets.get(file) ?? assetUrl(file);
+const systems = [
+  { id: "linux", name: "Linux", command: INSTALL_SH },
+  { id: "macos", name: "macOS", command: INSTALL_SH },
+  { id: "windows", name: "Windows", command: INSTALL_PS1 },
+];
+---
+
+<section class="download" id="download" aria-labelledby="download-title">
+  {/* Older links, the docs' included, point at #downloads. */}
+  <span id="downloads"></span>
+  <div class="wrap split">
+    <h2 id="download-title">
+      Install K-code <span data-version-number>{latest?.version}</span>
+    </h2>
+    <p>
+      You need at least one agent installed and signed in. The desktop app brings its own server. On a remote
+      machine, install the server alone. <a href="/docs/install/">Install guide</a>
+    </p>
+  </div>
+  <div
+    class="wrap systems"
+    data-perch
+    data-x="0.94"
+    data-look="delegate"
+    data-say="here you go"
+    data-pet="#4aa8ff"
+  >
+    {
+      systems.map((s) => (
+        <div class="system" data-system={s.id}>
+          <h3>{s.name}</h3>
+          <h4>Desktop app</h4>
+          <ul role="list">
+            {DESKTOP_ASSETS.filter((a) => a.platform === s.id).map((a) => (
+              <li>
+                <a href={url(a.file)} data-file={a.file}>
+                  {a.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <h4>Server and command line</h4>
+          <div class="cmd">
+            <code>{s.command}</code>
+            <button type="button" data-copy={s.command}>
+              Copy
+            </button>
+          </div>
+          <ul role="list">
+            {SERVER_ASSETS.filter((a) => a.platform === s.id).map((a) => (
+              <li>
+                <a href={url(a.file)} data-file={a.file}>
+                  {a.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+  <p class="wrap fine">
+    Builds are not signed yet, so macOS and Windows ask before the first start. The
+    <a href="/docs/install/">install guide</a> shows what to press. Check a file against
+    <a href={url(CHECKSUMS_FILE)} data-file={CHECKSUMS_FILE}>{CHECKSUMS_FILE}</a>, or browse
+    <a href={RELEASES_URL}>all releases</a>.
+  </p>
+</section>

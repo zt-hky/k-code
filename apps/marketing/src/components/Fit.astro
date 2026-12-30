@@ -1,0 +1,129 @@
+---
+import Shot from "./Shot.astro";
+
+const layouts = [
+  { id: "focus", name: "Focus", key: "1", say: "Only the conversation.", alt: "Focus layout: the chat alone" },
+  {
+    id: "review",
+    name: "Review",
+    key: "2",
+    say: "The chat beside the diff, with a status bar.",
+    alt: "Review layout: chat and diff side by side",
+  },
+  {
+    id: "cockpit",
+    name: "Cockpit",
+    key: "3",
+    say: "Threads, chat, diff and terminal at once.",
+    alt: "Cockpit layout: sidebar, chat, diff and terminal",
+  },
+];
+const styles = ["Timeline", "Cards", "Trace", "Classic"];
+const half = "(min-width: 60rem) 38rem, 94vw";
+---
+
+<section class="fit" aria-labelledby="fit-title">
+  <div class="wrap split">
+    <h2 id="fit-title">Rearrange it in one keystroke</h2>
+    <p>
+      Three layouts are built in, and you can save your own next to them.
+      <span class="keys">
+        Try it on this page: press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>. In the app, hold <kbd>Ctrl</kbd>
+        <kbd>Shift</kbd> as well.
+      </span>
+      <a href="/docs/features/layouts/">About layouts</a>
+    </p>
+  </div>
+  <div class="wrap switcher" data-switcher="layouts">
+    <div class="tabs" role="group" aria-label="Layout">
+      {
+        layouts.map((l) => (
+          <button type="button" data-pick={l.id} data-key={l.key} aria-pressed={l.id === "cockpit" ? "true" : "false"}>
+            <b>{l.name}</b>
+            <span>{l.say}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="window stack" data-perch data-x="0.9" data-look="idle" data-pet="#1677ff">
+      {
+        layouts.map((l) => (
+          <div data-pane={l.id} class:list={{ on: l.id === "cockpit" }}>
+            <Shot name={`layout-${l.id}`} alt={l.alt} />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="wrap looks">
+    <div>
+      <h3>Light, dark or your own</h3>
+      <p>
+        Drag the edge: both sides are the same thread. Pair a light and a dark theme, import one from VS Code,
+        or ask an agent to make you a new one. <a href="/docs/features/settings/">About themes</a>
+      </p>
+      <div class="window compare" style="--at:52%">
+        <Shot name="thread" alt="K-code in its dark theme" sizes={half} />
+        <div class="compare-top"><Shot name="light" alt="The same thread in the light theme" sizes={half} /></div>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value="52"
+          aria-label="Move the edge between the light and the dark theme"
+        />
+      </div>
+    </div>
+    <div data-switcher="styles">
+      <h3>Four ways to read a reply</h3>
+      <p>
+        See the same work as a timeline, as cards, as a trace, or in the classic compact form.
+        <a href="/docs/features/reply-styles/">About reply styles</a>
+      </p>
+      <div class="chips" role="group" aria-label="Reply style">
+        {
+          styles.map((s, i) => (
+            <button type="button" data-pick={s} aria-pressed={i === 0 ? "true" : "false"}>
+              {s}
+            </button>
+          ))
+        }
+      </div>
+      <div class="window stack">
+        {
+          styles.map((s, i) => (
+            <div data-pane={s} class:list={{ on: i === 0 }}>
+              <Shot name={`reply-${s.toLowerCase()}`} alt={`One agent reply in the ${s} style`} sizes={half} />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>("[data-switcher]")) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-pick]")];
+    const panes = [...root.querySelectorAll<HTMLElement>("[data-pane]")];
+    const pick = (id: string) => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.pick === id));
+      for (const p of panes) p.classList.toggle("on", p.dataset.pane === id);
+    };
+    for (const b of buttons) b.addEventListener("click", () => pick(b.dataset.pick!));
+    if (root.dataset.switcher !== "layouts") continue;
+    // The number keys belong to the layouts, and only while they are on screen.
+    let visible = false;
+    new IntersectionObserver(([e]) => (visible = e!.isIntersecting), { threshold: 0.3 }).observe(root);
+    addEventListener("keydown", (e) => {
+      if (!visible || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("dialog")) return;
+      const button = buttons.find((b) => b.dataset.key === e.key);
+      if (button) pick(button.dataset.pick!);
+    });
+  }
+  for (const root of document.querySelectorAll<HTMLElement>(".compare")) {
+    const input = root.querySelector("input")!;
+    input.addEventListener("input", () => root.style.setProperty("--at", `${input.value}%`));
+  }
+</script>
