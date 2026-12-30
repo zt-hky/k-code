@@ -52,6 +52,7 @@ function plans(): ReadonlyArray<TourPlan> {
     screenAt: () => ({ x: 0, y: 0, ...screen }),
     travel: { by, warp: "tech" as const },
     props: 0.62,
+    framed: false,
   };
   return ROOMS.flatMap((rooms) =>
     HOMES.map((home) => {
@@ -97,6 +98,19 @@ describe("planTrip", () => {
         }
         expect(Math.hypot(from.x - plan.home.x, from.y - plan.home.y)).toBeLessThan(5);
       }
+    }
+  });
+
+  it("settles all over the frames, not in one place", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const rooms = ROOMS[1]!;
+    const plan = { ...plans()[0]!, rooms, home: rooms[0], framed: true, random };
+    const ends = Array.from({ length: 60 }, () => planTrip("read", plan).at(-1)!);
+    for (const end of ends) expect(contains(end.area, end)).toBe(true);
+    for (const room of rooms) {
+      const across = ends.filter(({ area }) => area === room).map(({ x }) => x - room.x);
+      expect(Math.max(...across) - Math.min(...across)).toBeGreaterThan(room.width / 2);
     }
   });
 

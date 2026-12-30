@@ -1,8 +1,9 @@
+import { PetWindowPoint } from "@t3tools/contracts/ipc";
 import type { PetArea } from "@t3tools/shared/mods";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
-import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { readLocalStorageValue, useLocalStorage } from "~/hooks/useLocalStorage";
 
 interface Size {
   readonly width: number;
@@ -15,23 +16,59 @@ const Frame = Schema.Struct({
   width: Schema.Finite,
   height: Schema.Finite,
 });
+/** `screen` is from before the screens had a set of frames for each way they are arranged. */
 const Frames = Schema.Struct({ screen: Schema.Array(Frame), app: Schema.Array(Frame) });
 const NONE: typeof Frames.Type = { screen: [], app: [] };
+const FRAMES_KEY = "t3code:pet-frames";
+
+const PlaceOnScreens = Schema.Struct({
+  frames: Schema.Array(Frame),
+  /** Where the user put the pet. */
+  at: Schema.NullOr(PetWindowPoint),
+});
+const PlacesByLayout = Schema.Record(Schema.String, PlaceOnScreens);
+const NOWHERE: typeof PlacesByLayout.Type = {};
+const PLACES_KEY = "t3code:pet-screens";
+const LastPlace = Schema.NullOr(PetWindowPoint);
 
 export const MOST_FRAMES = 8;
 
 export type Grip = "move" | "n" | "e" | "s" | "w" | "ne" | "se" | "sw" | "nw";
 
-/**
- * The frames the pet stays in: in pixels of the screen, or for a pet inside K-code as parts of the
- * window, which may be resized.
- */
-export function usePetFrames(where: "screen" | "app") {
-  const [saved, save] = useLocalStorage("t3code:pet-frames", NONE, Frames);
+/** The frames of a pet inside K-code, as parts of the window, which may be resized. */
+export function useAppPetFrames() {
+  const [saved, save] = useLocalStorage(FRAMES_KEY, NONE, Frames);
   return [
-    saved[where],
-    (frames: ReadonlyArray<PetArea>) => save({ ...saved, [where]: frames }),
+    saved.app,
+    (frames: ReadonlyArray<PetArea>) => save((last) => ({ ...last, app: frames })),
   ] as const;
+}
+
+/**
+ * The frames and the place of a pet over all apps, in pixels of the screen. Each arrangement of
+ * screens keeps its own, so an unplugged screen takes its frames along and brings them back. One
+ * not seen before begins with what was saved without one.
+ */
+export function readPetPlace(layout: string): typeof PlaceOnScreens.Type {
+  return (
+    readLocalStorageValue(PLACES_KEY, NOWHERE, PlacesByLayout)[layout] ?? {
+      frames: readLocalStorageValue(FRAMES_KEY, NONE, Frames).screen,
+      at: readLocalStorageValue("t3code:pet-window", null, LastPlace),
+    }
+  );
+}
+
+export function usePetPlace(layout: string | null) {
+  const [places, save] = useLocalStorage(PLACES_KEY, NOWHERE, PlacesByLayout);
+  const place = layout === null ? null : (places[layout] ?? readPetPlace(layout));
+  return {
+    frames: place?.frames ?? NONE.screen,
+    /** `on` names the screens the change is for, when they may be others than those shown. */
+    save: (change: Partial<typeof PlaceOnScreens.Type>, on = layout) => {
+      if (on === null) return;
+      save((last) => ({ ...last, [on]: { ...readPetPlace(on), ...change } }));
+    },
+  };
 }
 
 const onResize = (run: () => void) => {
@@ -56,19 +93,22 @@ export const measured = (
   height: area.height / scale.y,
 });
 
-/** Where the top left corner of something `size` big may be: in the frames, or else in `screen`. */
+/** Where the top left corner of something `size` big may be, so that it stays in `area`. */
+export const roomIn = ({ x, y, width, height }: PetArea, size: Size): PetArea => ({
+  x,
+  y,
+  width: Math.max(0, width - size.width),
+  height: Math.max(0, height - size.height),
+});
+
+/** The same for all frames, or without any for where it may be then. */
 export function roomsOf(
   frames: ReadonlyArray<PetArea>,
   size: Size,
-  screen: PetArea,
+  free: readonly [PetArea, ...PetArea[]],
 ): readonly [PetArea, ...PetArea[]] {
-  const [first = screen, ...others] = frames.map(({ x, y, width, height }) => ({
-    x,
-    y,
-    width: Math.max(0, width - size.width),
-    height: Math.max(0, height - size.height),
-  }));
-  return [first, ...others];
+  const [first, ...others] = frames.map((frame) => roomIn(frame, size));
+  return first ? [first, ...others] : free;
 }
 
 const between = (least: number, value: number, most: number) =>

@@ -56,12 +56,17 @@ export function placePetWindow(
   );
   const { workArea } = display;
   const screen = belowMenuBar(display);
-  const screens = Electron.screen.getAllDisplays().map(belowMenuBar);
+  const displays = Electron.screen.getAllDisplays();
+  const around = {
+    screens: displays.map(belowMenuBar),
+    floors: displays.map(({ workArea: { x, y, width, height } }) => ({ x, y, width, height })),
+    layout: petScreenLayout(displays),
+  };
   if (place.fill) {
     // Linux window managers push so big a window off their panels.
     const covered = platform === "linux" ? workArea : screen;
     pet.setBounds(covered);
-    return { at: { x: covered.x, y: covered.y }, screen: covered, screens, bubble: null };
+    return { at: { x: covered.x, y: covered.y }, screen: covered, ...around, bubble: null };
   }
   const at = rounded(
     place.at ?? {
@@ -73,14 +78,37 @@ export function placePetWindow(
   const y = Math.max(screen.y, Math.min(at.y, screen.y + screen.height - height));
   // The size goes along every time: Windows drifts it when only the position is set.
   pet.setBounds({ x, y, width, height });
-  if (!bubble || !place.bubble) return { at: { x, y }, screen, screens, bubble: null };
+  if (!bubble || !place.bubble) return { at: { x, y }, screen, ...around, bubble: null };
   const size = {
     width: Math.round(place.bubble.width * zoom),
     height: Math.round(place.bubble.height * zoom),
   };
   const spot = petBubbleSpot({ x, y, width, height }, screen, size);
   bubble.setBounds({ ...rounded(spot), ...size });
-  return { at: { x, y }, screen, screens, bubble: { below: spot.below, lean: spot.lean } };
+  return { at: { x, y }, screen, ...around, bubble: { below: spot.below, lean: spot.lean } };
+}
+
+/**
+ * Which screens there are and where. Their ids are left out: they may change when a screen is
+ * plugged in again.
+ */
+const petScreenLayout = (displays: ReadonlyArray<Electron.Display>): string =>
+  displays
+    .map(({ label, bounds: { x, y, width, height } }) => `${label} ${width}x${height} ${x},${y}`)
+    .toSorted()
+    .join("; ");
+
+/** Tells when screens come, go or change, until the returned function is called. */
+export function watchPetScreens(onChange: () => void): () => void {
+  const { screen } = Electron;
+  screen.on("display-added", onChange);
+  screen.on("display-removed", onChange);
+  screen.on("display-metrics-changed", onChange);
+  return () => {
+    screen.off("display-added", onChange);
+    screen.off("display-removed", onChange);
+    screen.off("display-metrics-changed", onChange);
+  };
 }
 
 const belowMenuBar = ({ bounds, workArea }: Electron.Display) => ({

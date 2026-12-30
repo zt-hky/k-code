@@ -34,6 +34,8 @@ vi.mock("electron", async (importOriginal) => ({
       workAreaSize: { width: 1024, height: 1040 },
       workArea: { x: 0, y: 40, width: 1024, height: 1040 },
     })),
+    on: vi.fn(),
+    off: vi.fn(),
   },
 }));
 
@@ -57,7 +59,11 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { QUIT_SHORTCUT_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import {
+  PET_SCREENS_CHANGE_CHANNEL,
+  QUIT_SHORTCUT_CHANNEL,
+  SNAP_SHOT_EVENT_CHANNEL,
+} from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
@@ -1204,6 +1210,28 @@ describe("DesktopWindow", () => {
         assert.deepEqual(pet.setBounds.mock.lastCall, [
           { x: 1000, y: 1060, width: 100, height: 100 },
         ]);
+
+        // The same screens have the same name again after one was unplugged.
+        const display = (label: string, x: number, id: number) => {
+          const bounds = { x, y: 0, width: 1920, height: 1080 };
+          return { id, label, bounds, workArea: bounds } as Electron.Display;
+        };
+        const connect = (...displays: ReadonlyArray<Electron.Display>) => {
+          vi.mocked(Electron.screen.getAllDisplays).mockReturnValueOnce([...displays]);
+          return place({ x: 0, y: 0 });
+        };
+        const docked = yield* connect(display("Built-in", 0, 1), display("Dell", 1920, 2));
+        const alone = yield* connect(display("Built-in", 0, 1));
+        const again = yield* connect(display("Dell", 1920, 7), display("Built-in", 0, 1));
+        assert.lengthOf(docked!.screens, 2);
+        assert.notEqual(alone!.layout, docked!.layout);
+        assert.equal(again!.layout, docked!.layout);
+
+        const listener = vi
+          .mocked(Electron.screen.on)
+          .mock.calls.find(([event]) => String(event) === "display-removed")![1];
+        listener({} as Electron.Event, display("Dell", 1920, 7));
+        assert.deepEqual(fakeWindow.send.mock.lastCall, [PET_SCREENS_CHANGE_CHANNEL]);
       }).pipe(Effect.provide(layer));
     }),
   );

@@ -72,6 +72,10 @@ export const PetWindowLanding = Schema.Struct({
   screen: PetScreen,
   /** The same of every screen there is now. */
   screens: Schema.Array(PetScreen),
+  /** Those screens in the same order, also without the Dock and the taskbar. */
+  floors: Schema.optionalKey(Schema.Array(PetScreen)),
+  /** Names the screens and how they are arranged. It is the same whenever these are connected. */
+  layout: Schema.optionalKey(Schema.String),
   /** On which side of the pet the bubble fits, and where along its width the pet stands, 0 to 1. */
   bubble: Schema.NullOr(Schema.Struct({ below: Schema.Boolean, lean: Schema.Finite })),
 });
@@ -1268,6 +1272,8 @@ export interface DesktopBridge {
   allowPetWindow: (name: string) => Promise<boolean>;
   /** Moves, sizes and shows that window. Resolves with where it is; null once it is gone. */
   placePetWindow: (name: string, place: PetWindowPlace) => Promise<PetWindowLanding | null>;
+  /** While a pet has a window: a screen was connected, removed or changed. */
+  onPetScreensChange?: (listener: () => void) => () => void;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

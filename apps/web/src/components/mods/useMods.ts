@@ -117,8 +117,8 @@ const SETTING_COPY: Readonly<Record<string, string | Msg>> = {
   "Each subagent at work gets a small helper of its own beside the pet.": msg(
     "Each subagent at work gets a small helper of its own beside the pet.",
   ),
-  "Changes its look for the tool the agent uses, if this pet can.": msg(
-    "Changes its look for the tool the agent uses, if this pet can.",
+  "Wears an outfit at random, and one that fits the tool while the agent works.": msg(
+    "Wears an outfit at random, and one that fits the tool while the agent works.",
   ),
   "Thought bubble": msg("Thought bubble"),
   "Shows what the agent thinks or does above the pet.": msg(

@@ -6481,7 +6481,7 @@
   "d17c037dc1cb6d5e": "Transforms",
   "adb51f596c450a88": "Helpers",
   "2e4f91322c074464": "Each subagent at work gets a small helper of its own beside the pet.",
-  "2bef866745ea9543": "Changes its look for the tool the agent uses, if this pet can.",
+  "004976d4e3be2a85": "Wears an outfit at random, and one that fits the tool while the agent works.",
   "eba181905dbe68d8": "Thought bubble",
   "337ad1a465ece540": "Shows what the agent thinks or does above the pet.",
   "f396dd3c4f0fd2be": "Volume",

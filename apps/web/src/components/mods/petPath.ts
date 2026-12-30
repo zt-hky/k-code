@@ -48,8 +48,9 @@ export interface Way {
 const JUMP_REACH = 200;
 const HALF_TURN_MS = 1700;
 const HOP = 64;
-/** Shorter ways are not worth a take-off. */
+/** Shorter ways are not worth a take-off, and for a small pet still shorter ones. */
 const NEAR = 130;
+const NEAR_IN_SIZES = 1.2;
 export const WARP_MS = 460;
 
 const between = (least: number, value: number, most: number) =>
@@ -69,23 +70,26 @@ const isVehicle = (by: TravelMode): by is TravelMode & VehicleName =>
 
 const isOnFoot = (by: TravelMode) => by === "walk" || by === "hop";
 
-/** The way of a whole trip: every other time on foot, else not by the last vehicle again. */
+/** Any way the pet knows, but not the last one again. */
 export function chooseWay(
   by: ReadonlyArray<TravelMode>,
   last: TravelMode | null,
   random: () => number,
 ): Way {
   const flair = random();
-  const airy = by.filter((mode) => !isOnFoot(mode));
-  if (airy.length === 0 || (by.includes("walk") && random() < 0.5)) return { by: "walk", flair };
-  const fresh = airy.filter((mode) => mode !== last);
-  const choices = fresh.length > 0 ? fresh : airy;
-  return { by: choices[Math.floor(random() * choices.length)]!, flair };
+  const fresh = by.filter((mode) => mode !== last);
+  const choices = fresh.length > 0 ? fresh : by;
+  return { by: choices[Math.floor(random() * choices.length)] ?? "walk", flair };
 }
 
 /** A few steps are not worth the vehicle. */
-export function wayFor(distance: number, by: ReadonlyArray<TravelMode>, way: Way): Way {
-  if (distance >= NEAR) return way;
+export function wayFor(
+  distance: number,
+  by: ReadonlyArray<TravelMode>,
+  way: Way,
+  height: number,
+): Way {
+  if (distance >= Math.min(NEAR, height * NEAR_IN_SIZES)) return way;
   const onFoot = by.filter(isOnFoot);
   return { ...way, by: onFoot[Math.floor(way.flair * onFoot.length)] ?? way.by };
 }

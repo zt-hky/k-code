@@ -20,6 +20,7 @@ import {
   errandFor,
   fetches,
   isTool,
+  placeToSettle,
   planTrip,
   roomAt,
   type Scene,
@@ -34,6 +35,7 @@ import {
   planLegs,
   type Spot,
   type TravelMode,
+  WARP_MS,
   warpLegs,
   type Way,
   wayFor,
@@ -59,7 +61,18 @@ const REST: ModMotion = { gait: "rest", facing: "right", up: false, carrying: fa
 
 /** What a pet does that does not say how it gets about. */
 export const travelOf = ({ travel }: ModManifest): Required<PetTravel> => ({
-  by: travel?.by ?? ["walk", "hop", "fly", "board", "cloud"],
+  by: travel?.by ?? [
+    "walk",
+    "hop",
+    "fly",
+    "ufo",
+    "rocket",
+    "car",
+    "board",
+    "broom",
+    "cloud",
+    "balloon",
+  ],
   warp: travel?.warp ?? "puff",
 });
 
@@ -86,19 +99,19 @@ interface Walker {
   readonly plan: () => Omit<TourPlan, "random" | "tired">;
 }
 
-interface Wanderer {
+export interface Wanderer {
   /** `travels` is false for a pet that works in its place. */
   readonly set: (errand: Errand, pace: number, travels: boolean) => void;
   /** The user took it; it stays where it is put for a while. */
   readonly halt: () => void;
-  /** Told of its frames. When they are others now, it may have to go into one. */
+  /** Told of its frames and screens. It appears in them, and goes there when they are others now. */
   readonly settleIn: (frames: string) => void;
   readonly stop: () => void;
 }
 
 /**
  * Most of the time the pet works at its place, whatever the agent does. It goes out once in a
- * while, by one way there and back, so that it is no strain to have in view all day.
+ * while, so that it is no strain to have in view all day. In frames it then settles elsewhere.
  */
 export function createWanderer(walker: Walker): Wanderer {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -116,18 +129,22 @@ export function createWanderer(walker: Walker): Wanderer {
   let phase: "still" | "held" | "touring" = "still";
   let calledHome = false;
   let way: Way = { by: "walk", flair: 0.5 };
-  let lastRide: TravelMode | null = null;
-  let settledIn = "";
+  let lastWay: TravelMode | null = null;
+  let settledIn: string | null = null;
+  /** Where it settled in its frames, and where it will after this trip. */
+  let nest: Spot | null = null;
+  let nextNest: Spot | null = null;
 
   const wait = (ms: number, run: () => void) => {
     clearTimeout(timer);
     timer = setTimeout(run, ms);
   };
 
-  /** Its home is where the user put it, or the nearest place in a frame. */
+  /** Its home is where it settled, or where the user put it, or the nearest place in a frame. */
   const planNow = (): TourPlan => {
     const plan = walker.plan();
-    const home = within(plan.home, roomAt(plan.home, plan.rooms));
+    const place = nest ?? plan.home;
+    const home = within(place, roomAt(place, plan.rooms));
     const tired = !isOff(errand) && performance.now() - since > LONG_RUN_MS;
     return { ...plan, home, tired, random: Math.random };
   };
@@ -160,12 +177,21 @@ export function createWanderer(walker: Walker): Wanderer {
     calledHome = false;
     phase = "touring";
     trip = next;
-    way = chooseWay(walker.plan().travel.by, lastRide, Math.random);
-    if (way.by !== "walk") lastRide = way.by;
-    follow(planTrip(next, planNow()));
+    // Called home mid-trip, its home is already the place it was going to settle in.
+    if (next === "home" && nextNest) [nest, nextNest] = [nextNest, null];
+    const plan = planNow();
+    const stops = planTrip(next, plan);
+    const end = stops.at(-1);
+    if (plan.framed && next !== "home" && end) nextNest = { x: end.x, y: end.y };
+    pickWay(plan);
+    follow(stops);
+  };
+  const pickWay = ({ travel }: Pick<TourPlan, "travel">) => {
+    way = chooseWay(travel.by, lastWay, Math.random);
   };
   /** Goes back to its place when it is not there. False when it is. */
   const returnHome = (): boolean => {
+    if (nextNest) [nest, nextNest] = [nextNest, null];
     const { home } = planNow();
     const at = walker.at();
     if (Math.hypot(at.x - home.x, at.y - home.y) < 3) return false;
@@ -182,14 +208,20 @@ export function createWanderer(walker: Walker): Wanderer {
   const legsTo = (stop: TripStop): ReadonlyArray<Leg> => {
     const from = walker.at();
     if (!contains(stop.area, from)) return warpLegs(from, stop);
-    if (stop.by) return planLegs(from, stop, { by: stop.by, flair: Math.random() });
     const reach = stop.orbit ? Infinity : Math.hypot(stop.x - from.x, stop.y - from.y);
-    return planLegs(from, stop, wayFor(reach, walker.plan().travel.by, way));
+    const { travel, size } = walker.plan();
+    const used = stop.by
+      ? { by: stop.by, flair: Math.random() }
+      : wayFor(reach, travel.by, way, size.height);
+    lastWay = used.by;
+    return planLegs(from, stop, used);
   };
 
   const follow = ([stop, ...later]: ReadonlyArray<TripStop>) => {
     if (stop === undefined) return settle();
     if (walker.busy()) return wait(BUSY_MS, () => follow([stop, ...later]));
+    // It comes back by other means than it went.
+    if (later.length === 0 && trip !== "home") pickWay(walker.plan());
     const legs = legsTo(stop);
     const item = stop.item ?? null;
     const { step: arrived, ...onTheWay } = stop.scene ?? {};
@@ -235,6 +267,7 @@ export function createWanderer(walker: Walker): Wanderer {
   };
   const settle = () => {
     phase = "still";
+    if (nextNest) [nest, nextNest] = [nextNest, null];
     cameHomeAt = performance.now();
     // It opens what it brought, whatever the agent does by now.
     work(fetches(trip) && !isOff(errand) ? trip : errand);
@@ -242,6 +275,15 @@ export function createWanderer(walker: Walker): Wanderer {
     deskUntil = performance.now() + DESK_MS;
     if (isTool(errand)) furnish(errand);
     rest(aRest());
+  };
+
+  /** Is there all at once, where it will stay. */
+  const appear = () => {
+    walker.step(planNow().home);
+    if (!travels) return settle();
+    phase = "touring";
+    show({ ...AT_REST, motion: { ...REST, gait: "warp" }, warp: "in" });
+    wait(WARP_MS, settle);
   };
 
   return {
@@ -270,6 +312,7 @@ export function createWanderer(walker: Walker): Wanderer {
     },
     halt() {
       phase = "held";
+      nest = nextNest = null;
       clearTimeout(deskTimer);
       walker.show({ ...AT_REST, crew: null });
       const comeBack = () => {
@@ -282,10 +325,18 @@ export function createWanderer(walker: Walker): Wanderer {
     },
     settleIn(frames) {
       if (frames === settledIn) return;
+      const appears = settledIn === null;
       settledIn = frames;
-      if (phase === "touring") calledHome = true;
+      const plan = planNow();
+      nextNest = null;
+      nest = plan.framed && travels ? placeToSettle(plan) : null;
+      if (appears && phase === "still") return appear();
       // Its helpers move along with the edges of the screen, and must be there from the start.
-      else if (!returnHome() && phase === "still") work(errand);
+      // A trip under way was planned for other frames, so it ends here.
+      if (!returnHome()) {
+        if (phase === "touring") settle();
+        else if (phase === "still") work(errand);
+      }
     },
     stop() {
       clearTimeout(timer);
@@ -301,11 +352,14 @@ export function createWanderer(walker: Walker): Wanderer {
 export function usePetRoaming({
   state,
   frames,
+  layout = "",
   resting,
   ...walker
 }: Omit<Walker, "show"> & {
   readonly state: ModState;
   readonly frames: ReadonlyArray<PetArea>;
+  /** Names the screens it is on. */
+  readonly layout?: string;
   /** Nobody sees it, or the user moves or resizes it. */
   readonly resting: boolean;
 }): PetTrip & { readonly halt: () => void } {
@@ -336,7 +390,7 @@ export function usePetRoaming({
   }, []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the walk, outside React, what the agent does now
   useEffect(() => wanderer.current?.set(errand, pace, travels), [errand, pace, travels]);
-  const framesKey = JSON.stringify(frames);
+  const framesKey = `${layout}\n${JSON.stringify(frames)}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the walk, outside React, that the user drew other frames
   useEffect(() => {
     if (!resting) wanderer.current?.settleIn(framesKey);

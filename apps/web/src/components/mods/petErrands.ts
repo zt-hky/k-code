@@ -63,6 +63,8 @@ export interface TourPlan {
   readonly rooms: readonly [PetArea, ...PetArea[]];
   /** The screen that a spot is on. What stands around the pet there may be anywhere in it. */
   readonly screenAt: (spot: Spot) => PetArea;
+  /** The user drew frames. Then it has no place of its own and settles anywhere in them. */
+  readonly framed: boolean;
   readonly travel: Required<PetTravel>;
   /** How big its things are. At 1 a cabinet is almost twice as high as the pet. */
   readonly props: number;
@@ -404,9 +406,19 @@ const FETCHED: Partial<Record<Errand, Stop["item"]>> = {
   web: "page",
 };
 
+/** Any place in the room, or now and then in another one. */
+export function placeToSettle(
+  { rooms, random }: Pick<TourPlan, "rooms" | "random">,
+  near?: PetArea,
+): Spot {
+  const room =
+    near && random() < 0.6 ? near : (rooms[Math.floor(random() * rooms.length)] ?? rooms[0]);
+  return { x: room.x + room.width * random(), y: room.y + room.height * random() };
+}
+
 /**
- * The trip with its way back. Every stop lies where the pet may be. With several frames it
- * sometimes does its errand in another one.
+ * The trip with its way back, or in frames to the next place where it settles. Every stop lies
+ * where the pet may be. With several frames or screens it sometimes does its errand in another one.
  */
 export function planTrip(errand: Errand, plan: TourPlan): ReadonlyArray<TripStop> {
   const { home, rooms, random } = plan;
@@ -421,10 +433,12 @@ export function planTrip(errand: Errand, plan: TourPlan): ReadonlyArray<TripStop
     ...(goesOut ? [{ ...base, pause: errand === "agent" ? 2500 : 500 }] : []),
     ...planTour(errand, { ...plan, area, home: base }),
   ];
+  const end = plan.framed && errand !== "home" ? placeToSettle(plan, area) : home;
+  const last = roomAt(end, rooms);
   const item =
     tour.at(-1)?.scene?.name === "cabinet" && errand === "edit" ? "sheet" : FETCHED[errand];
   return [
     ...tour.map((stop) => ({ ...stop, ...within(stop, area), area })),
-    { ...within(home, own), pause: 500, area: own, ...(item ? { item } : {}) },
+    { ...within(end, last), pause: 500, area: last, ...(item ? { item } : {}) },
   ];
 }

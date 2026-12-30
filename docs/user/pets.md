@@ -13,17 +13,21 @@ Turn on **Settings → Pets → Show a pet** and choose one below it. There is o
 - **Thought bubble:** the pet says what the agent thinks or does right now. Choose the tool's icon only, the icon with a few words, the icon with the tool's name and its arguments, or **Off**. K-code draws the bubble; the pet itself never reads your thread.
 - **Work scenes:** the pet acts out the tool. It climbs a cabinet, digs through its drawers and carries a book home to read; it flies from paper to paper with a lens; it circles a globe for web pages; it crosses out and rewrites a file; it types in a small terminal, ticks off tests, draws branches for git, and sends out a paper plane for a subagent. All of it takes the pet's own colors and outline, and turns into pixels for a pixel pet.
 - **Helpers:** each subagent at work gets a small helper of its own beside the pet. It appears, acts out the tool the subagent uses, brings the pet what it made when it is done, and leaves. Every pet has its own kinds, such as a star for a night fox or a carrot for a rabbit. When there are many, they line up in rows as for a class photo.
-- **Roaming:** the pet goes to its work, near the files, the terminal or the row of an edit. It walks, hops and flies, and depending on the pet it takes a flying saucer, a rocket, a flying car, a hoverboard, a broom, a cloud or a balloon, or it vanishes and appears elsewhere. Outside K-code, or while another app is in front, it uses the edges of your screen. Choose **While the agent works** to stop its strolls when nothing happens, or **Stays in place**. Drag it and it stays there for a while, and that is its new home.
+- **Roaming:** the pet goes to its work, near the files, the terminal or the row of an edit. It walks, hops and flies, and depending on the pet it takes a flying saucer, a rocket, a flying car, a hoverboard, a broom, a cloud or a balloon, or it vanishes and appears elsewhere. It picks one at random for each way. Outside K-code, or while another app is in front, it uses the edges of your screens. Choose **While the agent works** to stop its strolls when nothing happens, or **Stays in place**. Drag it and it stays there for a while, and that is its new home.
 - **Breaks:** now and then it drinks a bubble tea, dances, reads, chases a firefly, swims with a ring or jumps into a pool. When a run takes long it gets tired and needs a coffee.
-- **Transforms:** some pets change their look with the tool: glasses for reading, a hard hat for the terminal, or a new body.
+- **Transforms:** a pet that has outfits appears in one at random and changes it every few minutes. While the agent works it picks one that fits the tool: a detective's hat for a search, a hard hat for the terminal, or a new body. Codex pets and the built-in pixel pets keep their usual look.
 
 The pet mostly works at its place and goes out about once a minute while the agent works, less often when nothing happens. It keeps a look for a few minutes. **Liveliness** sets how often all of this happens: **Calm** for less, **Lively** for a pet that hardly sits still. It stays put when that is **Still** or your system reduces motion.
 
 ## Frames to stay in
 
-Right-click the pet and choose **Roaming frames…** to say where it may be. Drag on an empty place to draw a frame, up to eight of them. Move a frame by dragging it, resize it at its edges and corners, and remove it with its **×**. With a frame focused, the arrow keys move it, Shift with the arrow keys resizes it, and Delete removes it. **Done** or Escape closes the editor.
+Right-click the pet and choose **Roaming frames…** to say where it may be. Drag on an empty place to draw a frame, up to eight on each screen. Over your other apps, all screens show the editor at once. Move a frame by dragging it, resize it at its edges and corners, and remove it with its **×**. With a frame focused, the arrow keys move it, Shift with the arrow keys resizes it, and Delete removes it. **Done** or Escape closes the editor.
 
-The pet stays in its frames and warps from one to another. Without frames it may go anywhere. The frames inside K-code are apart from those on your screen and follow the size of the window.
+The pet stays in its frames, warps from one to another, and settles in another spot after each trip. Drag it and it stays where you put it until the next one. Without frames it may go anywhere on all your screens and comes back to its place.
+
+Each set of screens has frames and a place of its own. Unplug a monitor and the pet uses those for the screens that are left; plug it in again and the earlier ones are back. A set K-code has not seen before starts without frames; those drawn before K-code told sets apart still count where their screen is there.
+
+The frames inside K-code are apart from those on your screens and follow the size of the window.
 
 ## Over your other apps
 
@@ -91,6 +95,6 @@ More acts are optional. List those you draw in `also`, and the pet shows them in
 
 K-code moves the pet; the page only draws how. `kcode.motion` says where it heads: `{ gait, facing, up, carrying, ride }`. `ride` names the vehicle, or `ring` or `pool` when it swims.
 
-`forms` names what the pet turns into for a tool, an activity or a ride, such as `{ terminal: ["robot", "hacker"], web: "astronaut", pool: "swimmer" }`. From a list it takes one at random, and another after a while. K-code picks the moment, covers the change with a puff of smoke, sets `data-form` on the page's `<html>` and calls `transform(form)`, with `""` for its usual self.
+`forms` names what the pet turns into for a tool, an activity or a ride, such as `{ terminal: ["robot", "hacker"], web: "astronaut", pool: "swimmer" }`. It wears one of them at random from the start and another after a while; while the agent works, one of the tool's. K-code picks the moment, covers the change with a puff of smoke, sets `data-form` on the page's `<html>` and calls `transform(form)`, with `""` for its usual self.
 
 For a sprite sheet, pass `acts` with frames and times, such as `{ idle: { frames: [0, 1, 2], ms: [200, 120, 400], rest: 3000 } }`. `show(act, frame)` then runs for each frame.

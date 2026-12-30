@@ -158,6 +158,11 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   allowPetWindow: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_PET_WINDOW_CHANNEL, name),
   placePetWindow: (name, place) =>
     ipcRenderer.invoke(IpcChannels.PLACE_PET_WINDOW_CHANNEL, { name, place }),
+  onPetScreensChange: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on(IpcChannels.PET_SCREENS_CHANGE_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.PET_SCREENS_CHANGE_CHANNEL, handler);
+  },
   getPrimaryPasteEnabled: () => primaryPasteEnabled,
   getSystemLocale: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_SYSTEM_LOCALE_CHANNEL);

@@ -38,6 +38,7 @@ import {
   MENU_ACTION_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
   SNAP_SHOT_EVENT_CHANNEL,
+  PET_SCREENS_CHANGE_CHANNEL,
   SYSTEM_RESUME_CHANNEL,
   TRACKPAD_SCROLL_BEGIN_CHANNEL,
   TRACKPAD_SCROLL_END_CHANNEL,
@@ -57,7 +58,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import { isWaylandSession } from "../snapShot/snapShot.ts";
-import { PET_WINDOW_OPTIONS, placePetWindow, showPetWindow } from "./PetWindow.ts";
+import { PET_WINDOW_OPTIONS, placePetWindow, showPetWindow, watchPetScreens } from "./PetWindow.ts";
 import * as WslImagePaste from "./WslImagePaste.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
 import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
@@ -1012,7 +1013,11 @@ export const make = Effect.gen(function* () {
         void runPromise(electronApp.quit);
       },
     });
+    let unwatchPetScreens: (() => void) | null = null;
     const adoptPetWindow = (pet: Electron.BrowserWindow, name: string) => {
+      unwatchPetScreens ??= watchPetScreens(() => {
+        if (!window.isDestroyed()) window.webContents.send(PET_SCREENS_CHANGE_CHANNEL);
+      });
       petWindows.set(name, { window: pet, place: null });
       // A minimized app must still tell its pet what the agents do.
       holdBackgroundThrottlingOff(window.webContents, "pet-window", true);
@@ -1022,7 +1027,10 @@ export const make = Effect.gen(function* () {
       pet.webContents.on("will-navigate", (event) => event.preventDefault());
       pet.once("closed", () => {
         petWindows.delete(name);
-        if (petWindows.size === 0 && !window.isDestroyed()) {
+        if (petWindows.size > 0) return;
+        unwatchPetScreens?.();
+        unwatchPetScreens = null;
+        if (!window.isDestroyed()) {
           holdBackgroundThrottlingOff(window.webContents, "pet-window", false);
         }
       });

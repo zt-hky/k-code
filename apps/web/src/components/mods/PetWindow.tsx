@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { PetWindowPoint } from "@t3tools/contracts/ipc";
+import type { PetWindowLanding, PetWindowPoint } from "@t3tools/contracts/ipc";
 import {
   type ModDrag,
   OVERLAY_SIZE,
@@ -10,11 +10,9 @@ import {
   PETS_ID,
   resolveModSettings,
 } from "@t3tools/shared/mods";
-import * as Schema from "effect/Schema";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useClientSettings } from "~/hooks/useSettings";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { ModFrame } from "./ModFrame";
@@ -26,12 +24,11 @@ import {
   sameSide,
   useBubbleMode,
 } from "./PetBubble";
-import type { Framed } from "./ModLayer";
 import { PET_BODY_STYLES, PetBody } from "./PetBody";
 import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
 import { contains } from "./petPath";
 import { findRegion, type Region, roomAt } from "./petErrands";
-import { measured, roomsOf } from "./petFrames";
+import { measured, readPetPlace, roomIn, roomsOf, usePetPlace } from "./petFrames";
 import { PetFramesEditor } from "./PetFramesEditor";
 import { type PetLook, usePetLook } from "./petLook";
 import { PetItem, PetScene, propsScale, sceneSize } from "./PetScene";
@@ -52,8 +49,6 @@ html,body{margin:0;overflow:hidden;background:transparent}
 svg{width:16px;height:16px}`;
 
 const SCENE_WINDOW_STYLES = `html,body{margin:0;height:100%;overflow:hidden;background:transparent}`;
-
-const SavedPlace = Schema.NullOr(PetWindowPoint);
 
 // `window.open` reuses a window that has the same name, and a closing one keeps its name a moment.
 let openedWindows = 0;
@@ -112,16 +107,12 @@ function regionOnScreen(region: Region, screen: PetArea): PetArea | null {
 
 const middleOf = ({ x, y, width, height }: PetArea) => ({ x: x + width / 2, y: y + height / 2 });
 
-/** The screen the pet is on, without the menu bar and the Dock. Chromium names its corner too. */
-function screenArea(pet: Window): PetArea {
-  const {
-    availLeft: x = 0,
-    availTop: y = 0,
-    availWidth: width,
-    availHeight: height,
-  } = pet.screen as Screen & { readonly availLeft?: number; readonly availTop?: number };
-  return { x, y, width, height };
-}
+/** Unplugging a screen comes as several events. */
+const SCREENS_SETTLE_MS = 400;
+
+type Screens = Required<Pick<PetWindowLanding, "screens" | "floors" | "layout">>;
+const NO_SCREENS: Screens = { screens: [], floors: [], layout: "" };
+const NOWHERE: PetArea = { x: 0, y: 0, width: 0, height: 0 };
 
 /**
  * The pet over all apps. Like a thread pop-out, its window is an empty document this page draws
@@ -130,13 +121,16 @@ function screenArea(pet: Window): PetArea {
 export function PetWindow({
   pet: { mod, environmentId },
   threadRef,
-  framed: { frames, framing, onFrames, onFramed },
+  framing,
+  onFramed,
   onMenu,
   onClosed,
 }: {
   readonly pet: Pet;
   readonly threadRef: ScopedThreadRef | null;
-  readonly framed: Framed;
+  /** The user draws its frames. */
+  readonly framing: boolean;
+  readonly onFramed: () => void;
   readonly onMenu: () => void;
   /** The system has no such window, or closed it. */
   readonly onClosed: () => void;
@@ -145,13 +139,13 @@ export function PetWindow({
   const savedScale = useClientSettings((settings) => overlayScale(settings.modSettings[PETS_ID]));
   const [resizing, setResizing] = useState<number | null>(null);
   const scale = resizing ?? savedScale;
-  const [saved, save] = useLocalStorage("t3code:pet-window", null, SavedPlace);
+  const [{ screens, floors, layout }, setScreens] = useState(NO_SCREENS);
+  const { frames, save } = usePetPlace(layout || null);
   const opened = useDrawnWindow(onClosed);
-  const at = useRef(saved);
+  const at = useRef<PetWindowPoint | null>(null);
   /** Where it lives: where the user put it, while it may be out on a trip. */
-  const home = useRef(saved);
+  const home = useRef<PetWindowPoint | null>(null);
   const draggedFrom = useRef<PetWindowPoint | null>(null);
-  const screens = useRef<ReadonlyArray<PetArea>>([]);
   const [landed, setLanded] = useState(false);
 
   const state = useModState(threadRef, []);
@@ -170,20 +164,45 @@ export function PetWindow({
       ...(talks && bubbleWindow ? { bubble: { name: bubbleWindow, ...PET_BUBBLE_SIZE } } : {}),
     });
     if (!landing) return null;
-    screens.current = landing.screens;
     const { bubble } = landing;
     if (bubble) setSide((last) => (sameSide(last, bubble) ? last : bubble));
-    return landing.at;
+    // An older desktop app than this page tells neither.
+    const floors = landing.floors ?? landing.screens;
+    const layout = landing.layout ?? JSON.stringify(landing.screens);
+    return { ...landing, floors, layout };
   };
-  const fit = useEffectEvent(() => {
-    void place(at.current).then((landed) => {
-      at.current ??= landed;
-      home.current ??= landed;
-      setLanded(landed !== null);
-    });
-  });
+  const placeAgain = async () => {
+    const landing = await place(at.current);
+    if (landing && landing.layout !== layout) {
+      // Other screens than before, where it has a place and frames of its own.
+      const { at: spot } = readPetPlace(landing.layout);
+      const moved = spot ? await place(spot) : landing;
+      at.current = home.current = moved?.at ?? landing.at;
+      setScreens(landing);
+    } else if (
+      landing &&
+      // A Dock or panel that moved takes other parts of the same screens.
+      JSON.stringify([landing.screens, landing.floors]) !== JSON.stringify([screens, floors])
+    ) {
+      setScreens(landing);
+    }
+    setLanded(landing !== null);
+  };
+  const fit = useEffectEvent(() => void placeAgain());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sizes and first shows the native windows, which React does not draw
   useEffect(fit, [opened, width, height, scale, talks, bubbleWindow]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the system tells when a screen comes or goes
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = window.desktopBridge?.onPetScreensChange?.(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fit(), SCREENS_SETTLE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, []);
 
   const look = usePetLook(mod);
   const wantsHelpers = useClientSettings(
@@ -198,6 +217,7 @@ export function PetWindow({
   const { motion, item, scene, ride, warp, mood, crew, halt } = usePetRoaming({
     state,
     frames,
+    layout,
     resting: !landed || resizing !== null || framing,
     at: () => at.current ?? { x: 0, y: 0 },
     step: (spot) => {
@@ -208,21 +228,27 @@ export function PetWindow({
       draggedFrom.current !== null || (opened?.window.document.body.matches(":hover") ?? false),
     plan: () => {
       const size = zoomed();
-      const screen = screenArea(opened?.window ?? window);
+      const [screen = NOWHERE, ...otherScreens] = screens;
       const place = home.current ?? { x: screen.x, y: screen.y };
-      // Frames on a screen that is not connected wait until it is back.
+      const center = middleOf({ ...place, ...size });
+      const homeScreen = screens.findIndex((area) => contains(area, center));
+      const floor = floors[homeScreen] ?? screen;
+      // What the user drew before screens had frames of their own may lie on one that is not here.
       const here = frames.filter((frame) =>
-        screens.current.some((area) => contains(area, middleOf(frame))),
+        screens.some((area) => contains(area, middleOf(frame))),
       );
-      const [first = screen, ...others] = screens.current;
       return {
         home: place,
         size,
-        screenAt: (spot) => roomAt(spot, [first, ...others]),
-        rooms: roomsOf(here, size, roomFor(screen, size, place)),
+        screenAt: (spot) => roomAt(spot, [screen, ...otherScreens]),
+        rooms: roomsOf(here, size, [
+          roomFor(floor, size, place),
+          ...floors.filter((other) => other !== floor).map((other) => roomIn(other, size)),
+        ]),
+        framed: here.length > 0,
         travel,
         props: propsScale(look),
-        find: (region) => regionOnScreen(region, screen),
+        find: (region) => regionOnScreen(region, floor),
       };
     },
   });
@@ -236,17 +262,17 @@ export function PetWindow({
     const from = draggedFrom.current;
     if (from === null) return;
     if (done) draggedFrom.current = null;
-    void place({ x: from.x + dx, y: from.y + dy }).then((landed) => {
-      if (!landed || !done) return;
-      at.current = home.current = landed;
-      save(landed);
+    void place({ x: from.x + dx, y: from.y + dy }).then((landing) => {
+      if (!landing || !done) return;
+      at.current = home.current = landing.at;
+      save({ at: landing.at }, landing.layout);
     });
   };
 
   if (opened === null) return null;
   const page = createPortal(
     <OwnerWindowContext value={opened.window}>
-      <style>{STYLES + PET_BODY_STYLES}</style>
+      <style>{STYLES + PET_BODY_STYLES + (landed ? "" : "body{visibility:hidden}")}</style>
       <PetBody
         warp={warp}
         warpStyle={travel.warp}
@@ -284,16 +310,19 @@ export function PetWindow({
   return (
     <>
       {page}
-      {framing ? (
-        <FramesWindow
-          near={() => home.current}
-          frames={frames}
-          least={zoomed()}
-          look={look}
-          onFrames={onFrames}
-          onDone={onFramed}
-        />
-      ) : null}
+      {framing
+        ? screens.map((screen) => (
+            <FramesWindow
+              key={`${layout} ${screen.x},${screen.y}`}
+              on={screen}
+              frames={frames}
+              least={zoomed()}
+              look={look}
+              onFrames={(next) => save({ frames: next })}
+              onDone={onFramed}
+            />
+          ))
+        : null}
       {scene !== null || state.status === "working" ? (
         <StageWindow
           box={scene && { ...sceneSize(scene), x: scene.x, y: scene.y, key: scene.name }}
@@ -337,16 +366,16 @@ interface StageBox extends PetArea {
   readonly key: string;
 }
 
-/** Over the whole screen the pet is on, for drawing its frames. Those on other screens stay. */
+/** Over one whole screen, for drawing the frames there. Each screen has such a window. */
 function FramesWindow({
-  near,
+  on,
   frames,
   least,
   look,
   onFrames,
   onDone,
 }: {
-  readonly near: () => PetWindowPoint | null;
+  readonly on: PetArea;
   readonly frames: ReadonlyArray<PetArea>;
   readonly least: { readonly width: number; readonly height: number };
   readonly look: PetLook;
@@ -356,8 +385,7 @@ function FramesWindow({
   const opened = useDrawnWindow(onDone);
   const [screen, setScreen] = useState<PetArea | null>(null);
   const cover = useEffectEvent((name: string) => {
-    const at = near();
-    const place = { width: 1, height: 1, ...(at ? { at } : {}), fill: true };
+    const place = { width: 1, height: 1, at: middleOf(on), fill: true };
     void window.desktopBridge?.placePetWindow(name, place).then((landing) => {
       if (landing) setScreen(landing.screen);
       else onDone();

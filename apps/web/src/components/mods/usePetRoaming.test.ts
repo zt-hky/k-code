@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { Errand } from "./petErrands";
-import type { Spot } from "./petPath";
-import { createWanderer } from "./usePetRoaming";
+import type { Errand, TourPlan } from "./petErrands";
+import { contains, type Spot } from "./petPath";
+import { createWanderer, type Wanderer } from "./usePetRoaming";
 
 const TOOLS: ReadonlyArray<Errand> = ["read", "think", "search", "terminal", "think", "edit"];
 
@@ -31,6 +31,7 @@ function watch(minutes: number, pace: number, errandAt: (second: number) => Erra
       rooms: [area],
       travel: { by: ["walk", "hop", "fly", "ufo"], warp: "puff" },
       props: 0.6,
+      framed: false,
       find: () => null,
     }),
   });
@@ -69,6 +70,68 @@ describe("createWanderer", () => {
     expect(usual.trips).toBeGreaterThan(0.1);
     expect(usual.moving).toBeLessThan(0.1);
     expect(calm.trips).toBeLessThan(usual.trips);
+  });
+
+  /** A framed pet on its first trip from where it settled. `rooms` may change under it. */
+  function framedTrip(): {
+    readonly wanderer: Wanderer;
+    readonly out: { at: Spot; rooms: TourPlan["rooms"] };
+    readonly nest: Spot;
+  } {
+    vi.useFakeTimers();
+    let seed = 3;
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    });
+    const screen = { x: 0, y: 0, width: 1500, height: 800 };
+    const out = {
+      at: { x: 100, y: 100 } as Spot,
+      rooms: [{ x: 0, y: 0, width: 600, height: 400 }] as TourPlan["rooms"],
+    };
+    const wanderer = createWanderer({
+      at: () => out.at,
+      step: (spot) => {
+        out.at = spot;
+      },
+      show: () => {},
+      busy: () => false,
+      plan: () => ({
+        home: { x: 100, y: 100 },
+        size: { width: 96, height: 104 },
+        screenAt: () => screen,
+        rooms: out.rooms,
+        travel: { by: ["walk", "fly"], warp: "puff" },
+        props: 0.6,
+        framed: true,
+        find: () => null,
+      }),
+    });
+    wanderer.settleIn("first");
+    wanderer.set("read", 1, true);
+    vi.advanceTimersByTime(2000);
+    const nest = out.at;
+    while (Math.hypot(out.at.x - nest.x, out.at.y - nest.y) < 3) vi.advanceTimersByTime(100);
+    return { wanderer, out, nest };
+  }
+
+  it("goes on to where it settles next when the agent is done mid-trip", () => {
+    const { wanderer, out, nest } = framedTrip();
+    wanderer.set("stroll", 1, true);
+    vi.advanceTimersByTime(20_000);
+    // Its helpers and desk are put at the new place, so it must not stop at the old one.
+    expect(Math.hypot(out.at.x - nest.x, out.at.y - nest.y)).toBeGreaterThan(3);
+    wanderer.stop();
+  });
+
+  it("goes into the new frames though the agent changes its tool right after", () => {
+    const { wanderer, out } = framedTrip();
+    out.rooms = [{ x: 900, y: 500, width: 300, height: 200 }];
+    wanderer.settleIn("second");
+    wanderer.set("search", 1, true);
+    vi.advanceTimersByTime(10_000);
+    expect(contains(out.rooms[0], out.at)).toBe(true);
+    wanderer.stop();
   });
 
   it("comes home and stays there when the agent is done while it is out", () => {

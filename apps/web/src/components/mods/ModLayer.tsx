@@ -29,7 +29,7 @@ import { type BubbleSide, PetBubble, sameSide, useBubbleMode } from "./PetBubble
 import { PET_BODY_STYLES, PetBody } from "./PetBody";
 import { crewBox, PetCrew, usePetCrew } from "./PetCrew";
 import { findRegion } from "./petErrands";
-import { measured, reshape, roomsOf, useAppSize, usePetFrames } from "./petFrames";
+import { measured, reshape, roomsOf, useAppPetFrames, useAppSize } from "./petFrames";
 import { PetFramesEditor } from "./PetFramesEditor";
 import { usePetLook } from "./petLook";
 import { PetItem, PetScene, propsScale, sceneSize } from "./PetScene";
@@ -121,9 +121,9 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
   const { outside } = usePetChoice();
   const [windowFailed, setWindowFailed] = useState(false);
   const inWindow = isElectron && outside && !windowFailed;
-  const [frames, saveFrames] = usePetFrames(inWindow ? "screen" : "app");
+  const [frames, saveFrames] = useAppPetFrames();
   const [framing, setFraming] = useState(false);
-  const framed = { frames, framing, onFrames: saveFrames, onFramed: () => setFraming(false) };
+  const onFramed = () => setFraming(false);
   const openMenu = async (at?: MenuPoint) => {
     const items: ReadonlyArray<
       ContextMenuItem<"settings" | "frames" | "outside" | "reveal" | "off">
@@ -155,7 +155,8 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
       <PetWindow
         pet={pet}
         threadRef={threadRef}
-        framed={framed}
+        framing={framing}
+        onFramed={onFramed}
         onMenu={() => void openMenu()}
         onClosed={() => setWindowFailed(true)}
       />
@@ -170,14 +171,14 @@ function PetLayer({ pet, threadRef, hidden }: LayerProps & { readonly pet: Pet }
       threadRef={threadRef}
       hidden={hidden}
       startRight={START_RIGHT}
-      framed={framed}
+      framed={{ frames, framing, onFrames: saveFrames, onFramed }}
       onMenu={(at) => void openMenu(at)}
     />
   );
 }
 
 /** The frames a pet stays in, and whether the user draws them now. */
-export interface Framed {
+interface Framed {
   readonly frames: ReadonlyArray<PetArea>;
   readonly framing: boolean;
   readonly onFrames: (frames: ReadonlyArray<PetArea>) => void;
@@ -294,8 +295,9 @@ function Overlay({
             return reshape(least, "move", 0, 0, size, app);
           }),
           size,
-          roomFor(area, size, home),
+          [roomFor(area, size, home)],
         ),
+        framed: frames.length > 0,
         travel,
         props: propsScale(look),
         find: findRegion,
