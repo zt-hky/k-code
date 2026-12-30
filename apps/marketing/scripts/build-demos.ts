@@ -32,10 +32,18 @@ NodeFS.writeFileSync(
   `${JSON.stringify({ fragment }, null, 2)}\n`,
 );
 for (const [name, title] of Object.entries(TITLES)) {
-  const markup = NodeFS.readFileSync(new URL(`demos/${name}.ui.html`, site), "utf8");
+  // Diagrams end their lines with ";", because the formatter wraps the text of an element anywhere.
+  const markup = NodeFS.readFileSync(new URL(`demos/${name}.ui.html`, site), "utf8").replace(
+    /<flow[^>]*>[^<]*/g,
+    (flow) => flow.replace(/\s+/g, " "),
+  );
   const problems = uiMarkupProblems(markup);
   if (problems.length > 0) throw new Error(`${name}: ${problems.join(" ")}`);
-  const html = injectHtmlRenderBootstrap(await uiDocument({ markup, title }));
+  // The glass look blurs a background that is already smooth: nothing to see, but phones scroll worse.
+  const html = injectHtmlRenderBootstrap(await uiDocument({ markup, title })).replace(
+    /backdrop-filter:[^;}]+;?/g,
+    "",
+  );
   NodeFS.writeFileSync(new URL(`public/demos/${name}.html`, site), html);
   console.log(name, `${Math.round(html.length / 1024)} kB`);
 }

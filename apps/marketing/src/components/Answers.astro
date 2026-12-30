@@ -107,13 +107,14 @@ const groups = [
   });
   reply.querySelector("button")!.addEventListener("click", () => show(current));
 
-  const near = new IntersectionObserver(
-    ([e]) => {
-      if (!e!.isIntersecting) return;
-      near.disconnect();
-      show(current);
-    },
-    { rootMargin: "10% 0px" },
-  );
+  // Starting a page takes a moment, so it happens before the reader scrolls here.
+  const near = new IntersectionObserver(([e]) => e!.isIntersecting && first(), { rootMargin: "150% 0px" });
+  const first = () => {
+    near.disconnect();
+    if (!frame.src) show(current);
+  };
   near.observe(demo);
+  const idle = () => setTimeout(first, 600);
+  if (document.readyState === "complete") idle();
+  else addEventListener("load", idle, { once: true });
 </script>

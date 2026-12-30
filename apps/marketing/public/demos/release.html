@@ -657,7 +657,6 @@
           color-mix(in oklab, var(--brand-1) 14%, var(--card));
       }
       [data-look="glass"] .ui-panel {
-        backdrop-filter: blur(26px) saturate(1.6);
       }
       :root[data-look="glass"][data-appearance="dark"] #t3-ui {
         --shine: rgb(255 255 255 / 16%);
@@ -3068,16 +3067,16 @@
         <grid cols="2">
           <card title="Follow the traffic" icon="route">
             <flow if="p < 100 && !failed" live diagram="0"
-              >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b
-              --> v2[Version 42]:::active v2 --> h{Healthy?}:::waiting</flow
+              >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version 41]:::done;
+              b --> v2[Version 42]:::active; v2 --> h{Healthy?}:::waiting</flow
             >
             <flow if="failed" live diagram="1"
-              >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b
-              --> v2[Version 42]:::failed v2 --> h{Healthy?}:::failed</flow
+              >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version 41]:::done;
+              b --> v2[Version 42]:::failed; v2 --> h{Healthy?}:::failed</flow
             >
             <flow if="p == 100 && !failed" live diagram="2"
-              >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::waiting
-              b --> v2[Version 42]:::done v2 --> h{Healthy?}:::done</flow
+              >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version
+              41]:::waiting; b --> v2[Version 42]:::done; v2 --> h{Healthy?}:::done</flow
             >
           </card>
           <card title="Who sees what" icon="users">

@@ -15,16 +15,16 @@
   <grid cols="2">
     <card title="Follow the traffic" icon="route">
       <flow if="p < 100 && !failed" live
-        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b -->
-        v2[Version 42]:::active v2 --> h{Healthy?}:::waiting</flow
+        >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version 41]:::done; b -->
+        v2[Version 42]:::active; v2 --> h{Healthy?}:::waiting</flow
       >
       <flow if="failed" live
-        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b -->
-        v2[Version 42]:::failed v2 --> h{Healthy?}:::failed</flow
+        >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version 41]:::done; b -->
+        v2[Version 42]:::failed; v2 --> h{Healthy?}:::failed</flow
       >
       <flow if="p == 100 && !failed" live
-        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::waiting b -->
-        v2[Version 42]:::done v2 --> h{Healthy?}:::done</flow
+        >flowchart TB; u[Visitors] --> b[Load balancer]:::active; b --> v1[Version 41]:::waiting; b
+        --> v2[Version 42]:::done; v2 --> h{Healthy?}:::done</flow
       >
     </card>
     <card title="Who sees what" icon="users">

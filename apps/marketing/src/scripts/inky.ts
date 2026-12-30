@@ -1,8 +1,6 @@
-/**
- * Inky, the octopus that ships with K-code (apps/server/src/mods/builtin/pet.ts), follows the page.
- * An element with `data-perch` is a place to sit: its top edge, `data-x` along it. The one nearest
- * the middle of the window wins. `data-look` is what Inky does there, `data-say` what it thinks.
- */
+// Inky (apps/server/src/mods/builtin/pet.ts) sits on the `data-perch` edge nearest the middle of the window.
+// Never move it from a scroll handler: browsers scroll on another thread, so it shakes a frame behind.
+// Around a perch that sticks to the window, `data-inky-host` marks the sticky element that carries Inky.
 import { gsap } from "gsap";
 
 const INK =
@@ -47,7 +45,8 @@ function nearest(perches: readonly HTMLElement[]) {
   for (const el of perches) {
     const { top } = el.getBoundingClientRect();
     if (top < 60 || top > innerHeight * 0.92) continue;
-    const distance = Math.abs(top - innerHeight * 0.42);
+    // A small lead is not worth a trip, or Inky would hop back and forth between two perches.
+    const distance = Math.abs(top - innerHeight * 0.42) - (el === perch ? 90 : 0);
     if (distance < score) [best, score] = [el, distance];
   }
   return best;
@@ -56,24 +55,28 @@ function nearest(perches: readonly HTMLElement[]) {
 export function startInky(inky: HTMLButtonElement) {
   button = inky;
   const perches = [...document.querySelectorAll<HTMLElement>("[data-perch]")];
+  const page = inky.parentElement!;
 
+  /** Where Inky's coordinates start, in the window. */
+  const origin = () =>
+    (inky.parentElement === page
+      ? document.documentElement
+      : inky.parentElement!
+    ).getBoundingClientRect();
   const spot = (el: HTMLElement) => {
     const box = el.getBoundingClientRect();
+    const zero = origin();
     const size = inky.offsetWidth;
     const x = box.left + box.width * Number(el.dataset.x ?? 0.8) - size / 2;
     return {
-      x: Math.max(8, Math.min(x, document.documentElement.clientWidth - size - 8)),
-      y: box.top + scrollY - size * 0.86,
+      x: Math.max(8, Math.min(x, document.documentElement.clientWidth - size - 8)) - zero.left,
+      y: box.top - zero.top - size * 0.86,
     };
   };
 
   const settle = () => {
     const next = nearest(perches);
-    if (!next || next === perch) {
-      // Sticky stages and resizes move the edge under Inky.
-      if (perch && !travelling?.isActive()) gsap.set(inky, spot(perch));
-      return;
-    }
+    if (!next || next === perch) return;
     const first = !perch;
     // The hero window rises into place on load; its edge is only right once it has arrived.
     const rising = first ? next.getAnimations() : [];
@@ -82,8 +85,12 @@ export function startInky(inky: HTMLButtonElement) {
       return;
     }
     perch = next;
-    const to = spot(next);
     travelling?.kill();
+    const before = origin();
+    const host = next.closest<HTMLElement>("[data-inky-host]") ?? page;
+    if (host !== inky.parentElement) host.append(inky);
+    const after = origin();
+    const to = spot(next);
     inky.style.setProperty("--pet", next.dataset.pet ?? "#4aa8ff");
     inky.classList.add("here");
     if (first || calm) {
@@ -91,8 +98,8 @@ export function startInky(inky: HTMLButtonElement) {
       act(...doing(next));
       return;
     }
-    const x = Number(gsap.getProperty(inky, "x"));
-    let y = Number(gsap.getProperty(inky, "y"));
+    const x = Number(gsap.getProperty(inky, "x")) + before.left - after.left;
+    let y = Number(gsap.getProperty(inky, "y")) + before.top - after.top;
     // From far away, swim in from just outside the window instead of crossing the whole page.
     const reach = innerHeight * 0.75;
     if (Math.abs(to.y - y) > reach) y = to.y + Math.sign(y - to.y) * reach;
@@ -112,8 +119,26 @@ export function startInky(inky: HTMLButtonElement) {
       settle();
     });
   };
-  addEventListener("scroll", soon, { passive: true });
-  new ResizeObserver(soon).observe(document.body);
+  // While the page flies by, Inky stays where it is and moves once the reader slows down.
+  let still = 0;
+  let last = { y: scrollY, t: performance.now() };
+  addEventListener(
+    "scroll",
+    () => {
+      const now = { y: scrollY, t: performance.now() };
+      const speed = Math.abs(now.y - last.y) / Math.max(1, now.t - last.t);
+      last = now;
+      clearTimeout(still);
+      if (speed < 0.4) soon();
+      else still = window.setTimeout(soon, 120);
+    },
+    { passive: true },
+  );
+  // Images and folds above change where the perch is.
+  new ResizeObserver(() => {
+    if (perch && !travelling?.isActive()) gsap.set(inky, spot(perch));
+    soon();
+  }).observe(document.body);
   settle();
 
   inky.addEventListener("click", () => {
