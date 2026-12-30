@@ -1,0 +1,52 @@
+<stack theme="aurora" look="glass">
+  <let name="p" value="0"></let>
+  <let name="run" value="1"></let>
+  <let name="bad" value="0"></let>
+  <let name="failed" value="bad && p >= 34"></let>
+  <tick every="110" if="run && p < 100 && !failed" set="p = min(100, p + 1)"></tick>
+  <hero
+    icon="rocket"
+    title="Nobody notices a good deploy"
+    label="Requests answered while you ship"
+    value="{fmt(48210 + p * 137, 0)}"
+    >The new version starts next to the old one. Visitors move over a few at a time, and one failed
+    check sends everyone back.</hero
+  >
+  <grid cols="2">
+    <card title="Follow the traffic" icon="route">
+      <flow if="p < 100 && !failed" live
+        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b -->
+        v2[Version 42]:::active v2 --> h{Healthy?}:::waiting</flow
+      >
+      <flow if="failed" live
+        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::done b -->
+        v2[Version 42]:::failed v2 --> h{Healthy?}:::failed</flow
+      >
+      <flow if="p == 100 && !failed" live
+        >flowchart TB u[Visitors] --> b[Load balancer]:::active b --> v1[Version 41]:::waiting b -->
+        v2[Version 42]:::done v2 --> h{Healthy?}:::done</flow
+      >
+    </card>
+    <card title="Who sees what" icon="users">
+      <meter label="On version 41" value="{failed ? 100 : 100 - p}" max="100" unit="%"></meter>
+      <meter label="On version 42" value="{failed ? 0 : p}" max="100" unit="%"></meter>
+      <callout if="failed" icon="undo-2" tone="warning"
+        >The health check failed at 34%. Everyone is back on version 41, and most never saw version
+        42.</callout
+      >
+      <callout if="!bad && p == 100" icon="circle-check" tone="success"
+        >Everyone is on version 42. Version 41 stays warm for ten minutes, in case you change your
+        mind.</callout
+      >
+      <callout if="p < 100 && !failed" icon="info"
+        >{p < 10 ? 'Version 42 starts up. It gets no visitors until its first healthy answer.' :
+        'Moving visitors over and watching for errors at every step.'}</callout
+      >
+    </card>
+  </grid>
+  <row>
+    <button set="p = 0; bad = 0; run = 1" icon="play">Deploy</button>
+    <button set="p = 0; bad = 1; run = 1" icon="bug">Deploy a broken build</button>
+    <button if="p < 100 && !failed" set="run = !run" icon="pause">{run ? 'Pause' : 'Go on'}</button>
+  </row>
+</stack>

@@ -4,7 +4,9 @@ import Hero from "../components/Hero.astro";
 import Turn from "../components/Turn.astro";
 import Many from "../components/Many.astro";
 import Fit from "../components/Fit.astro";
-import Latest from "../components/Latest.astro";
+import Answers from "../components/Answers.astro";
+import Accounts from "../components/Accounts.astro";
+import OhMyPi from "../components/OhMyPi.astro";
 import Pets from "../components/Pets.astro";
 import Phone from "../components/Phone.astro";
 import Everything from "../components/Everything.astro";
@@ -18,11 +20,13 @@ const latest = await fetchLatestRelease();
 
 <Layout path="/">
   <main id="main">
-    <Hero version={latest?.version ?? null} />
+    <Hero />
     <Turn />
     <Many />
+    <Answers />
+    <Accounts />
+    <OhMyPi />
     <Fit />
-    <Latest />
     <Pets />
     <Phone />
     <Everything />
@@ -59,11 +63,8 @@ const latest = await fetchLatestRelease();
     headers: { accept: "application/vnd.github+json" },
   })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-    .then((release: { tag_name: string; assets: { name: string; browser_download_url: string }[] }) => {
+    .then((release: { assets: { name: string; browser_download_url: string }[] }) => {
       const urls = new Map(release.assets.map((a) => [a.name, a.browser_download_url]));
-      const version = release.tag_name.replace(/^v/, "");
-      document.querySelector("[data-version]")!.textContent = `Version ${version}`;
-      document.querySelector("[data-version-number]")!.textContent = version;
       for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-file]")) {
         const url = urls.get(link.dataset.file!);
         if (url) link.href = url;

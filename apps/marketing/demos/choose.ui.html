@@ -1,0 +1,200 @@
+<stack theme="coffee">
+  <form>
+    <hero icon="coffee" title="What should people see first?"
+      >Three home screens for the café app. Each takes about a day, and we can change it
+      later.</hero
+    >
+    <fieldset>
+      <legend>Home screen</legend>
+      <grid cols="3">
+        <label>
+          <input type="radio" name="home" value="again" checked />
+          <svg
+            viewBox="0 0 160 190"
+            role="img"
+            aria-label="A large order-again card above two past orders"
+          >
+            <rect
+              x="22"
+              y="4"
+              width="116"
+              height="182"
+              rx="18"
+              fill="var(--background)"
+              stroke="var(--border)"
+              stroke-width="2"
+            ></rect>
+            <rect
+              x="34"
+              y="20"
+              width="46"
+              height="7"
+              rx="3.5"
+              fill="var(--foreground)"
+              opacity=".75"
+            ></rect>
+            <rect x="34" y="38" width="92" height="66" rx="12" fill="var(--chart-1)"></rect>
+            <path
+              d="M66 58h24v14a12 12 0 0 1-24 0zM90 61h5a5 5 0 0 1 0 10h-5"
+              fill="none"
+              stroke="#fff"
+              stroke-width="4"
+            ></path>
+            <path
+              d="M72 52q3-4 0-8M80 52q3-4 0-8"
+              stroke="#fff"
+              stroke-width="3"
+              fill="none"
+              stroke-linecap="round"
+            ></path>
+            <rect
+              x="34"
+              y="114"
+              width="92"
+              height="24"
+              rx="8"
+              fill="var(--chart-2)"
+              opacity=".28"
+            ></rect>
+            <rect
+              x="34"
+              y="144"
+              width="92"
+              height="24"
+              rx="8"
+              fill="var(--chart-2)"
+              opacity=".28"
+            ></rect>
+            <circle cx="47" cy="126" r="7" fill="var(--chart-2)"></circle>
+            <circle cx="47" cy="156" r="7" fill="var(--chart-3)"></circle>
+          </svg>
+          <b>Order again.</b>
+          <small>My pick. 7 of 10 orders are repeats, and this makes them two taps.</small>
+        </label>
+        <label>
+          <input type="radio" name="home" value="menu" />
+          <svg viewBox="0 0 160 190" role="img" aria-label="A grid of six drinks">
+            <rect
+              x="22"
+              y="4"
+              width="116"
+              height="182"
+              rx="18"
+              fill="var(--background)"
+              stroke="var(--border)"
+              stroke-width="2"
+            ></rect>
+            <rect
+              x="34"
+              y="20"
+              width="92"
+              height="14"
+              rx="7"
+              fill="var(--foreground)"
+              opacity=".16"
+            ></rect>
+            <rect x="34" y="44" width="43" height="38" rx="9" fill="var(--chart-1)"></rect>
+            <rect x="83" y="44" width="43" height="38" rx="9" fill="var(--chart-2)"></rect>
+            <rect x="34" y="88" width="43" height="38" rx="9" fill="var(--chart-3)"></rect>
+            <rect x="83" y="88" width="43" height="38" rx="9" fill="var(--chart-4)"></rect>
+            <rect x="34" y="132" width="43" height="38" rx="9" fill="var(--chart-5)"></rect>
+            <rect x="83" y="132" width="43" height="38" rx="9" fill="var(--chart-6)"></rect>
+            <g fill="#fff">
+              <circle cx="55" cy="63" r="8"></circle>
+              <circle cx="104" cy="63" r="8"></circle>
+              <circle cx="55" cy="107" r="8"></circle>
+              <circle cx="104" cy="107" r="8"></circle>
+              <circle cx="55" cy="151" r="8"></circle>
+              <circle cx="104" cy="151" r="8"></circle>
+            </g>
+          </svg>
+          <b>The menu.</b>
+          <small>Best for new people. Needs a photo of every drink.</small>
+        </label>
+        <label>
+          <input type="radio" name="home" value="map" />
+          <svg
+            viewBox="0 0 160 190"
+            role="img"
+            aria-label="A map with two cafés and a card for the nearest"
+          >
+            <rect
+              x="22"
+              y="4"
+              width="116"
+              height="182"
+              rx="18"
+              fill="var(--background)"
+              stroke="var(--border)"
+              stroke-width="2"
+            ></rect>
+            <rect
+              x="24"
+              y="6"
+              width="112"
+              height="178"
+              rx="16"
+              fill="var(--chart-3)"
+              opacity=".22"
+            ></rect>
+            <path
+              d="M27 58 90 40 133 63M61 9 73 181M27 120 133 101"
+              stroke="var(--background)"
+              stroke-width="9"
+              fill="none"
+            ></path>
+            <g fill="var(--chart-1)">
+              <path d="M56 78c-10-14-14-19-14-26a14 14 0 0 1 28 0c0 7-4 12-14 26Z"></path>
+              <path
+                d="M106 112c-8-11-11-15-11-20a11 11 0 0 1 22 0c0 5-3 9-11 20Z"
+                opacity=".7"
+              ></path>
+            </g>
+            <circle cx="56" cy="52" r="5" fill="#fff"></circle>
+            <circle cx="106" cy="92" r="4" fill="#fff"></circle>
+            <rect x="34" y="136" width="92" height="36" rx="10" fill="var(--background)"></rect>
+            <rect
+              x="44"
+              y="146"
+              width="44"
+              height="6"
+              rx="3"
+              fill="var(--foreground)"
+              opacity=".7"
+            ></rect>
+            <rect
+              x="44"
+              y="157"
+              width="62"
+              height="5"
+              rx="2.5"
+              fill="var(--foreground)"
+              opacity=".3"
+            ></rect>
+          </svg>
+          <b>Nearest café.</b>
+          <small>Good once there is a second shop. Asks for location.</small>
+        </label>
+      </grid>
+    </fieldset>
+    <grid cols="2">
+      <fieldset>
+        <legend>Add now</legend>
+        <label
+          ><input type="checkbox" name="extras" value="pickup" checked /> Pick-up time, half a
+          day</label
+        >
+        <label><input type="checkbox" name="extras" value="stamps" /> Stamp card, one day</label>
+        <label><input type="checkbox" name="extras" value="gift" /> Gift a coffee, two days</label>
+      </fieldset>
+      <card title="Drag into order for later" icon="list-checks">
+        <rank name="later">
+          <li>Say when it is ready</li>
+          <li>Pay in the app</li>
+          <li>Dark mode</li>
+        </rank>
+      </card>
+    </grid>
+    <button type="submit" icon="send">Build it this way</button>
+  </form>
+</stack>

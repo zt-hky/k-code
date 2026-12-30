@@ -1,0 +1,33 @@
+<stack theme="creative" look="blocks">
+  <let
+    name="hours"
+    value="(reset == true ? 1 : 0) + (orders == true ? 3 : 0) + (icons == true ? 5 : 0)"
+  ></let>
+  <form>
+    <hero icon="shield-check" title="Three findings. Which do I fix?"
+      >Swipe right to fix and left to leave it, or press the buttons.</hero
+    >
+    <booldeck yes="Fix" no="Leave">
+      <card name="reset">
+        <h3>Reset links never expire</h3>
+        <row><badge tone="danger">High</badge><badge icon="clock">1 hour</badge></row>
+        <p>A link from an old email still changes the password.</p>
+      </card>
+      <card name="orders">
+        <h3>The orders page runs 41 queries</h3>
+        <row><badge tone="warning">Medium</badge><badge icon="clock">3 hours</badge></row>
+        <p>One would do. The page opens in 1.2 s and could take 90 ms.</p>
+      </card>
+      <card name="icons">
+        <h3>Two icon sets are loaded</h3>
+        <row><badge tone="info">Low</badge><badge icon="clock">5 hours</badge></row>
+        <p>Removing one saves 180 kB on the first visit.</p>
+      </card>
+    </booldeck>
+    <callout icon="clock"
+      >{hours == 0 ? 'Pick what to fix and see how long it takes.' : hours == 1 ? 'About 1 hour of
+      work.' : 'About ' + hours + ' hours of work.'}</callout
+    >
+    <button type="submit" icon="check">Start on these</button>
+  </form>
+</stack>

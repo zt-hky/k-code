@@ -1,0 +1,47 @@
+<stack theme="ocean">
+  <let name="servers" value="users * 0.0021 * (cache ? 0.42 : 1) + 38"></let>
+  <let name="photosCost" value="users * photos * 0.00034"></let>
+  <let name="mail" value="users * 0.0006"></let>
+  <let name="total" value="servers + photosCost + mail"></let>
+  <hero
+    icon="trending-up"
+    title="What if we get popular?"
+    label="Hosting a month"
+    value="{fmt(total, 'USD')}"
+    >Drag the guesses. The biggest slice is where to save first.</hero
+  >
+  <grid cols="2">
+    <card title="Your guess" icon="sliders-horizontal">
+      <label
+        >People a month, {fmt(users, 'compact')}
+        <input type="range" name="users" min="10000" max="1000000" step="10000" value="240000"
+      /></label>
+      <label
+        >Photos per person, {photos} <input type="range" name="photos" min="1" max="12" value="5"
+      /></label>
+      <label><input type="checkbox" name="cache" /> Cache pages for one minute</label>
+      <stat label="For each person" value="{fmt(total / users * 100, 2)} ¢"></stat>
+    </card>
+    <card title="Where it goes" icon="chart-pie">
+      <chart type="donut" unit="$"
+        >Part,Cost Photos,{round(photosCost)} Servers,{round(servers)} Email,{round(mail)}</chart
+      >
+    </card>
+  </grid>
+  <card title="If 15% more people come every month" icon="chart-area">
+    <chart
+      type="area"
+      unit="$"
+      each="m in range(0, 12)"
+      x="'M' + (m + 1)"
+      y="round((servers + mail) * pow(1.15, m)); round(photosCost * pow(1.15, m))"
+      label="Servers and email; Photos"
+    ></chart>
+  </card>
+  <callout icon="lightbulb" tone="info"
+    >{photosCost > servers ? 'Photos cost more than the servers. Smaller sizes would save about ' +
+    fmt(photosCost * 0.6, 'USD') + ' a month.' : cache ? 'Caching already does its part. Servers
+    grow slower than visitors now.' : 'Servers lead. Turn on the cache to see what one minute
+    saves.'}</callout
+  >
+</stack>

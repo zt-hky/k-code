@@ -1,0 +1,87 @@
+---
+import Shot from "./Shot.astro";
+---
+
+<section class="accounts" id="accounts" aria-labelledby="accounts-title">
+  <div class="wrap accounts-grid">
+    <div class="accounts-copy">
+      <h2 id="accounts-title">Every account and what it has left</h2>
+      <p>
+        Keep several Claude, ChatGPT, Copilot or xAI accounts signed in at once. One page shows the hours and weeks
+        left on each, from all your computers.
+      </p>
+      <dl>
+        <div>
+          <dt>See trouble early</dt>
+          <dd>A marker on every bar shows where an even pace would be. Below it, you are running ahead.</dd>
+        </div>
+        <div>
+          <dt>Know when it comes back</dt>
+          <dd>Each limit counts down to its reset, and accounts close to empty are flagged first.</dd>
+        </div>
+        <div>
+          <dt>Nothing disappears</dt>
+          <dd>An account that lost its team seat stays in the list, says why, and works again when the seat returns.</dd>
+        </div>
+      </dl>
+      <a class="btn btn-deep" href="/docs/features/usage/">How limits work</a>
+    </div>
+    <div class="window zoom" data-perch data-x="0.7" data-look="explore" data-say="plenty left" data-pet="#1677ff">
+      <Shot
+        name="accounts"
+        alt="Six accounts of Claude, Codex and xAI with bars for the 5-hour and weekly limits, reset times, and one account without a seat"
+        sizes="(min-width: 60rem) 75vw, 225vw"
+      />
+    </div>
+  </div>
+  <div class="wrap accounts-more">
+    <figure class="picker">
+      <div class="window zoom">
+        <Shot
+          name="account-picker"
+          alt="Choosing the account for one thread: Automatic, or ann, mai or ben"
+          sizes="(min-width: 60rem) 160vw, 300vw"
+        />
+      </div>
+      <figcaption>
+        <h3>One thread, one account</h3>
+        <p>
+          Leave it on Automatic, or give a thread an account of its own: work here, private there. The next message
+          uses it.
+        </p>
+      </figcaption>
+    </figure>
+    <figure class="sync">
+      <div class="window zoom">
+        <Shot
+          name="omp-sync"
+          alt="Sharing sign-ins from the studio machine with a laptop and a server"
+          sizes="(min-width: 60rem) 44rem, 94vw"
+        />
+      </div>
+      <figcaption>
+        <h3>Sign in once, for all your machines</h3>
+        <p>
+          Pick the computer that keeps the Oh My Pi sign-ins and share them with the others over your own network.
+          <a href="/docs/features/oh-my-pi-menu/#sync-between-machines">Set up sharing</a>
+        </p>
+      </figcaption>
+    </figure>
+    <figure class="auto">
+      <div class="window zoom">
+        <Shot
+          name="auto-model"
+          alt="Auto model settings with one model for each kind of task"
+          sizes="(min-width: 60rem) 80vw, 170vw"
+        />
+      </div>
+      <figcaption>
+        <h3>Small question, small model</h3>
+        <p>
+          Give quick questions, coding and hard problems a model each. Pick Auto and every message goes to the one
+          that fits. <a href="/docs/features/auto-model/">Set up Auto</a>
+        </p>
+      </figcaption>
+    </figure>
+  </div>
+</section>

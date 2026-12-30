@@ -4,6 +4,10 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+/demos/*
+  ! X-Frame-Options
+  Content-Security-Policy: sandbox allow-scripts allow-forms; frame-ancestors 'self'
+
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 

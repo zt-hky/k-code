@@ -2,10 +2,6 @@
 import Shot from "./Shot.astro";
 import { INSTALL_SH, PLATFORM_FILES, assetUrl } from "../lib/site";
 
-interface Props {
-  version: string | null;
-}
-const { version } = Astro.props;
 const agents = [
   "Claude Code",
   "Codex",
@@ -41,8 +37,7 @@ const agents = [
         <button class="btn btn-line" type="button" data-copy={INSTALL_SH}>Copy install command</button>
       </div>
       <p class="fine">
-        <span data-version>{version ? `Version ${version}` : "Latest version"}</span> for Linux, Windows and
-        macOS. Open source, MIT.
+        For Linux, Windows and macOS. Open source, MIT.
       </p>
     </div>
   </div>

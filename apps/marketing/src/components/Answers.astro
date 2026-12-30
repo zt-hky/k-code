@@ -1,0 +1,114 @@
+---
+/** Live pages from K-code's UI kit. The frames in public/demos come from scripts/build-demos.ts. */
+import { fragment } from "../../demos/frame.json";
+
+const groups = [
+  {
+    title: "You ask",
+    items: [
+      { id: "release", ask: "How can we deploy without anyone noticing?" },
+      { id: "cost", ask: "What would hosting cost if we grow?" },
+    ],
+  },
+  {
+    title: "The agent asks you",
+    items: [
+      { id: "choose", ask: "Build the café app." },
+      { id: "triage", ask: "Review the code and fix what matters." },
+    ],
+  },
+];
+---
+
+<section class="answers" id="answers" aria-labelledby="answers-title">
+  <div class="wrap split">
+    <h2 id="answers-title">Answers you can play with</h2>
+    <p>
+      Ask how something works, and the agent draws it. When it needs a decision, it shows you the options instead
+      of listing them. These four pages are live, so go ahead and press things.
+      <a href="/docs/features/html-renders/">About interactive pages</a>
+    </p>
+  </div>
+  <div class="wrap answers-grid" id="answers-demo" data-fragment={fragment}>
+    <div class="asks">
+      {
+        groups.map((g) => (
+          <div role="group" aria-label={g.title}>
+            <h3>{g.title}</h3>
+            {g.items.map((item) => (
+              <button type="button" value={item.id} aria-pressed={item.id === "release" ? "true" : "false"}>
+                {item.ask}
+              </button>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+    <div class="talk" data-perch data-x="0.86" data-look="edit" data-say="drawing a page" data-pet="#4aa8ff">
+      <p class="said" id="said">{groups[0]!.items[0]!.ask}</p>
+      <iframe id="answer" title="An interactive page drawn by an agent" sandbox="allow-scripts allow-forms"></iframe>
+      <div class="reply" id="reply" aria-live="polite" hidden>
+        <p class="said"></p>
+        <p class="fine">Your answer goes back to the agent as a message, and it carries on. <button type="button">Answer again</button></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { act } from "../scripts/inky";
+
+  const demo = document.getElementById("answers-demo")!;
+  const frame = document.getElementById("answer") as HTMLIFrameElement;
+  const said = document.getElementById("said")!;
+  const reply = document.getElementById("reply")!;
+  const asks = [...demo.querySelectorAll<HTMLButtonElement>(".asks button")];
+  let current = asks[0]!;
+  // Look and colours picked on one page carry over to the next, as in the app.
+  let style = {};
+
+  // The messages the app and a page exchange: packages/shared/src/htmlRender/protocol.ts.
+  const tell = (sent: boolean) =>
+    frame.contentWindow?.postMessage(
+      { jsonrpc: "2.0", method: "t3/ui/host", params: { canSend: true, sent, style } },
+      "*",
+    );
+
+  const show = (button: HTMLButtonElement) => {
+    current = button;
+    for (const b of asks) b.setAttribute("aria-pressed", String(b === button));
+    said.textContent = button.textContent!.trim();
+    reply.hidden = true;
+    // Replacing the location keeps the frames out of the back button's way.
+    const url = `/demos/${button.value}.html${demo.dataset.fragment}`;
+    if (frame.src) frame.contentWindow!.location.replace(url);
+    else frame.src = url;
+  };
+  for (const b of asks) b.addEventListener("click", () => show(b));
+
+  addEventListener("message", ({ source, data }) => {
+    if (source !== frame.contentWindow || data?.jsonrpc !== "2.0") return;
+    if (data.method === "t3/notifications/ui-state" && data.params?.ready) tell(false);
+    if (data.method === "t3/notifications/ui-style") style = data.params;
+    if (data.method === "ui/notifications/size-changed" && data.params?.height > 100)
+      frame.style.height = `${Math.ceil(data.params.height)}px`;
+    if (data.method === "t3/ui/send") {
+      reply.querySelector(".said")!.textContent = data.params.text;
+      reply.hidden = false;
+      tell(true);
+      act("done", "on it");
+      reply.scrollIntoView({ block: "nearest" });
+    }
+  });
+  reply.querySelector("button")!.addEventListener("click", () => show(current));
+
+  const near = new IntersectionObserver(
+    ([e]) => {
+      if (!e!.isIntersecting) return;
+      near.disconnect();
+      show(current);
+    },
+    { rootMargin: "10% 0px" },
+  );
+  near.observe(demo);
+</script>

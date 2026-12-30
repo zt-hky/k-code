@@ -1,0 +1,66 @@
+---
+import Shot from "./Shot.astro";
+
+const windows = [
+  { id: "models", name: "Models & roles", say: "A model for each role, and presets to switch them all at once.", alt: "Models and roles: default, fast, thinking, architect, subtask and advisor" },
+  { id: "accounts", name: "Accounts", say: "Sign in and out, and see what every account has left.", alt: "Oh My Pi accounts grouped by service, each with its limits" },
+  { id: "compact", name: "Compact", say: "See what fills the context. Compact now, or drag the marker to choose when.", alt: "Compaction: the context bar with a marker and eight methods" },
+  { id: "mcp", name: "MCP servers", say: "Add a server, switch it off, and browse its resources and prompts.", alt: "MCP servers for GitHub, Linear, Postgres and Sentry" },
+  { id: "skills", name: "Skills", say: "Turn skills on and off, or browse for more.", alt: "Seven installed skills with switches" },
+  { id: "agents", name: "Agents", say: "Choose the model behind each subagent and how many run at once.", alt: "Subagents such as reviewer and scout, with limits below" },
+  { id: "settings", name: "All settings", say: "Hundreds of settings, sorted and searchable, without editing a file.", alt: "All Oh My Pi settings in categories" },
+];
+const facts = [
+  { title: "Subagents you can follow", body: "Every agent of a batch gets its own row, transcript and cost. Stop one and the others keep going." },
+  { title: "Your terminal sessions, too", body: "Open a session you began in the terminal and continue it here. Rename a thread and it is renamed there." },
+  { title: "Questions as a page", body: "When Oh My Pi asks you something, its form appears above the message box, pictures included." },
+  { title: "Sign in from anywhere", body: "Device codes, browser sign-in or an API key all work from the web, the desktop app and a phone, even for a remote server." },
+  { title: "The commands you know", body: "Plan mode, /compact, /review, /handoff, /fast and your skills are in the message box." },
+  { title: "Retries in the open", body: "When a model request fails and is tried again, the thread shows the attempt and the wait." },
+];
+---
+
+<section class="omp" id="oh-my-pi" aria-labelledby="omp-title">
+  <div class="wrap split">
+    <h2 id="omp-title">Oh My Pi, with every switch in reach</h2>
+    <p>
+      K-code runs <a href="https://omp.sh">Oh My Pi</a> as a full member of the team, with its own menu beside the
+      model picker. These are Oh My Pi's own settings, so your terminal follows along.
+    </p>
+  </div>
+  <div class="wrap omp-stage" data-switcher="omp">
+    <div class="omp-menu" role="group" aria-label="Oh My Pi menu">
+      {
+        windows.map((w, i) => (
+          <button type="button" data-pick={w.id} aria-pressed={i === 0 ? "true" : "false"}>
+            <b>{w.name}</b>
+            <span>{w.say}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="window stack" data-perch data-x="0.85" data-look="think" data-say="so many switches" data-pet="#9bd8ff">
+      {
+        windows.map((w, i) => (
+          <div data-pane={w.id} class:list={{ on: i === 0 }}>
+            <Shot name={`omp-${w.id}`} alt={w.alt} sizes="(min-width: 60rem) 52rem, 94vw" />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <dl class="wrap omp-facts">
+    {
+      facts.map((f) => (
+        <div>
+          <dt>{f.title}</dt>
+          <dd>{f.body}</dd>
+        </div>
+      ))
+    }
+  </dl>
+  <p class="wrap omp-links">
+    <a class="btn btn-ink" href="/docs/providers/oh-my-pi/">Set up Oh My Pi</a>
+    <a href="/docs/features/oh-my-pi-menu/">What each menu entry does</a>
+  </p>
+</section>

@@ -167,6 +167,20 @@
       background: rgb(255 255 255 / 0.14);
     }
   }
+  .btn-deep {
+    background: var(--deep);
+    color: #fff;
+    &:hover {
+      background: #0a52c0;
+    }
+  }
+  .btn-ink {
+    background: var(--ink);
+    color: #fff;
+    &:hover {
+      background: var(--tide);
+    }
+  }
   .btn-small {
     min-height: 2.75rem;
     padding: 0.35rem 1.2rem;
@@ -535,42 +549,234 @@
     }
   }
 
-  .latest {
+  .answers {
     background: var(--ink);
     color: #fff;
     padding-block: clamp(5rem, 9vw, 8.5rem);
-    & .split > p,
-    & figcaption p,
-    & .also {
+    & .split > p {
       color: #c9d8ec;
     }
-    & .window {
-      box-shadow: 0 0 0 1px var(--tide);
+  }
+  .answers-grid {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: start;
+    margin-top: 6.5rem;
+  }
+  .asks {
+    display: grid;
+    gap: 2rem;
+    position: sticky;
+    top: 2rem;
+    & > div {
+      display: grid;
+      gap: 0.6rem;
+    }
+    & h3 {
+      margin-bottom: 0.3rem;
+    }
+    & button {
+      min-height: 2.75rem;
+      padding: 0.85rem 1.15rem;
+      border: 0;
+      border-radius: 1.1rem 1.1rem 0.3rem 1.1rem;
+      background: var(--tide);
+      color: #fff;
+      text-align: left;
+      line-height: 1.4;
+      transition:
+        background 160ms,
+        transform 160ms var(--out);
+      &:hover {
+        background: #1c3355;
+      }
+      &:active {
+        transform: scale(0.97);
+      }
+      &[aria-pressed="true"] {
+        background: var(--sun);
+        color: var(--ink);
+        font-weight: 600;
+      }
     }
   }
-  .latest-grid {
+  .talk {
     display: grid;
-    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    min-width: 0;
+    padding: clamp(0.9rem, 2vw, 1.75rem);
+    border-radius: 1.25rem;
+    background: var(--abyss);
+    box-shadow: 0 0 0 1px var(--tide);
+    & iframe {
+      display: block;
+      width: 100%;
+      height: 46rem;
+      border: 0;
+      border-radius: 0.8rem;
+      /* Pages declare a dark scheme of their own; matching it keeps the frame see-through. */
+      color-scheme: dark;
+    }
+    & .said {
+      justify-self: end;
+      max-width: 32rem;
+      padding: 0.75rem 1.15rem;
+      border-radius: 1.1rem 1.1rem 0.3rem 1.1rem;
+      background: var(--deep);
+      white-space: pre-line;
+    }
+  }
+  .reply {
+    display: grid;
+    gap: 0.6rem;
+    &[hidden] {
+      display: none;
+    }
+    & .fine {
+      justify-self: end;
+      color: #c9d8ec;
+      text-align: right;
+    }
+    & button {
+      min-height: 2.75rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--lagoon);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+  }
+
+  .accounts {
+    background: #fff;
+    padding-block: clamp(5rem, 9vw, 8.5rem);
+  }
+  .accounts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: center;
+    & .zoom {
+      --w: 200%;
+      --l: -50%;
+      --t: -10%;
+      aspect-ratio: 100 / 91;
+    }
+  }
+  .accounts-copy {
+    display: grid;
+    gap: 1.6rem;
+    justify-items: start;
+    & > p {
+      font-size: 1.125rem;
+    }
+    & dl {
+      display: grid;
+      gap: 1.1rem;
+      margin: 0;
+    }
+    & dt {
+      font-weight: 600;
+    }
+    & dd {
+      margin: 0;
+    }
+  }
+  .accounts-more {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.62fr);
     gap: clamp(3.5rem, 6vw, 5.5rem) clamp(1.5rem, 3vw, 3rem);
-    margin-top: clamp(4rem, 6vw, 5.5rem);
+    margin-top: clamp(4rem, 7vw, 6.5rem);
+    & figure {
+      display: grid;
+      gap: 1.4rem;
+      align-content: start;
+    }
     & figcaption {
       display: grid;
       gap: 0.6rem;
       max-width: 34rem;
     }
-    & .page,
-    & .context {
-      display: grid;
-      gap: 1.4rem;
-      align-content: start;
-    }
     & .auto {
       grid-column: 1 / -1;
-      display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.62fr);
       gap: clamp(1.5rem, 3vw, 3rem);
       align-items: center;
+      & figcaption {
+        order: -1;
+      }
     }
+  }
+
+  .omp {
+    background: var(--deep);
+    color: #fff;
+    padding-block: clamp(5rem, 9vw, 8.5rem);
+  }
+  .omp-stage {
+    display: grid;
+    grid-template-columns: 21rem minmax(0, 1fr);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: center;
+    margin-top: 6.5rem;
+  }
+  .omp-menu {
+    display: grid;
+    gap: 0.25rem;
+    & button {
+      display: grid;
+      min-height: 2.75rem;
+      padding: 0.7rem 1.2rem;
+      border: 0;
+      border-radius: 0.9rem;
+      background: none;
+      color: #fff;
+      text-align: left;
+      line-height: 1.4;
+      transition: background 160ms;
+      & b {
+        font-family: var(--font-head);
+        font-size: 1.35rem;
+        letter-spacing: -0.015em;
+      }
+      & span {
+        display: none;
+      }
+      &:hover {
+        background: rgb(5 8 13 / 0.18);
+      }
+      &[aria-pressed="true"] {
+        background: #fff;
+        color: var(--ink);
+        & span {
+          display: block;
+        }
+      }
+    }
+  }
+  .omp-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.25rem clamp(1.5rem, 4vw, 4rem);
+    margin-block: clamp(3.5rem, 6vw, 5.5rem) 2.75rem;
+    & dt {
+      font-family: var(--font-head);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    & dd {
+      margin: 0.3rem 0 0;
+    }
+  }
+  .omp-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.75rem;
+    align-items: center;
   }
   /* A detail of a full screenshot: --w is the image width, --l and --t its offset, all in % of the frame. */
   .zoom img {
@@ -578,17 +784,17 @@
     max-width: none;
     margin: var(--t) 0 0 var(--l);
   }
-  .page .zoom {
-    --w: 178%;
-    --l: -37.8%;
-    --t: -7.6%;
-    aspect-ratio: 100 / 84;
+  .picker .zoom {
+    --w: 370%;
+    --l: -266%;
+    --t: -62%;
+    aspect-ratio: 100 / 101;
   }
-  .context .zoom {
-    --w: 280%;
-    --l: -90%;
-    --t: -3%;
-    aspect-ratio: 100 / 137;
+  .sync .zoom {
+    --w: 100%;
+    --l: 0%;
+    --t: 0%;
+    aspect-ratio: 100 / 62;
   }
   .auto .zoom {
     --w: 169%;
@@ -596,20 +802,6 @@
     --t: -53.5%;
     aspect-ratio: 100 / 47;
   }
-  .also {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
-    gap: 2rem clamp(1.5rem, 3vw, 3rem);
-    margin-top: clamp(4rem, 6vw, 5.5rem);
-    & b {
-      display: block;
-      color: #fff;
-      font-family: var(--font-head);
-      font-size: 1.25rem;
-      letter-spacing: -0.01em;
-    }
-  }
-
   .pets {
     background: var(--sun);
     padding-block: clamp(5rem, 9vw, 8.5rem) clamp(4rem, 6vw, 6rem);
@@ -969,8 +1161,11 @@
     .switcher,
     .looks,
     .helpers,
-    .latest-grid,
-    .latest-grid .auto,
+    .answers-grid,
+    .accounts-grid,
+    .accounts-more,
+    .accounts-more .auto,
+    .omp-stage,
     .phone-grid,
     .systems,
     .questions .split {
@@ -989,9 +1184,44 @@
         }
       }
     }
+    .asks {
+      position: static;
+      & > div {
+        grid-template-columns: 1fr 1fr;
+      }
+      & h3 {
+        grid-column: 1 / -1;
+      }
+    }
+    .answers-grid,
+    .omp-stage {
+      margin-top: 2.5rem;
+      row-gap: 6.5rem;
+    }
+    .accounts-grid {
+      row-gap: 6.5rem;
+    }
+    .omp-menu {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      & button {
+        padding: 0.4rem 1rem;
+        background: rgb(5 8 13 / 0.18);
+        align-content: center;
+        & b {
+          font-size: 1.1rem;
+        }
+        &[aria-pressed="true"] span {
+          display: none;
+        }
+      }
+    }
+    .omp-facts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     /* Text comes right before these, so Inky and its speech bubble need more room. */
     .many .window,
-    .latest-grid,
     .crew,
     .systems {
       margin-top: 7.5rem;
@@ -1035,6 +1265,19 @@
     }
     .hero-side .btn {
       width: 100%;
+    }
+    .omp-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .accounts-grid .zoom {
+      --w: 240%;
+      --l: -62%;
+      --t: -12%;
+      aspect-ratio: 100 / 108;
+    }
+    .talk {
+      margin-inline: -0.75rem;
+      padding: 0.9rem 0.6rem;
     }
     .turn-steps li {
       grid-template-columns: minmax(0, 1fr);
