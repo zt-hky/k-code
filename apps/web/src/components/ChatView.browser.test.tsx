@@ -173,6 +173,8 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
   using fetchSpy = vi.spyOn(globalThis, "fetch");
+  const subscribeThread = vi.fn(() => Stream.never);
+  using _detail = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribeThread, subscribeThread);
   const draftId = DraftId.make("draft-27443");
   const threadId = ThreadId.make("thread-27443");
   useComposerDraftStore
@@ -187,8 +189,10 @@ it("a new draft does not load its reserved thread before the server lists it", a
   const threadRequests = fetchSpy.mock.calls
     .map(([input]) => String(input instanceof Request ? input.url : input))
     .filter((url) => url.includes(`/api/orchestration/threads/${threadId}/`));
-  // A 404 here marks the thread deleted, and the view never loads it once the send creates it.
+  // A miss here marks the thread deleted, and the view waits out the retry backoff before it
+  // loads the thread the send creates.
   expect(threadRequests).toEqual([]);
+  expect(subscribeThread).not.toHaveBeenCalled();
 });
 
 it("a first New worktree send reaches launch while Git status is pending", async () => {

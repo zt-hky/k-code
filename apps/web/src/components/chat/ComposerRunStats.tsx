@@ -22,7 +22,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { useThreadHistory, useThreadOutline } from "../../state/entities";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import {
+  resolveThreadDetailRef,
+  useQuietThreadShell,
+  useThreadHistory,
+  useThreadOutline,
+} from "../../state/entities";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -37,7 +43,13 @@ export function ComposerRunStats(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
-  const ref = scopeThreadRef(props.environmentId, props.threadId);
+  const threadRef = scopeThreadRef(props.environmentId, props.threadId);
+  // A draft's reserved thread is not on the server yet. Reading it then marks it missing, and the
+  // timeline would wait out the retry backoff after the first send.
+  const ref = resolveThreadDetailRef(threadRef, {
+    shellExists: useQuietThreadShell(threadRef) !== null,
+    waitForShell: useComposerDraftStore((store) => store.getDraftSessionByRef(threadRef) !== null),
+  });
   const projection = useThreadOutline(ref)?.projection;
   const { hasMoreHistory } = useThreadHistory(ref);
   const stats = projection === undefined ? null : deriveRunStats(projection);
