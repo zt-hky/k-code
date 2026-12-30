@@ -227,7 +227,8 @@ jobs:
             resource_key: darwin-arm64
             desktop: true
           - label: macOS x64
-            runner: macos-15-intel
+            # Jobs for macos-15-intel wait past GitHub's 15 minutes and are dropped.
+            runner: macos-26-intel
             platform: mac
             arch: x64
             target: dmg
